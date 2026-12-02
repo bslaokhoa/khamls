@@ -532,11 +532,13 @@ function saveDb(markPatientId = null, options = {}) {
       pt.sync_meta.sync_status = "pending";
       clearDeletedPatientTombstone(pt.id);
     }
-    scheduleAutoSyncToFirebase(immediateSync ? 120 : 550);
-  } else if (syncSharedMeta) {
+  }
+  if (syncSharedMeta) {
     db.meta = db.meta || {};
     db.meta.shared_updated_at = new Date().toISOString();
-    scheduleAutoSyncToFirebase(immediateSync ? 120 : 750);
+  }
+  if (markPatientId || syncSharedMeta) {
+    scheduleAutoSyncToFirebase(immediateSync ? 120 : 550);
   }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
@@ -624,15 +626,14 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.dataset.enterSaveBound = "1";
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
-          if (el.id === "historyQuickDxInput" || el.id === "intakeSingleDxInput") return;
+          if (ev.isComposing || ev.keyCode === 229) return;
+          if (el.id === "historyQuickDxInput" || el.id === "intakeSingleDxInput" || (el.id && el.id.startsWith("organQuick_"))) return;
           ev.preventDefault();
           if (el.id && (el.id.startsWith("intakeDxField_") || el.id.startsWith("histSchemaField_"))) {
             hideMobileKeyboard(el);
             return;
           }
-          if (el.id && el.id.startsWith("organQuick_")) {
-            commitIntakeOrganQuickEntry(el.id.replace("organQuick_", ""));
-          } else if (el.id && el.id.startsWith("organNote_")) {
+          if (el.id && el.id.startsWith("organNote_")) {
             saveSingleIntakeOrganNote(el.id.replace("organNote_", ""));
           } else if (el.id && el.id.startsWith("func")) {
             const inferredCtx = sugCtx || ({
@@ -653,7 +654,8 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.dataset.enterSaveBound = "1";
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
-          if (el.id === "rndAdmSymInput" || el.id === "rndAdmSymDetailInput" || el.id === "roundSingleDxInput") return;
+          if (ev.isComposing || ev.keyCode === 229) return;
+          if (el.id === "rndAdmSymInput" || el.id === "rndAdmSymDetailInput" || el.id === "roundSingleDxInput" || (el.id && el.id.startsWith("rndOrganQuick_"))) return;
           ev.preventDefault();
           if (el.id && el.id.startsWith("roundDxField_")) {
             hideMobileKeyboard(el);
@@ -738,8 +740,11 @@ function addCustomSuggestionToRulePack(sugCtx, rawVal) {
     const org = (rulePack.organSystems || []).find(o => o.system === sysCode);
     if (org) {
       org.findings = org.findings || [];
-      if (!org.findings.some(f => (f.label || "").toLowerCase() === val.toLowerCase())) {
-        org.findings.unshift({ code: "F_" + Date.now(), label: val });
+      if (!org.findings.some(f => (f.label || "").trim().toLowerCase() === val.toLowerCase())) {
+        org.findings.unshift({
+          code: "F_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          label: val
+        });
       }
     }
   } else if (sugCtx === "rx_drug") {
@@ -787,6 +792,7 @@ function saveFreeInputToRecordAndSuggestions(el, sugCtx) {
         if (sugCtx === "func_stool") rs.functional.stoolText = val;
         if (sugCtx === "func_urine") rs.functional.urineText = val;
         if (sugCtx === "func_sleep") rs.functional.sleepText = val;
+        rs.functionalEditedInRound = true;
       } else {
         const fb = ensureFunctionalFields(pt);
         if (sugCtx === "func_appetite") fb.appetiteText = val;
@@ -830,32 +836,33 @@ function saveFreeInputToRecordAndSuggestions(el, sugCtx) {
         const cur = (ta.value || "").trim();
         ta.value = cur ? `${cur}\n${val}` : val;
         rs.organDetails[sysCode] = ta.value.trim();
+        rs.organEditedInRound = true;
       }
       el.value = "";
     } else if (sugCtx === "dx_intake") {
-      saveDb(pt.id);
+      saveDb(pt.id, { syncSharedMeta: true });
       closeAllFocusAc();
       addIntakeSingleDiagnosis();
       return;
     } else if (sugCtx === "dx_round") {
-      saveDb(pt.id);
+      saveDb(pt.id, { syncSharedMeta: true });
       closeAllFocusAc();
       addRoundSingleDiagnosis();
       return;
     } else if (sugCtx === "rnd_symptom") {
       const targetType = el.id === "rndNewSymInput" ? "new" : "admission";
-      saveDb(pt.id);
+      saveDb(pt.id, { syncSharedMeta: true });
       closeAllFocusAc();
       addRoundSymptomItem(targetType);
       return;
     } else if (sugCtx === "rx_drug" || sugCtx === "rx_route" || sugCtx === "rx_dose") {
-      saveDb(pt.id);
+      saveDb(pt.id, { syncSharedMeta: true });
       closeAllFocusAc();
       return;
     }
-    saveDb(pt.id);
+    saveDb(pt.id, { syncSharedMeta: true });
   } else {
-    saveDb();
+    saveDb(null, { syncSharedMeta: true });
   }
 
   closeAllFocusAc();
@@ -1025,6 +1032,7 @@ function getSuggestionItemsForContext(contextType, filterText) {
   const filtered = list.filter(it => (it.label || "").toLowerCase().includes(searchToken));
   return filtered.length ? filtered : list;
 }
+
 function openFocusAc(inputId, contextType) {
   const inp = document.getElementById(inputId);
   if (!inp) return;
@@ -1130,7 +1138,7 @@ function triggerAutoSaveAfterSuggestionPick(inp) {
   if (inIntake) {
     if (inp.id && inp.id.startsWith("organQuick_")) {
       const sysCode = inp.id.replace("organQuick_", "");
-      inp.value = ""; // already appended into organNote_${sysCode} by append_textarea_dot
+      inp.value = "";
       saveSingleIntakeOrganNote(sysCode);
     } else if (inp.id && inp.id.startsWith("func")) {
       saveSingleIntakeFunctionalField(inp, sugCtx);
@@ -1150,6 +1158,7 @@ function triggerAutoSaveAfterSuggestionPick(inp) {
         const rs = ensureRoundState(pt);
         rs.organDetails = rs.organDetails || {};
         rs.organDetails[sysCode] = noteTa.value.trim();
+        rs.organEditedInRound = true;
         inp.value = "";
         saveDb(pt.id);
         const org = (rulePack.organSystems || []).find(o => o.system === sysCode);
@@ -1173,10 +1182,8 @@ function applyFocusAcChoice(inp, chosen) {
     const raw = inp.value || "";
     const lastCommaIdx = raw.lastIndexOf(",");
     if (lastCommaIdx === -1) {
-      // Đang gõ dở cụm từ đầu tiên -> thay thế hoàn toàn bằng gợi ý đã chọn
       inp.value = chosen.label;
     } else {
-      // Đã có các ý trước dấu phẩy -> giữ các ý cũ, chỉ thay phần đang gõ sau dấu phẩy cuối bằng gợi ý mới
       const prefix = raw.slice(0, lastCommaIdx).trim();
       inp.value = prefix ? `${prefix}, ${chosen.label}` : chosen.label;
     }
@@ -1233,6 +1240,7 @@ function applyFocusAcChoice(inp, chosen) {
     }
   }
 }
+
 /* ==========================================================================
    5. STRUCTURED DIAGNOSIS & HISTORY DYNAMIC FIELDS ENGINE
    ========================================================================== */
@@ -1832,7 +1840,3 @@ function switchDetailSection(sec) {
   window.scrollTo({ top: 0, behavior: "smooth" });
   renderPatientWorkspace();
 }
-
-/* ==========================================================================
-   9. RENDERING: PATIENT WORKSPACE & OVERVIEW
-   ========================================================================== */
