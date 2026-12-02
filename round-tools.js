@@ -1,4 +1,6 @@
-```javascript
+/* ==========================================================================
+   13. SECTION 5: CLINICAL TOOLS, INFUSION PUMP & DIURETIC STRATEGY
+   ========================================================================== */
 function getLatestAssessmentForTool(pt, toolId) {
   if (!pt || !Array.isArray(pt.assessments)) return null;
   return pt.assessments.find(a => a.toolId === toolId) || null;
@@ -717,9 +719,7 @@ function recalcDiureticGuide() {
       • Theo dõi sát K+, Na+, Creatinin/eGFR, cân nặng mỗi ngày &amp; cân bằng dịch vào/ra.
     `;
   }
-}
-
-/* ==========================================================================
+}/* ==========================================================================
    14. SECTION 6: WARD ROUND (SPLIT SYMPTOMS + SYNCED FUNCTIONAL + ORGANS)
    ========================================================================== */
 function getOrganDetailTextForPatient(pt, org) {
@@ -1317,15 +1317,7 @@ function saveWardRound() {
     if (uiState.activeSection === "overview") renderOverviewSection(pt);
     showToast(isEditingExisting ? "Đã cập nhật phiếu đi buồng" : "Đã lưu phiếu đi buồng mới");
   });
-}
-```
-
----
-
-### `round-tools.js` — Đoạn 2/2 (nối tiếp từ `/* 15. SECTION 7: KHO GỢI Ý */` đến hết file)
-
-```javascript
-/* ==========================================================================
+}/* ==========================================================================
    15. SECTION 7: KHO GỢI Ý (FULL CRUD FOR ALL SUGGESTION REPOSITORIES)
    ========================================================================== */
 function openStandaloneRepositoryModal() {
@@ -2432,4 +2424,3 @@ function closeModal() {
   closeAllFocusAc();
   document.getElementById("modalBackdrop").classList.remove("open");
 }
-```
