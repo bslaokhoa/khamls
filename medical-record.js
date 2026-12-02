@@ -232,7 +232,10 @@ function setMedicalRecordMode(mode) {
   }
   uiState.medicalRecordMode = nextMode;
   const pt = getCurrentPatient();
-  if (pt) renderIntakeSection(pt);
+  if (pt) {
+    renderIntakeSection(pt);
+    enhanceAllInputsWithClearAndSuggest();
+  }
 }
 
 function ensureFunctionalFields(pt) {
@@ -483,13 +486,17 @@ function renderIntakeSection(pt) {
       return `
         <div class="prob-item" style="background:#fff; margin-bottom:0;">
           <label style="color:#0b2545; font-size:14px;">Khám ${org.label}</label>
-          <div class="ac-wrap" style="margin-bottom:6px;">
-            <input type="text" id="organQuick_${org.system}" data-sug-ctx="organ_intake_${org.system}" placeholder="Nhập tự do hoặc chọn gợi ý rồi ấn Enter..."
-              onfocus="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
-              oninput="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
-              onkeydown="if(event.key==='Enter'){event.preventDefault(); event.stopPropagation(); commitIntakeOrganQuickEntry('${org.system}');}" />
-          </div>
-          <textarea id="organNote_${org.system}" style="min-height:66px;" placeholder="Nhập kết quả khám ${org.label.toLowerCase()}...">${displayVal}</textarea>
+          <form onsubmit="event.preventDefault(); handleOrganQuickSubmit('intake', '${org.system}'); return false;" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+            <div class="ac-wrap" style="flex:1; min-width:0;">
+              <input type="text" id="organQuick_${org.system}" data-sug-ctx="organ_intake_${org.system}" enterkeyhint="done"
+                placeholder="Nhập tự do hoặc chọn gợi ý rồi ấn Enter..."
+                onfocus="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
+                oninput="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
+                onkeydown="handleOrganQuickKeydown(event, 'intake', '${org.system}')" />
+            </div>
+            <button type="submit" class="btn-xs btn-primary" style="min-height:40px; padding:0 11px; flex-shrink:0;" title="Đưa xuống ô dưới, lưu & thêm vào Kho gợi ý">↵</button>
+          </form>
+          <textarea id="organNote_${org.system}" style="min-height:66px;" placeholder="Nhập kết quả khám ${org.label.toLowerCase()}...">${escapeHtml(displayVal)}</textarea>
         </div>
       `;
     }).join("") + `</div>`;
