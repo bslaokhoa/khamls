@@ -1,3 +1,21 @@
+/* ==========================================================================
+   17. JSON EXPORT, RULE PACK IMPORT & FIREBASE AUTH + FIRESTORE SYNC
+   ========================================================================== */
+if (typeof escapeHtml !== "function") {
+  window.escapeHtml = function(str) {
+    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  };
+}
+if (typeof hideMobileKeyboard !== "function") {
+  window.hideMobileKeyboard = function(el) {
+    if (typeof closeAllFocusAc === "function") closeAllFocusAc();
+    if (el && typeof el.blur === "function") { try { el.blur(); } catch (e) {} }
+    if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") {
+      try { document.activeElement.blur(); } catch (e) {}
+    }
+  };
+}
+
 function triggerJsonDownload(filename, payloadObj) {
   const blob = new Blob([JSON.stringify(payloadObj, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -85,7 +103,6 @@ function applyImportedRuleJson() {
     pushUndoSnapshot();
     const src = parsed.rulePack || parsed;
 
-    // Import patients if present in JSON backup
     const incomingPatients = Array.isArray(parsed.patients)
       ? parsed.patients
       : (parsed.db && Array.isArray(parsed.db.patients) ? parsed.db.patients : (parsed.patient ? [parsed.patient] : []));
@@ -178,7 +195,7 @@ function applyImportedRuleJson() {
 }
 
 /* ==========================================================================
-   FIREBASE AUTHENTICATION (EMAIL/PASSWORD + GOOGLE) & FIRESTORE REST SYNC
+   FIREBASE AUTHENTICATION & FIRESTORE REST SYNC
    ========================================================================== */
 const FB_AUTH_KEY = "wardmate_firebase_auth_v1";
 
@@ -525,9 +542,7 @@ async function syncSharedRulePackToFirestore(cfg, headers) {
       headers,
       body: JSON.stringify(body)
     });
-  } catch (e) {
-    // Non-blocking for patient sync
-  }
+  } catch (e) {}
 }
 
 async function pullSharedRulePackFromFirestore(cfg, headers) {
@@ -610,7 +625,6 @@ async function syncAllPatientsToFirestore(silent = false) {
     let lastErr = "";
     const headers = await getFirestoreAuthHeaders();
 
-    // 1. Push local pending patients (and process tombstoned deletions)
     const deletedMap = getDeletedPatientsMap();
     for (const delId of Object.keys(deletedMap)) {
       await deletePatientDocumentFromFirestore(delId);
@@ -657,7 +671,6 @@ async function syncAllPatientsToFirestore(silent = false) {
       await syncSharedRulePackToFirestore(cfg, headers);
     }
 
-    // 2. Pull & merge latest remote patients + shared rulePack for real-time 2-way sync
     const pullOutcome = await pullPatientsFromFirestoreInternal(cfg, headers, {
       renderEvenIfTyping: false,
       silent: true
@@ -717,7 +730,6 @@ async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
     }
     if (!remotePt || !remotePt.id) continue;
 
-    // If locally tombstoned recently and remote is older or equal, delete remote doc too
     const tomb = deletedMap[remotePt.id];
     if (tomb) {
       const rTime = Date.parse(remotePt.sync_meta?.updated_at || doc.fields?.updatedAt?.stringValue || 0) || 0;
@@ -757,7 +769,7 @@ async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
       }
     }
   }
-// Remove local synced patients that no longer exist on Firestore (deleted from another browser/device)
+
   const remoteIds = new Set();
   for (const doc of docs) {
     try {
@@ -769,7 +781,7 @@ async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
   db.patients = db.patients.filter(localPt => {
     const isSynced = localPt.sync_meta?.sync_status === "synced";
     if (isSynced && !remoteIds.has(localPt.id)) {
-      return false; // Đã bị xóa trên Cloud -> xóa khỏi máy này
+      return false;
     }
     return true;
   });
@@ -853,7 +865,6 @@ async function runRealtimeSyncTick() {
     rtLastErrorMsg = "";
     updateSyncIndicator();
   } catch (err) {
-    // Keep last status without noisy popup
   } finally {
     rtSyncInFlight = false;
   }
@@ -1175,17 +1186,15 @@ function renderLabsByDateList(pt, filterDate) {
 
   const bodyRowsHtml = metricOrder.map(mKey => {
     const meta = metricMeta.get(mKey);
-    const unitSuffix = meta.unit && meta.unit !== "mô tả" ? ` <span class="muted" style="font-size:10.5px;">(${meta.unit})</span>` : "";
+    const unitSuffix = meta.unit && meta.unit !== "mô tả" ? ` <span class="muted" style="font-size:10.5px;">(${escapeHtml(meta.unit)})</span>` : "";
     const cellsHtml = sortedDates.map(d => {
       const dayItems = (byDate[d] || []).filter(x => (x.code || x.name) === mKey);
       if (!dayItems.length) return `<td style="color:#94a3b8;">-</td>`;
       return `<td>` + dayItems.map(item => {
         const abn = isLabAbnormal(item);
         return `
-          <div class="cls-cell-item ${abn ? "abnormal" : ""}" data-longpress-key="${item.code}" data-allow-tap="true" style="display:inline-flex; align-items:center; gap:3px; padding:2px 5px; border-radius:6px; margin:1px; background:${abn ? "#fef2f2" : "#f1f5f9"}; border:1px solid ${abn ? "#fca5a5" : "#cbd5e1"}; cursor:pointer;" title="Nhấn giữ để xem biểu đồ">
+          <div class="cls-cell-item ${abn ? "abnormal" : ""}" data-longpress-key="${item.code}" data-lab-id="${item.id}" style="display:inline-flex; align-items:center; justify-content:center; padding:4px 8px; border-radius:6px; margin:2px; background:${abn ? "#fef2f2" : "#f1f5f9"}; border:1px solid ${abn ? "#fca5a5" : "#cbd5e1"}; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none;" title="Chạm/giữ xem biểu đồ • Chạm đúp (double click) để sửa/xóa">
             <strong style="color:${abn ? "#dc2626" : "#0f172a"};">${escapeHtml(item.value)}</strong>
-            <button type="button" class="btn-xs" style="min-height:20px; padding:0 4px; font-size:10px;" onclick="event.stopPropagation(); openEditLabModal('${item.id}')" title="Sửa">✎</button>
-            <button type="button" class="btn-xs" style="min-height:20px; padding:0 4px; font-size:10px;" onclick="event.stopPropagation(); deleteLabEntry('${item.id}')" title="Xóa">×</button>
           </div>
         `;
       }).join("") + `</td>`;
@@ -1193,7 +1202,7 @@ function renderLabsByDateList(pt, filterDate) {
 
     return `
       <tr>
-        <td class="cls-name-col">${meta.name}${unitSuffix}</td>
+        <td class="cls-name-col">${escapeHtml(meta.name)}${unitSuffix}</td>
         ${cellsHtml}
       </tr>
     `;
@@ -1216,6 +1225,39 @@ function renderLabsByDateList(pt, filterDate) {
   `;
 
   bindLongPressHandlers(container, openSingleLabTrendModal);
+
+  let tapTimer = null;
+  let lastTapId = null;
+  let lastTapTime = 0;
+
+  container.querySelectorAll(".cls-cell-item").forEach(cell => {
+    cell.addEventListener("click", () => {
+      if (document.getElementById("modalBackdrop")?.classList.contains("open")) return;
+      const labId = cell.dataset.labId;
+      const labCode = cell.dataset.longpressKey;
+      const now = Date.now();
+
+      if (lastTapId === labId && (now - lastTapTime) < 320) {
+        clearTimeout(tapTimer);
+        tapTimer = null;
+        lastTapId = null;
+        lastTapTime = 0;
+        openEditLabModal(labId);
+        return;
+      }
+
+      lastTapId = labId;
+      lastTapTime = now;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => {
+        tapTimer = null;
+        lastTapId = null;
+        if (!document.getElementById("modalBackdrop")?.classList.contains("open")) {
+          openSingleLabTrendModal(labCode);
+        }
+      }, 320);
+    });
+  });
 }
 
 /* ==========================================================================
@@ -1250,7 +1292,6 @@ function saveAllIntakeExamSilently(triggerEl = null, sugCtx = "") {
     if (val) addCustomSuggestionToRulePack(sugCtx, val);
   }
 
-  // 1. Lý do vào viện & 7 thuộc tính & Bệnh sử
   pt.chief_complaints = [];
   pt.custom_chief_complaint = (document.getElementById("txtCustomChiefComplaint")?.value || "").trim();
   pt.cc_7_attributes = {
@@ -1264,19 +1305,16 @@ function saveAllIntakeExamSilently(triggerEl = null, sugCtx = "") {
   };
   pt.detailed_hpi = (document.getElementById("txtDetailedHpi")?.value || "").trim();
 
-  // 2. Sinh hoạt
   const fb = ensureFunctionalFields(pt);
   fb.appetiteText = (document.getElementById("funcAppetiteInput")?.value || "").trim();
   fb.stoolText = (document.getElementById("funcStoolInput")?.value || "").trim();
   fb.urineText = (document.getElementById("funcUrineInput")?.value || "").trim();
   fb.sleepText = (document.getElementById("funcSleepInput")?.value || "").trim();
 
-  // 3. Tiền sử & Điều trị cũ
   pt.history_tags = [];
   pt.other_history_text = (document.getElementById("txtOtherHistory")?.value || "").trim();
   pt.prior_treatments_text = (document.getElementById("txtPriorTreatments")?.value || "").trim();
 
-  // 4. Khám lâm sàng từng cơ quan
   pt.organ_exams = {};
   pt.organ_notes = pt.organ_notes || {};
   (rulePack.organSystems || []).forEach(sys => {
@@ -1355,7 +1393,7 @@ function renderRoundTodayLabsPreview(pt) {
     <div style="display:flex; flex-wrap:wrap; gap:5px;">
       ${todayLabs.map(r => `
         <span class="lab-pill ${isLabAbnormal(r) ? "abnormal" : ""}" style="font-size:12px; padding:4px 8px;">
-          ${r.name}: <strong>${r.value}</strong> ${r.unit !== "mô tả" ? r.unit : ""}
+          ${escapeHtml(r.name)}: <strong>${escapeHtml(r.value)}</strong> ${r.unit !== "mô tả" ? escapeHtml(r.unit) : ""}
         </span>
       `).join("")}
     </div>
@@ -1386,7 +1424,6 @@ function commitRoundOrganQuickEntry(sysCode) {
   saveDb(pt.id);
   showToast("Đã đẩy vào chi tiết khám đi buồng & lưu gợi ý");
 }
-
 
 /* ==========================================================================
    20. VER 9.1 PER-SECTION ENTER SAVE & FULL WARD ROUND SHEET EDITOR MODAL
@@ -1467,7 +1504,6 @@ function saveSingleIntakeOrganNote(sysCode) {
 
   pushUndoSnapshot();
   if (val) {
-    // Save each non-empty line/entry from detail box as a future suggestion for this organ system
     val.split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
       addCustomSuggestionToRulePack(`organ_intake_${sysCode}`, line);
     });
@@ -1622,7 +1658,6 @@ function saveFullRoundEditModal(rIdx) {
   showToast("Đã cập nhật toàn bộ phiếu đi buồng");
 }
 
-
 function loadRoundIntoEntryForm(rIdx) {
   const pt = getCurrentPatient();
   if (!pt || !pt.rounds || !pt.rounds[rIdx]) return;
@@ -1631,11 +1666,9 @@ function loadRoundIntoEntryForm(rIdx) {
 
   uiState.editingRoundIdx = rIdx;
 
-  // 1. Load symptoms into round_state
   rs.admissionSymptoms = [...(r.admissionSymptomsSnapshot || r.symptomsSnapshot || [])];
   rs.newSymptoms = [...(r.newSymptomsSnapshot || [])];
 
-  // 2. Load functional status
   const fn = r.functionalSnapshot || {};
   rs.functional = {
     appetiteText: fn.appetiteText || "",
@@ -1644,17 +1677,14 @@ function loadRoundIntoEntryForm(rIdx) {
     sleepText: fn.sleepText || ""
   };
 
-  // 3. Load organ exam notes into round_state without mutating admission pt.organ_notes
   if (r.organNotesSnapshot && typeof r.organNotesSnapshot === "object") {
     rs.organDetails = { ...(rs.organDetails || {}), ...r.organNotesSnapshot };
   }
 
-  // 4. Load diagnoses if present in round snapshot
   if (Array.isArray(r.diagnosesSnapshot) && r.diagnosesSnapshot.length > 0) {
     pt.current_diagnoses = JSON.parse(JSON.stringify(r.diagnosesSnapshot));
   }
 
-  // 5. Load problem trends & notes matching this round
   if (Array.isArray(r.problemUpdates) && Array.isArray(pt.problems)) {
     r.problemUpdates.forEach(u => {
       const pMatch = pt.problems.find(p => p.title === u.title);
@@ -1667,7 +1697,6 @@ function loadRoundIntoEntryForm(rIdx) {
 
   renderRoundSection(pt);
 
-  // 6. Populate nextLabs & handover directly into the entry form
   const nextLabsStr = Array.isArray(r.nextLabs) ? r.nextLabs.join(", ") : (r.nextLabs || "");
   const nextLabsInp = document.getElementById("rndNextLabsCustom");
   if (nextLabsInp) nextLabsInp.value = nextLabsStr;
