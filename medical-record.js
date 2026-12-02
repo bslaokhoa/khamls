@@ -1,3 +1,6 @@
+/* ==========================================================================
+   9. RENDERING: PATIENT WORKSPACE & OVERVIEW
+   ========================================================================== */
 function renderPatientWorkspace() {
   const pt = getCurrentPatient();
   if (!pt) {
@@ -66,9 +69,8 @@ function renderOverviewSection(pt) {
             <div class="dx-line-item" data-dx-idx="${i}">
               <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                 <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
-                <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${i + 1}. ${formatDiagnosisLineText(d)}</span>
+                <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(d))}</span>
               </div>
-
             </div>
           `).join("")}
         </div>
@@ -122,7 +124,7 @@ function renderOverviewSection(pt) {
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
         ${latestList.map(item => `
           <span class="lab-pill ${isLabAbnormal(item) ? "abnormal" : ""}" data-longpress-key="${item.code}">
-            ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? item.unit : ""} <span class="muted" style="font-size:11px;">(${item.date.slice(5)})</span>
+            ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? escapeHtml(item.unit) : ""} <span class="muted" style="font-size:11px;">(${item.date.slice(5)})</span>
           </span>
         `).join("")}
       </div>
@@ -302,7 +304,7 @@ function renderFunctionalItemsEditor(pt) {
       </div>
     </div>
   `;
-enhanceAllInputsWithClearAndSuggest(container);
+  enhanceAllInputsWithClearAndSuggest(container);
 }
 
 function saveFunctionalBaseline() {
@@ -315,7 +317,6 @@ function saveFunctionalBaseline() {
   fb.urineText = (document.getElementById("funcUrineInput")?.value || "").trim();
   fb.sleepText = (document.getElementById("funcSleepInput")?.value || "").trim();
   saveDb(pt.id);
-  
 }
 
 function buildCoherentMedicalRecordText(pt) {
@@ -381,31 +382,31 @@ function renderMedicalRecordViewMode(pt) {
   }).join("");
 
   const dxHtml = (pt.diagnoses && pt.diagnoses.length)
-    ? pt.diagnoses.map((dx, i) => `<div style="margin-bottom:4px; font-weight:700;">${i + 1}. ${formatDiagnosisLineText(dx)}</div>`).join("")
+    ? pt.diagnoses.map((dx, i) => `<div style="margin-bottom:4px; font-weight:700;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</div>`).join("")
     : `<div class="muted">Chưa chốt chẩn đoán lúc nhập viện.</div>`;
 
   viewBox.innerHTML = `
     <div class="mr-view-sheet">
       <div class="mr-view-header">
         <div>
-          <div style="font-size:16px; font-weight:800; color:#0b2545;">BỆNH ÁN LÚC NHẬP VIỆN — ${pt.display_name} (${pt.age}T • ${pt.sex})</div>
+          <div style="font-size:16px; font-weight:800; color:#0b2545;">BỆNH ÁN LÚC NHẬP VIỆN — ${escapeHtml(pt.display_name)} (${pt.age}T • ${pt.sex})</div>
           <div class="muted">Mã HS: <b>${pt.code || pt.id}</b> • Buồng/Giường: <b>${pt.room_bed || "-"}</b> • Ngày vào viện: <b>${pt.admission_date || "-"}</b></div>
         </div>
       </div>
       <div class="mr-view-section">
         <div class="mr-view-sec-title"><span>I. Lý do vào viện &amp; Bệnh sử</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
-        <div class="mr-view-kv"><div class="mr-view-k">Lý do vào viện:</div><div class="mr-view-v"><strong>${ccSummary}</strong></div></div>
-        ${attrPairs.length ? `<div class="mr-view-kv"><div class="mr-view-k">7 thuộc tính:</div><div class="mr-view-v">${attrPairs.map(([k, v]) => `• <b>${k}:</b> ${v}`).join(" ; ")}</div></div>` : ""}
-        ${pt.detailed_hpi ? `<div class="mr-view-narrative">${pt.detailed_hpi}</div>` : ""}
+        <div class="mr-view-kv"><div class="mr-view-k">Lý do vào viện:</div><div class="mr-view-v"><strong>${escapeHtml(ccSummary)}</strong></div></div>
+        ${attrPairs.length ? `<div class="mr-view-kv"><div class="mr-view-k">7 thuộc tính:</div><div class="mr-view-v">${attrPairs.map(([k, v]) => `• <b>${k}:</b> ${escapeHtml(v)}`).join(" ; ")}</div></div>` : ""}
+        ${pt.detailed_hpi ? `<div class="mr-view-narrative">${escapeHtml(pt.detailed_hpi)}</div>` : ""}
       </div>
       <div class="mr-view-section">
         <div class="mr-view-sec-title"><span>II. Sinh hoạt</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
-        ${funcPairs.length ? funcPairs.map(([k, v]) => `<div class="mr-view-kv"><div class="mr-view-k">${k}:</div><div class="mr-view-v">${v}</div></div>`).join("") : `<div class="muted">Chưa ghi nhận sinh hoạt.</div>`}
+        ${funcPairs.length ? funcPairs.map(([k, v]) => `<div class="mr-view-kv"><div class="mr-view-k">${k}:</div><div class="mr-view-v">${escapeHtml(v)}</div></div>`).join("") : `<div class="muted">Chưa ghi nhận sinh hoạt.</div>`}
       </div>
       <div class="mr-view-section">
         <div class="mr-view-sec-title"><span>III. Tiền sử bệnh &amp; Điều trị cũ</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
         <div class="mr-view-kv"><div class="mr-view-k">Tiền sử bệnh:</div><div class="mr-view-v">${histHtml || `<span class="muted">Chưa ghi nhận</span>`}</div></div>
-        ${pt.prior_treatments_text ? `<div class="mr-view-kv"><div class="mr-view-k">Điều trị cũ:</div><div class="mr-view-v">${pt.prior_treatments_text}</div></div>` : ""}
+        ${pt.prior_treatments_text ? `<div class="mr-view-kv"><div class="mr-view-k">Điều trị cũ:</div><div class="mr-view-v">${escapeHtml(pt.prior_treatments_text)}</div></div>` : ""}
       </div>
       <div class="mr-view-section">
         <div class="mr-view-sec-title"><span>IV. Khám các cơ quan</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
@@ -441,7 +442,6 @@ function renderIntakeSection(pt) {
   document.getElementById("ccAttrAssoc").value = ccAttr.associated || "";
   document.getElementById("txtDetailedHpi").value = pt.detailed_hpi || "";
 
-  // Secondary symptoms
   const symList = document.getElementById("symptoms7List");
   if (symList) {
     symList.innerHTML = (!pt.symptoms_7 || pt.symptoms_7.length === 0)
@@ -449,20 +449,19 @@ function renderIntakeSection(pt) {
       : pt.symptoms_7.map((s, idx) => `
           <div class="prob-item">
             <div class="prob-top">
-              <strong>${s.name}</strong>
+              <strong>${escapeHtml(s.name)}</strong>
               <div style="display:flex; gap:5px;">
                 <button class="btn-xs" onclick="openEditSymptom7Modal(${idx})">Sửa</button>
                 <button class="btn-xs" onclick="removeSymptom7(${idx})">Xóa</button>
               </div>
             </div>
-            <div class="muted" style="margin-top:4px;">Vị trí: ${s.location || "-"} | Tính chất: ${s.character || "-"} | Thời gian: ${s.duration || "-"}</div>
+            <div class="muted" style="margin-top:4px;">Vị trí: ${escapeHtml(s.location || "-")} | Tính chất: ${escapeHtml(s.character || "-")} | Thời gian: ${escapeHtml(s.duration || "-")}</div>
           </div>
         `).join("");
   }
 
   renderFunctionalItemsEditor(pt);
 
-  // History free text (newline separated per disease) + dynamic schema
   const legacyHistTags = (pt.history_tags || []).map(t => t.label);
   const rawCombinedHist = [pt.other_history_text, ...legacyHistTags.filter(l => !(pt.other_history_text || "").includes(l))]
     .filter(Boolean)
@@ -476,7 +475,6 @@ function renderIntakeSection(pt) {
   document.getElementById("txtPriorTreatments").value = pt.prior_treatments_text || "";
   renderHistoryDynamicFieldsBox(uiState.activeHistorySchema);
 
-  // Organ exam (includes Musculoskeletal - Cơ xương khớp)
   const organContainer = document.getElementById("organExamContainer");
   pt.organ_notes = pt.organ_notes || {};
   if (organContainer) {
@@ -498,8 +496,6 @@ function renderIntakeSection(pt) {
   }
 
   renderPressureUlcerBlock(pt);
-
-  // Diagnosis single input + dynamic fields + reorderable lines
   renderDynamicSchemaFields("intakeDxDynamicFieldsBox", uiState.activeIntakeDxSchema, "intakeDxField");
 
   const selDxContainer = document.getElementById("selectedDxContainer");
@@ -513,10 +509,10 @@ function renderIntakeSection(pt) {
             <div class="dx-line-item" data-dx-idx="${idx}">
               <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                 <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
-                <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${idx + 1}. ${formatDiagnosisLineText(dx)}</span>
+                <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${idx + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</span>
               </div>
               <div style="display:flex; gap:4px; flex-shrink:0;">
-                            <button type="button" class="btn-xs" onclick="openEditDiagnosisLineModal('intake', ${idx})">✎</button>
+                <button type="button" class="btn-xs" onclick="openEditDiagnosisLineModal('intake', ${idx})">✎</button>
                 <button type="button" class="btn-xs btn-danger" onclick="removeDiagnosis(${idx})">×</button>
               </div>
             </div>
@@ -601,6 +597,7 @@ function openEditDiagnosisLineModal(listType, idx) {
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
 }
+
 function saveEditedDiagnosisLine(listType, idx) {
   const pt = getCurrentPatient();
   if (!pt) return;
@@ -635,7 +632,6 @@ function saveChiefComplaintDetails() {
   pt.detailed_hpi = (document.getElementById("txtDetailedHpi")?.value || "").trim();
   saveDb(pt.id);
   renderMedicalRecordViewMode(pt);
-  
 }
 
 function saveOtherHistoryAndTreatments() {
@@ -647,7 +643,6 @@ function saveOtherHistoryAndTreatments() {
   pt.prior_treatments_text = (document.getElementById("txtPriorTreatments")?.value || "").trim();
   saveDb(pt.id);
   renderMedicalRecordViewMode(pt);
-  
 }
 
 function saveOrganNotes() {
@@ -662,7 +657,6 @@ function saveOrganNotes() {
   });
   saveDb(pt.id);
   renderMedicalRecordViewMode(pt);
-  
 }
 
 /* Pressure Ulcer */
@@ -978,7 +972,7 @@ function openAddLabEntryModal() {
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Thêm kết quả Cận lâm sàng — ${pt.display_name}</strong>
+      <strong>Thêm kết quả Cận lâm sàng — ${escapeHtml(pt.display_name)}</strong>
       <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <div class="grid-2">
@@ -992,7 +986,7 @@ function openAddLabEntryModal() {
         <label>Kết quả &amp; Đơn vị (<span id="labSelectedUnitLabel" style="color:var(--primary);"></span>)</label>
         <div style="display:flex; gap:6px; align-items:center;">
           <input type="text" id="labResultValue" placeholder="Nhập trị số hoặc kết quả..."
-            onkeydown="if(event.key==='Enter'){event.preventDefault(); addLabEntry(true);}" />
+            onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); addLabEntry(true);}" />
           <span id="labUnitBadge" class="badge badge-primary" style="min-height:42px; display:inline-flex; align-items:center; padding:0 10px; font-size:13px;"></span>
         </div>
       </div>
@@ -1104,16 +1098,20 @@ function openEditLabModal(labId) {
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Sửa kết quả CLS — ${item.name}</strong>
+      <strong>Sửa / Xóa kết quả CLS — ${escapeHtml(item.name)}</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
-    <label>Kết quả (${item.unit})</label>
-    <input type="text" id="edtLabVal" value="${item.value}" />
+    <label>Kết quả (${escapeHtml(item.unit)})</label>
+    <input type="text" id="edtLabVal" value="${escapeHtml(item.value)}"
+      onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); hideMobileKeyboard(this); saveEditedLab('${labId}');}" />
     <div class="grid-2" style="margin-top:8px;">
       <div><label>Ngày</label><input type="date" id="edtLabDate" value="${item.date || ""}" /></div>
       <div><label>Giờ (tùy chọn)</label><input type="time" id="edtLabTime" value="${item.time || ""}" /></div>
     </div>
-    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedLab('${labId}')">Lưu thay đổi</button></div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" class="btn-primary" style="flex:2;" onclick="saveEditedLab('${labId}')">Lưu thay đổi</button>
+      <button type="button" class="btn-danger" style="flex:1;" onclick="deleteLabEntry('${labId}')">🗑 Xóa</button>
+    </div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
   enhanceAllInputsWithClearAndSuggest(modal);
@@ -1136,6 +1134,7 @@ function saveEditedLab(labId) {
     saveDb(pt.id);
     closeModal();
     renderLabsSection(pt);
+    showToast("Đã cập nhật kết quả CLS");
   });
 }
 
@@ -1147,7 +1146,9 @@ function deleteLabEntry(labId) {
     pushUndoSnapshot();
     pt.lab_results = (pt.lab_results || []).filter(r => r.id !== labId);
     saveDb(pt.id);
+    closeModal();
     renderLabsSection(pt);
+    showToast("Đã xóa kết quả CLS");
   }, true);
 }
 
@@ -1208,9 +1209,9 @@ function renderOrdersSection(pt) {
     <div class="prob-item" style="background:#fff;">
       <div class="prob-top">
         <div>
-          <strong>${o.drugName}</strong>
-          <span class="badge badge-primary">${o.route || "PO"}</span>
-          <div style="margin-top:4px; font-weight:600; color:#0b2545;">Liều dùng: ${o.regimen || o.dose || ""}</div>
+          <strong>${escapeHtml(o.drugName)}</strong>
+          <span class="badge badge-primary">${escapeHtml(o.route || "PO")}</span>
+          <div style="margin-top:4px; font-weight:600; color:#0b2545;">Liều dùng: ${escapeHtml(o.regimen || o.dose || "")}</div>
         </div>
         <div style="display:flex; gap:5px;">
           <button class="btn-xs" onclick="openEditOrderModal('${o.id}')">Sửa liều</button>
@@ -1255,13 +1256,13 @@ function openEditOrderModal(orderId) {
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Sửa y lệnh — ${ord.drugName}</strong>
+      <strong>Sửa y lệnh — ${escapeHtml(ord.drugName)}</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <label>Cách dùng</label>
-    <input type="text" id="edtOrdRoute" value="${ord.route || "PO"}" />
+    <input type="text" id="edtOrdRoute" value="${escapeHtml(ord.route || "PO")}" />
     <label style="margin-top:8px;">Liều dùng</label>
-    <input type="text" id="edtOrdRegimen" value="${ord.regimen || ord.dose || ""}" />
+    <input type="text" id="edtOrdRegimen" value="${escapeHtml(ord.regimen || ord.dose || "")}" />
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedOrder('${orderId}')">Lưu thay đổi</button></div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
@@ -1335,7 +1336,7 @@ function openSavedPrescriptionsModal() {
 
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Đơn thuốc đã lưu theo ngày — ${pt.display_name}</strong>
+      <strong>Đơn thuốc đã lưu theo ngày — ${escapeHtml(pt.display_name)}</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     ${pt.saved_prescriptions.length === 0
@@ -1354,7 +1355,7 @@ function openSavedPrescriptionsModal() {
             </div>
             ${rx.items.map((it, i) => `
               <div style="font-size:13.5px; padding:2px 0;">
-                ${i + 1}. <strong>${it.drugName}</strong> [${it.route}] — ${it.regimen}
+                ${i + 1}. <strong>${escapeHtml(it.drugName)}</strong> [${escapeHtml(it.route)}] — ${escapeHtml(it.regimen)}
               </div>
             `).join("")}
           </div>
@@ -1395,7 +1396,3 @@ function deleteSavedPrescription(idx) {
     openSavedPrescriptionsModal();
   }, true);
 }
-
-/* ==========================================================================
-   13. SECTION 5: CLINICAL TOOLS & INFUSION PUMP / DIURETIC CALCULATOR
-   ========================================================================== */
