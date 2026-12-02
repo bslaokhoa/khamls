@@ -1,3 +1,4 @@
+```javascript
 function getLatestAssessmentForTool(pt, toolId) {
   if (!pt || !Array.isArray(pt.assessments)) return null;
   return pt.assessments.find(a => a.toolId === toolId) || null;
@@ -773,7 +774,6 @@ function ensureRoundState(pt) {
   const hasAnyRound = Array.isArray(pt.rounds) && pt.rounds.length > 0;
 
   if (!hasAnyRound) {
-    // First round or no round saved yet: sync unedited symptoms, functional status, and organ details from admission medical record
     const intakeSyms = getInitialSymptomsFromIntake(pt);
     const existingAdm = Array.isArray(pt.round_state.admissionSymptoms) ? pt.round_state.admissionSymptoms : [];
     const detailByBase = new Map();
@@ -818,7 +818,6 @@ function ensureRoundState(pt) {
     }
     pt.round_state.seededFromIntake = true;
   } else {
-    // Subsequent rounds: inherit from the most recent round (pt.rounds[0])
     const latestR = pt.rounds[0] || {};
     if (!Array.isArray(pt.round_state.admissionSymptoms)) {
       pt.round_state.admissionSymptoms = [...(latestR.admissionSymptomsSnapshot || latestR.symptomsSnapshot || getInitialSymptomsFromIntake(pt))];
@@ -882,7 +881,6 @@ function renderRoundSection(pt) {
   const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
   document.getElementById("roundDateLabel").textContent = `Phiên đi buồng: ${nowStr}`;
 
-  // A. Problems with press-and-hold edit/delete
   const rpContainer = document.getElementById("roundProblemsContainer");
   if (!pt.problems || pt.problems.length === 0) {
     rpContainer.innerHTML = `<div class="muted">Chưa có vấn đề lâm sàng. Bấm <b>+ Thêm vấn đề</b> để thêm.</div>`;
@@ -913,7 +911,6 @@ function renderRoundSection(pt) {
     });
   }
 
-  // B.1 Unified Symptom Progression List with inline detail evaluation box for each synced/added symptom
   const admSymList = document.getElementById("rndAdmissionSymptomsList");
   const newSymList = document.getElementById("rndNewSymptomsList");
   const parseSymParts = (raw) => {
@@ -969,14 +966,12 @@ function renderRoundSection(pt) {
   };
   renderUnifiedSymptomRows();
 
-  // B.2 Functional status inputs synced with round_state.functional
   const rf = rs.functional || {};
   if (document.getElementById("rndFuncAppetite")) document.getElementById("rndFuncAppetite").value = rf.appetiteText || "";
   if (document.getElementById("rndFuncStool")) document.getElementById("rndFuncStool").value = rf.stoolText || "";
   if (document.getElementById("rndFuncUrine")) document.getElementById("rndFuncUrine").value = rf.urineText || "";
   if (document.getElementById("rndFuncSleep")) document.getElementById("rndFuncSleep").value = rf.sleepText || "";
 
-  // B.3 Organ exam in Ward Round (free input + Enter pushes immediately into detail textarea, saves & adds to repository)
   const rndOrgBox = document.getElementById("roundOrganExamContainer");
   rs.organDetails = rs.organDetails || getAllOrganDetailsMapForPatient(pt);
   if (rndOrgBox) {
@@ -1001,7 +996,6 @@ function renderRoundSection(pt) {
     }).join("") + `</div>`;
   }
 
-  // C. Current diagnoses in Ward Round + reorderable list
   renderDynamicSchemaFields("roundDxDynamicFieldsBox", uiState.activeRoundDxSchema, "roundDxField");
   const rndDxBox = document.getElementById("roundDiagnosesContainer");
   const curDxs = getEffectiveCurrentDiagnoses(pt);
@@ -1036,7 +1030,6 @@ function renderRoundSection(pt) {
   renderRoundTodayLabsPreview(pt);
   renderRoundPressureUlcerEditor(pt);
 
-  // Sync editing banner & action buttons when editing an existing round in the main entry screen
   const editingIdx = (typeof uiState.editingRoundIdx === "number" && pt.rounds && pt.rounds[uiState.editingRoundIdx])
     ? uiState.editingRoundIdx
     : null;
@@ -1062,7 +1055,6 @@ function renderRoundSection(pt) {
     if (btnCancelBottom) btnCancelBottom.style.display = "none";
   }
 
-  // Round history list: compact list by default, expands to show summary when clicked
   const histEl = document.getElementById("roundHistoryList");
   const expandedSet = uiState.expandedRoundIndices || new Set();
   if (!pt.rounds || pt.rounds.length === 0) {
@@ -1243,7 +1235,6 @@ function saveWardRound() {
   const uriVal = (document.getElementById("rndFuncUrine")?.value || "").trim();
   const slpVal = (document.getElementById("rndFuncSleep")?.value || "").trim();
 
-  // Keep round organ details in round_state & round snapshot without mutating admission record (pt.organ_notes)
   const nextOrganNotes = { ...(rs.organDetails || {}) };
   (rulePack.organSystems || []).forEach(org => {
     const el = document.getElementById(`rndOrganNote_${org.system}`);
@@ -1327,7 +1318,13 @@ function saveWardRound() {
     showToast(isEditingExisting ? "Đã cập nhật phiếu đi buồng" : "Đã lưu phiếu đi buồng mới");
   });
 }
+```
 
+---
+
+### `round-tools.js` — Đoạn 2/2 (nối tiếp từ `/* 15. SECTION 7: KHO GỢI Ý */` đến hết file)
+
+```javascript
 /* ==========================================================================
    15. SECTION 7: KHO GỢI Ý (FULL CRUD FOR ALL SUGGESTION REPOSITORIES)
    ========================================================================== */
@@ -1417,7 +1414,6 @@ function rerenderActiveRepo() {
   if (target) renderRepositoryIntoTarget(target);
 }
 
-/* Repo Tab 1: Diagnoses & Suggested Sub-fields */
 function renderRepoDiagnosesTab(body, q) {
   const list = (rulePack.diagnosisRules || []).filter(d =>
     !q || (d.label || "").toLowerCase().includes(q)
@@ -1485,7 +1481,6 @@ function addRepoDiagnosisItem() {
   rerenderActiveRepo();
 }
 
-/* Repo Tab 2: History Schemas & Suggested Sub-fields */
 function renderRepoHistoryTab(body, q) {
   const list = (rulePack.historyTagSchemas || []).filter(h =>
     !q || (h.label || "").toLowerCase().includes(q)
@@ -1612,7 +1607,6 @@ function deleteRepoSchemaItem(kind, idx) {
   }, true);
 }
 
-/* Repo Tab 3: Chief Complaints & 7 Symptom Attributes */
 const DEFAULT_ATTR_SUGGESTIONS = {
   attr_loc: ["Sau xương ức", "Ngực trái", "Thượng vị", "Hạ sườn phải", "Hố chậu phải", "Quanh rốn / Lan tỏa", "Toàn thân"],
   attr_rad: ["Không lan", "Lan vai trái và mặt trong cánh tay trái", "Lan lên cổ, hàm dưới", "Lan xuyên ra sau lưng", "Lan xuống hạ vị / bẹn"],
@@ -1699,119 +1693,6 @@ function renderRepoCcTab(body, q) {
           : filtered.map(val => {
               const realIdx = arr.indexOf(val);
               return `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
-                  <span style="flex:1;">• ${val}</span>
-                  <div style="display:flex; gap:4px; flex-shrink:0;">
-                    <button type="button" class="btn-xs" onclick="editRepoAttrItem('${grp.key}', ${realIdx})">✎</button>
-                    <button type="button" class="btn-xs btn-danger" onclick="deleteRepoAttrItem('${grp.key}', ${realIdx})">×</button>
-                  </div>
-                </div>
-              `;
-            }).join("")
-        }
-      </div>
-    `;
-  }).join("");
-
-  body.innerHTML = ccSectionHtml + attrSectionsHtml;
-}
-
-function addRepoAttrItem(attrKey) {
-  const inp = document.getElementById(`newAttrSug_${attrKey}`);
-  const val = (inp?.value || "").trim();
-  if (!val) return;
-  pushUndoSnapshot();
-  addCustomSuggestionToRulePack(attrKey, val);
-  hideMobileKeyboard(inp);
-  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-  rerenderActiveRepo();
-  showToast("Đã thêm gợi ý thuộc tính vào Kho");
-}
-
-function editRepoAttrItem(attrKey, idx) {
-  const arr = rulePack.customSuggestions?.[attrKey] || [];
-  const cur = arr[idx];
-  if (cur === undefined) return;
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header">
-      <strong>Sửa gợi ý thuộc tính triệu chứng</strong>
-      <button class="btn-sm" onclick="closeModal()">Đóng</button>
-    </div>
-    <label>Nội dung gợi ý</label>
-    <input type="text" id="edtRepoAttrVal" value="${cur.replace(/"/g, "&quot;")}"
-      onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedRepoAttrItem('${attrKey}', ${idx});}" />
-    <div style="margin-top:12px;">
-      <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoAttrItem('${attrKey}', ${idx})">Lưu thay đổi</button>
-    </div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function saveEditedRepoAttrItem(attrKey, idx) {
-  const arr = rulePack.customSuggestions?.[attrKey] || [];
-  const next = (document.getElementById("edtRepoAttrVal")?.value || "").trim();
-  if (!next || arr[idx] === undefined) return;
-  pushUndoSnapshot();
-  arr[idx] = next;
-  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-  closeModal();
-  rerenderActiveRepo();
-  showToast("Đã cập nhật gợi ý thuộc tính");
-}
-
-function deleteRepoAttrItem(attrKey, idx) {
-  const arr = rulePack.customSuggestions?.[attrKey] || [];
-  const cur = arr[idx];
-  if (cur === undefined) return;
-  askConfirm("Xóa gợi ý thuộc tính", `Xóa gợi ý "${cur}" khỏi Kho?`, () => {
-    pushUndoSnapshot();
-    arr.splice(idx, 1);
-    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-    rerenderActiveRepo();
-    showToast("Đã xóa gợi ý thuộc tính");
-  }, true);
-}
-
-function addRepoCcItem() {
-  const lbl = (document.getElementById("newRepoCcLabel")?.value || "").trim();
-  if (!lbl) return;
-  pushUndoSnapshot();
-  rulePack.chiefComplaints = rulePack.chiefComplaints || [];
-  rulePack.chiefComplaints.unshift({ code: "CC_" + Date.now(), label: lbl });
-  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-  rerenderActiveRepo();
-}
-
-/* Repo Tab: Functional / Lifestyle Suggestions (Sinh hoạt) */
-const FUNCTIONAL_REPO_GROUPS = [
-  { key: "func_appetite", label: "Ăn uống & Nuốt" },
-  { key: "func_stool", label: "Đại tiện & Trung tiện" },
-  { key: "func_urine", label: "Tiểu tiện" },
-  { key: "func_sleep", label: "Giấc ngủ & Vận động" }
-];
-
-function renderRepoFunctionalTab(body, q) {
-  ensureFunctionalSuggestionsInit();
-  body.innerHTML = FUNCTIONAL_REPO_GROUPS.map((grp) => {
-    const arr = rulePack.customSuggestions[grp.key] || [];
-    const filtered = arr.filter(item => !q || item.toLowerCase().includes(q) || grp.label.toLowerCase().includes(q));
-    return `
-      <div class="repo-item-card">
-        <div class="prob-top" style="margin-bottom:6px; gap:6px; flex-wrap:wrap;">
-          <strong style="color:#0b2545;">${grp.label} (${arr.length})</strong>
-          <div style="display:flex; gap:5px; flex:1; min-width:220px; justify-content:flex-end;">
-            <input type="text" id="newFuncSug_${grp.key}" placeholder="Thêm gợi ý ${grp.label.toLowerCase()}..." style="min-height:32px; font-size:13px;"
-              onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoFunctionalItem('${grp.key}');}" />
-            <button type="button" class="btn-xs btn-primary" onclick="addRepoFunctionalItem('${grp.key}')">+ Thêm</button>
-          </div>
-        </div>
-        ${filtered.length === 0
-          ? `<div class="muted" style="padding:4px 0;">Chưa có gợi ý phù hợp.</div>`
-          : filtered.map(val => {
-              const realIdx = arr.indexOf(val);
-            return `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
                   <span style="flex:1;">• ${val}</span>
                   <div style="display:flex; gap:4px; flex-shrink:0;">
