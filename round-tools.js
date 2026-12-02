@@ -80,6 +80,7 @@ function renderChecklistToolsListOnly(pt) {
         `;
       }).join("");
 }
+
 function buildPatientClinicalFacts(pt) {
   if (!pt) return null;
   const age = Number(pt.age || 0);
@@ -516,7 +517,7 @@ function saveToolFromEditor(existingId) {
   if (idx >= 0) rulePack.clinicalTools[idx] = { ...rulePack.clinicalTools[idx], ...toolObj };
   else rulePack.clinicalTools.push(toolObj);
 
-  saveDb(getCurrentPatient()?.id || null);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   closeModal();
   if (getCurrentPatient()) renderToolsSection(getCurrentPatient());
 }
@@ -528,7 +529,7 @@ function deleteToolWithConfirm(toolId) {
     pushUndoSnapshot();
     rulePack.clinicalTools = (rulePack.clinicalTools || []).filter(item => item.id !== toolId);
     rulePack.deletedToolIds = Array.from(new Set([...(rulePack.deletedToolIds || []), toolId]));
-    saveDb(getCurrentPatient()?.id || null);
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
     if (getCurrentPatient()) renderToolsSection(getCurrentPatient());
   }, true);
 }
@@ -772,7 +773,7 @@ function ensureRoundState(pt) {
   const hasAnyRound = Array.isArray(pt.rounds) && pt.rounds.length > 0;
 
   if (!hasAnyRound) {
-    // First round or no round saved yet: sync symptoms, functional status, and organ details from admission medical record
+    // First round or no round saved yet: sync unedited symptoms, functional status, and organ details from admission medical record
     const intakeSyms = getInitialSymptomsFromIntake(pt);
     const existingAdm = Array.isArray(pt.round_state.admissionSymptoms) ? pt.round_state.admissionSymptoms : [];
     const detailByBase = new Map();
@@ -796,13 +797,25 @@ function ensureRoundState(pt) {
     if (!Array.isArray(pt.round_state.newSymptoms)) {
       pt.round_state.newSymptoms = [];
     }
-    pt.round_state.functional = {
-      appetiteText: fb.appetiteText || "",
-      stoolText: fb.stoolText || "",
-      urineText: fb.urineText || "",
-      sleepText: fb.sleepText || ""
-    };
-    pt.round_state.organDetails = getAllOrganDetailsMapForPatient(pt);
+    if (!pt.round_state.functionalEditedInRound) {
+      const curFn = pt.round_state.functional || {};
+      pt.round_state.functional = {
+        appetiteText: curFn.appetiteText || fb.appetiteText || "",
+        stoolText: curFn.stoolText || fb.stoolText || "",
+        urineText: curFn.urineText || fb.urineText || "",
+        sleepText: curFn.sleepText || fb.sleepText || ""
+      };
+    }
+    if (!pt.round_state.organEditedInRound) {
+      const intakeOrgMap = getAllOrganDetailsMapForPatient(pt);
+      const curOrgMap = (pt.round_state.organDetails && typeof pt.round_state.organDetails === "object")
+        ? { ...pt.round_state.organDetails }
+        : {};
+      Object.keys(intakeOrgMap).forEach(k => {
+        if (!curOrgMap[k]) curOrgMap[k] = intakeOrgMap[k];
+      });
+      pt.round_state.organDetails = curOrgMap;
+    }
     pt.round_state.seededFromIntake = true;
   } else {
     // Subsequent rounds: inherit from the most recent round (pt.rounds[0])
@@ -843,8 +856,10 @@ function copyFunctionalFromIntakeToRound() {
     urineText: fb.urineText || "",
     sleepText: fb.sleepText || ""
   };
+  rs.functionalEditedInRound = true;
   saveDb(pt.id);
   renderRoundSection(pt);
+  enhanceAllInputsWithClearAndSuggest();
 }
 
 function toggleRoundHistoryExpand(rIdx) {
@@ -961,7 +976,7 @@ function renderRoundSection(pt) {
   if (document.getElementById("rndFuncUrine")) document.getElementById("rndFuncUrine").value = rf.urineText || "";
   if (document.getElementById("rndFuncSleep")) document.getElementById("rndFuncSleep").value = rf.sleepText || "";
 
-  // B.3 Organ exam in Ward Round (free input + Enter pushes immediately into detail textarea)
+  // B.3 Organ exam in Ward Round (free input + Enter pushes immediately into detail textarea, saves & adds to repository)
   const rndOrgBox = document.getElementById("roundOrganExamContainer");
   rs.organDetails = rs.organDetails || getAllOrganDetailsMapForPatient(pt);
   if (rndOrgBox) {
@@ -970,13 +985,17 @@ function renderRoundSection(pt) {
       return `
         <div class="prob-item" style="background:#fff; margin-bottom:0;">
           <label style="color:#0b2545; font-size:13.5px;">${org.label}</label>
-          <div class="ac-wrap" style="margin-bottom:5px;">
-            <input type="text" id="rndOrganQuick_${org.system}" data-sug-ctx="organ_round_${org.system}" placeholder="Nhập tự do hoặc chọn gợi ý rồi ấn Enter..."
-              onfocus="openFocusAc('rndOrganQuick_${org.system}', 'organ_round_${org.system}')"
-              oninput="openFocusAc('rndOrganQuick_${org.system}', 'organ_round_${org.system}')"
-              onkeydown="if(event.key==='Enter'){event.preventDefault(); event.stopPropagation(); commitRoundOrganQuickEntry('${org.system}');}" />
-          </div>
-          <textarea id="rndOrganNote_${org.system}" style="min-height:58px;" placeholder="Ghi nhận khám ${org.label.toLowerCase()} hôm nay...">${curNote}</textarea>
+          <form onsubmit="event.preventDefault(); handleOrganQuickSubmit('round', '${org.system}'); return false;" style="display:flex; gap:6px; align-items:center; margin-bottom:5px;">
+            <div class="ac-wrap" style="flex:1; min-width:0;">
+              <input type="text" id="rndOrganQuick_${org.system}" data-sug-ctx="organ_round_${org.system}" enterkeyhint="done"
+                placeholder="Nhập tự do hoặc chọn gợi ý rồi ấn Enter..."
+                onfocus="openFocusAc('rndOrganQuick_${org.system}', 'organ_round_${org.system}')"
+                oninput="openFocusAc('rndOrganQuick_${org.system}', 'organ_round_${org.system}')"
+                onkeydown="handleOrganQuickKeydown(event, 'round', '${org.system}')" />
+            </div>
+            <button type="submit" class="btn-xs btn-primary" style="min-height:40px; padding:0 11px; flex-shrink:0;" title="Đưa xuống ô dưới, lưu & thêm vào Kho gợi ý">↵</button>
+          </form>
+          <textarea id="rndOrganNote_${org.system}" style="min-height:58px;" placeholder="Ghi nhận khám ${org.label.toLowerCase()} hôm nay...">${escapeHtml(curNote)}</textarea>
         </div>
       `;
     }).join("") + `</div>`;
@@ -1150,7 +1169,7 @@ function addRoundSymptomItem(type) {
   hideMobileKeyboard(detailInp || nameInp);
   if (nameInp) nameInp.value = "";
   if (detailInp) detailInp.value = "";
-  saveDb(pt.id);
+  saveDb(pt.id, { syncSharedMeta: Boolean(nameVal) });
   renderRoundSection(pt);
   enhanceAllInputsWithClearAndSuggest();
   showToast("Đã thêm & lưu triệu chứng đi buồng");
@@ -1259,7 +1278,9 @@ function saveWardRound() {
     pushUndoSnapshot();
 
     rs.functional = { appetiteText: appVal, stoolText: stlVal, urineText: uriVal, sleepText: slpVal };
+    rs.functionalEditedInRound = true;
     rs.organDetails = { ...nextOrganNotes };
+    rs.organEditedInRound = true;
 
     updates.forEach((u, idx) => {
       if (pt.problems[idx]) {
@@ -1301,6 +1322,7 @@ function saveWardRound() {
     saveDb(pt.id);
     renderWardList();
     renderRoundSection(pt);
+    enhanceAllInputsWithClearAndSuggest();
     if (uiState.activeSection === "overview") renderOverviewSection(pt);
     showToast(isEditingExisting ? "Đã cập nhật phiếu đi buồng" : "Đã lưu phiếu đi buồng mới");
   });
@@ -1383,6 +1405,7 @@ function renderRepositoryBodyOnly(container) {
 
   enhanceAllInputsWithClearAndSuggest(body);
 }
+
 function switchRepoSubTab(sub) {
   uiState.repoSubTab = sub;
   const target = document.getElementById("standaloneRepoContainer") || document.getElementById("repositoryWorkspaceContainer");
@@ -1419,7 +1442,7 @@ function renderRepoDiagnosesTab(body, q) {
       </div>
     </div>
 
-    ${list.map((d, idx) => {
+    ${list.map((d) => {
       const realIdx = rulePack.diagnosisRules.indexOf(d);
       const fields = Array.isArray(d.suggestedFields) ? d.suggestedFields : [];
       return `
@@ -1458,7 +1481,7 @@ function addRepoDiagnosisItem() {
     label,
     suggestedFields
   });
-  saveDb(getCurrentPatient()?.id || null);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   rerenderActiveRepo();
 }
 
@@ -1526,7 +1549,7 @@ function addRepoHistoryItem() {
     label,
     suggestedFields
   });
-  saveDb(getCurrentPatient()?.id || null);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   rerenderActiveRepo();
 }
 
@@ -1572,7 +1595,7 @@ function saveEditedRepoSchema(kind, idx) {
   pushUndoSnapshot();
   item.label = label;
   item.suggestedFields = suggestedFields;
-  saveDb(getCurrentPatient()?.id || null);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   closeModal();
   rerenderActiveRepo();
 }
@@ -1584,7 +1607,7 @@ function deleteRepoSchemaItem(kind, idx) {
   askConfirm("Xóa khỏi Kho gợi ý", `Xóa "${item.label}" khỏi Kho gợi ý?`, () => {
     pushUndoSnapshot();
     arr.splice(idx, 1);
-    saveDb(getCurrentPatient()?.id || null);
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
     rerenderActiveRepo();
   }, true);
 }
@@ -1757,10 +1780,9 @@ function addRepoCcItem() {
   pushUndoSnapshot();
   rulePack.chiefComplaints = rulePack.chiefComplaints || [];
   rulePack.chiefComplaints.unshift({ code: "CC_" + Date.now(), label: lbl });
-  saveDb(getCurrentPatient()?.id || null);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   rerenderActiveRepo();
 }
-
 
 /* Repo Tab: Functional / Lifestyle Suggestions (Sinh hoạt) */
 const FUNCTIONAL_REPO_GROUPS = [
@@ -1792,631 +1814,4 @@ function renderRepoFunctionalTab(body, q) {
               return `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
                   <span style="flex:1;">• ${val}</span>
-                  <div style="display:flex; gap:4px; flex-shrink:0;">
-                    <button type="button" class="btn-xs" onclick="editRepoFunctionalItem('${grp.key}', ${realIdx})">✎</button>
-                    <button type="button" class="btn-xs btn-danger" onclick="deleteRepoFunctionalItem('${grp.key}', ${realIdx})">×</button>
-                  </div>
-                </div>
-              `;
-            }).join("")
-        }
-      </div>
-    `;
-  }).join("");
-}
-
-function addRepoFunctionalItem(funcKey) {
-  const inp = document.getElementById(`newFuncSug_${funcKey}`);
-  const val = (inp?.value || "").trim();
-  if (!val) return;
-  pushUndoSnapshot();
-  addCustomSuggestionToRulePack(funcKey, val);
-  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-  rerenderActiveRepo();
-  showToast("Đã thêm gợi ý Sinh hoạt vào Kho");
-}
-
-function editRepoFunctionalItem(funcKey, idx) {
-  ensureFunctionalSuggestionsInit();
-  const arr = rulePack.customSuggestions[funcKey] || [];
-  const cur = arr[idx];
-  if (cur === undefined) return;
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header">
-      <strong>Sửa gợi ý Sinh hoạt</strong>
-      <button class="btn-sm" onclick="closeModal()">Đóng</button>
-    </div>
-    <label>Nội dung gợi ý</label>
-    <input type="text" id="edtRepoFuncVal" value="${cur.replace(/"/g, "&quot;")}"
-      onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedRepoFunctionalItem('${funcKey}', ${idx});}" />
-    <div style="margin-top:12px;">
-      <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoFunctionalItem('${funcKey}', ${idx})">Lưu thay đổi</button>
-    </div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function saveEditedRepoFunctionalItem(funcKey, idx) {
-  const arr = rulePack.customSuggestions[funcKey] || [];
-  const next = (document.getElementById("edtRepoFuncVal")?.value || "").trim();
-  if (!next || arr[idx] === undefined) return;
-  pushUndoSnapshot();
-  arr[idx] = next;
-  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-  closeModal();
-  rerenderActiveRepo();
-  showToast("Đã cập nhật gợi ý Sinh hoạt");
-}
-
-function deleteRepoFunctionalItem(funcKey, idx) {
-  const arr = rulePack.customSuggestions[funcKey] || [];
-  const cur = arr[idx];
-  if (cur === undefined) return;
-  askConfirm("Xóa gợi ý Sinh hoạt", `Xóa gợi ý "${cur}" khỏi Kho?`, () => {
-    pushUndoSnapshot();
-    arr.splice(idx, 1);
-    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
-    rerenderActiveRepo();
-    showToast("Đã xóa gợi ý Sinh hoạt");
-  }, true);
-}
-
-/* Repo Tab 4: Drugs & Dose History */
-function renderRepoDrugsTab(body, q) {
-  const customDrugs = (rulePack.customDrugCatalog || []).map(d => typeof d === "string" ? d : (d.name || ""));
-  const allDrugs = Array.from(new Set([...customDrugs, ...BASE_DRUG_SUGGESTIONS])).filter(d => !q || d.toLowerCase().includes(q));
-  const doseKeys = Object.keys(doseHistoryMap || {}).filter(k => k !== "__all__" && (!q || k.includes(q)));
-
-  body.innerHTML = `
-    <div style="display:flex; gap:6px; margin-bottom:12px;">
-      <input type="text" id="newRepoDrugName" placeholder="Thêm tên thuốc mới vào kho gợi ý..." style="flex:1;" />
-      <button type="button" class="btn-primary" onclick="addRepoDrugItem()">+ Thêm thuốc</button>
-    </div>
-
-    <div style="margin-bottom:12px;">
-      <strong style="display:block; margin-bottom:6px;">Danh mục thuốc gợi ý (${allDrugs.length})</strong>
-      <div class="tag-pool">
-        ${allDrugs.map(d => {
-          const isCustom = customDrugs.includes(d);
-          return `
-            <span class="repo-field-chip" style="padding:6px 10px; font-size:13px;">
-              ${d}
-              ${isCustom ? `<button type="button" class="btn-xs" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="deleteCustomDrug('${d.replace(/'/g, "\\'")}')">×</button>` : ""}
-            </span>
-          `;
-        }).join("")}
-      </div>
-    </div>
-
-    <div>
-      <strong style="display:block; margin-bottom:6px;">Lịch sử liều dùng theo thuốc</strong>
-      ${doseKeys.length === 0 ? `<div class="muted">Chưa có liều dùng theo từng thuốc.</div>` : doseKeys.map(k => `
-        <div class="repo-item-card">
-          <strong>${k}</strong>
-          <div class="muted" style="margin-top:3px;">${(doseHistoryMap[k] || []).join(" • ")}</div>
-        </div>
-      `).join("")}
-    </div>
-  `;
-}
-
-function addRepoDrugItem() {
-  const name = (document.getElementById("newRepoDrugName")?.value || "").trim();
-  if (!name) return;
-  pushUndoSnapshot();
-  rulePack.customDrugCatalog = rulePack.customDrugCatalog || [];
-  if (!rulePack.customDrugCatalog.includes(name)) rulePack.customDrugCatalog.unshift(name);
-  saveDb(getCurrentPatient()?.id || null);
-  rerenderActiveRepo();
-}
-
-function deleteCustomDrug(name) {
-  pushUndoSnapshot();
-  rulePack.customDrugCatalog = (rulePack.customDrugCatalog || []).filter(d => d !== name);
-  saveDb(getCurrentPatient()?.id || null);
-  rerenderActiveRepo();
-}
-
-/* Repo Tab 5: Organ Systems & Findings */
-function renderRepoOrgansTab(body, q) {
-  body.innerHTML = (rulePack.organSystems || []).map((org, orgIdx) => {
-    const findings = (org.findings || []).filter(f => !q || (f.label || "").toLowerCase().includes(q) || (org.label || "").toLowerCase().includes(q));
-    return `
-      <div class="repo-item-card">
-        <div class="prob-top" style="margin-bottom:6px;">
-          <strong style="color:#0b2545;">${org.label}</strong>
-          <div style="display:flex; gap:5px;">
-            <input type="text" id="newOrganFinding_${orgIdx}" placeholder="Thêm câu gợi ý khám ${org.label.toLowerCase()}..." style="width:220px; min-height:32px; font-size:13px;" />
-            <button type="button" class="btn-xs btn-primary" onclick="addOrganFinding(${orgIdx})">+ Thêm</button>
-          </div>
-        </div>
-        ${findings.map(f => {
-          const fIdx = org.findings.indexOf(f);
-          return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
-              <span>• ${f.label}</span>
-              <div style="display:flex; gap:4px;">
-                <button type="button" class="btn-xs" onclick="editOrganFinding(${orgIdx}, ${fIdx})">✎</button>
-                <button type="button" class="btn-xs btn-danger" onclick="deleteOrganFinding(${orgIdx}, ${fIdx})">×</button>
-              </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
-  }).join("");
-}
-
-function addOrganFinding(orgIdx) {
-  const inp = document.getElementById(`newOrganFinding_${orgIdx}`);
-  const val = (inp?.value || "").trim();
-  if (!val || !rulePack.organSystems[orgIdx]) return;
-  pushUndoSnapshot();
-  rulePack.organSystems[orgIdx].findings = rulePack.organSystems[orgIdx].findings || [];
-  rulePack.organSystems[orgIdx].findings.unshift({ code: "F_" + Date.now(), label: val });
-  saveDb(getCurrentPatient()?.id || null);
-  rerenderActiveRepo();
-}
-
-function editOrganFinding(orgIdx, fIdx) {
-  const f = rulePack.organSystems[orgIdx]?.findings?.[fIdx];
-  if (!f) return;
-  const next = prompt("Sửa nội dung gợi ý khám cơ quan:", f.label);
-  if (!next || !next.trim()) return;
-  pushUndoSnapshot();
-  f.label = next.trim();
-  saveDb(getCurrentPatient()?.id || null);
-  rerenderActiveRepo();
-}
-
-function deleteOrganFinding(orgIdx, fIdx) {
-  const org = rulePack.organSystems[orgIdx];
-  if (!org || !org.findings[fIdx]) return;
-  askConfirm("Xóa gợi ý khám cơ quan", `Xóa "${org.findings[fIdx].label}"?`, () => {
-    pushUndoSnapshot();
-    org.findings.splice(fIdx, 1);
-    saveDb(getCurrentPatient()?.id || null);
-    rerenderActiveRepo();
-  }, true);
-}
-
-function editSimpleRepoString(kind, idx) {
-  if (kind === "cc") {
-    const item = rulePack.chiefComplaints[idx];
-    if (!item) return;
-    const next = prompt("Sửa lý do vào viện gợi ý:", item.label);
-    if (!next || !next.trim()) return;
-    pushUndoSnapshot();
-    item.label = next.trim();
-    saveDb(getCurrentPatient()?.id || null);
-    rerenderActiveRepo();
-  }
-}
-
-function deleteSimpleRepoString(kind, idx) {
-  if (kind === "cc") {
-    const item = rulePack.chiefComplaints[idx];
-    if (!item) return;
-    askConfirm("Xóa lý do vào viện gợi ý", `Xóa "${item.label}"?`, () => {
-      pushUndoSnapshot();
-      rulePack.chiefComplaints.splice(idx, 1);
-      saveDb(getCurrentPatient()?.id || null);
-      rerenderActiveRepo();
-    }, true);
-  }
-}
-
-/* ==========================================================================
-   16. PATIENT ADMISSION, ARCHIVE, DELETE & HANDOVER MODALS
-   ========================================================================== */
-function openNewPatientModal() {
-  const today = new Date().toISOString().slice(0, 10);
-  const nextNum = db.patients.length + 1;
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header">
-      <strong>Tiếp nhận bệnh nhân nội trú mới</strong>
-      <button class="btn-sm" onclick="closeModal()">Đóng</button>
-    </div>
-    <div class="grid-2">
-      <div><label>Mã hồ sơ</label><input type="text" id="npCode" value="BN-${String(nextNum).padStart(2, "0")}" /></div>
-      <div><label>Buồng / Giường</label><input type="text" id="npRoom" placeholder="VD: P.405 - G.02" /></div>
-      <div><label>Tên / Viết tắt bệnh nhân</label><input type="text" id="npName" placeholder="VD: N.T.B" /></div>
-      <div><label>Tuổi</label><input type="number" id="npAge" value="68" /></div>
-      <div>
-        <label>Giới tính</label>
-        <select id="npSex"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select>
-      </div>
-      <div>
-        <label>Mức độ theo dõi</label>
-        <select id="npAcuity">
-          <option value="low">Ổn định</option>
-          <option value="medium" selected>Cần lưu ý</option>
-          <option value="high">Theo dõi sát</option>
-        </select>
-      </div>
-      <div><label>Ngày nhập viện</label><input type="date" id="npAdmDate" value="${today}" /></div>
-      <div><label>Dị ứng (phân tách bằng dấu phẩy)</label><input type="text" id="npAllergy" placeholder="VD: Penicillin, NSAID" /></div>
-    </div>
-    <div style="margin-top:10px;"><label>Chẩn đoán ban đầu (mỗi dòng 1 chẩn đoán)</label><textarea id="npDx" placeholder="VD: Suy tim cấp mất bù / Đợt cấp COPD..."></textarea></div>
-    <div class="grid-3" style="margin-top:8px;">
-      <div><label>Mạch (ck/ph)</label><input type="number" id="npHr" value="84" /></div>
-      <div><label>HA tâm thu</label><input type="number" id="npSbp" value="125" /></div>
-      <div><label>HA tâm trương</label><input type="number" id="npDbp" value="78" /></div>
-      <div><label>Nhịp thở</label><input type="number" id="npRr" value="18" /></div>
-      <div><label>SpO2 (%)</label><input type="number" id="npSpo2" value="97" /></div>
-      <div><label>Nhiệt độ (°C)</label><input type="number" step="0.1" id="npTemp" value="36.8" /></div>
-    </div>
-    <div style="margin-top:14px;"><button class="btn-primary" style="width:100%;" onclick="createNewPatient()">Lưu hồ sơ bệnh nhân</button></div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function createNewPatient() {
-  const name = document.getElementById("npName").value.trim();
-  if (!name) return alert("Vui lòng nhập tên hoặc viết tắt bệnh nhân.");
-
-  const now = new Date().toISOString();
-  const tsNow = `${new Date().toISOString().slice(0, 10)} ${new Date().toTimeString().slice(0, 5)}`;
-  const rawDxLines = (document.getElementById("npDx").value || "")
-    .split(/\r?\n|;/)
-    .map(s => s.trim())
-    .filter(Boolean);
-  const dxList = rawDxLines.map((line, i) => ({
-    dxCode: "DX_INIT_" + i,
-    label: line,
-    description: ""
-  }));
-  const allergyRaw = document.getElementById("npAllergy").value.trim();
-  const allergies = allergyRaw ? allergyRaw.split(",").map(s => s.trim()).filter(Boolean) : [];
-
-  const newPt = {
-    id: "PT-" + Date.now(),
-    code: document.getElementById("npCode").value.trim() || ("BN-" + (db.patients.length + 1)),
-    display_name: name,
-    age: Number(document.getElementById("npAge").value) || 65,
-    sex: document.getElementById("npSex").value,
-    room_bed: document.getElementById("npRoom").value.trim() || "Chưa xếp buồng",
-    admission_date: document.getElementById("npAdmDate").value || new Date().toISOString().slice(0, 10),
-    status: "active",
-    acuity_level: document.getElementById("npAcuity").value,
-    allergies,
-    chief_complaints: [],
-    custom_chief_complaint: "",
-    cc_7_attributes: {},
-    detailed_hpi: "",
-    functional_baseline: { appetiteText: "", stoolText: "", urineText: "", sleepText: "" },
-    symptoms_7: [],
-    history_tags: [],
-    other_history_text: "",
-    prior_treatments_text: "",
-    organ_exams: {},
-    organ_notes: {},
-    diagnoses: dxList,
-    current_diagnoses: JSON.parse(JSON.stringify(dxList)),
-    vitals_history: [{
-      timestamp: tsNow,
-      hr: Number(document.getElementById("npHr").value) || 80,
-      sbp: Number(document.getElementById("npSbp").value) || 120,
-      dbp: Number(document.getElementById("npDbp").value) || 75,
-      rr: Number(document.getElementById("npRr").value) || 18,
-      spo2: Number(document.getElementById("npSpo2").value) || 97,
-      temp: Number(document.getElementById("npTemp").value) || 36.8,
-      weight: "", fluidIn: 0, fluidOut: 0
-    }],
-    lab_results: [],
-    problems: dxList.map((d, idx) => ({
-      id: "PRB-" + Date.now() + "-" + idx,
-      title: d.label,
-      status: "Đang xử trí",
-      trend: "Không đổi",
-      target: "Ổn định lâm sàng",
-      note: ""
-    })),
-    orders: [],
-    assessments: [],
-    round_state: {
-      admissionSymptoms: [],
-      newSymptoms: [],
-      functional: { appetiteText: "", stoolText: "", urineText: "", sleepText: "" }
-    },
-    rounds: [],
-    handover_note: "",
-    archive_summary: null,
-    sync_meta: { updated_at: now, version: 1, sync_status: "pending" }
-  };
-
-  pushUndoSnapshot();
-  db.patients.unshift(newPt);
-  uiState.selectedPatientId = newPt.id;
-  uiState.wardTab = "active";
-  document.getElementById("tabActiveWard").classList.add("active");
-  document.getElementById("tabArchiveWard").classList.remove("active");
-  document.getElementById("appShell").classList.add("detail-open");
-  saveDb(newPt.id);
-  closeModal();
-  renderWardList();
-  renderPatientWorkspace();
-}
-
-function openVitalsModal() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  const last = (pt.vitals_history && pt.vitals_history[0]) || {};
-  const nowStr = `${new Date().toISOString().slice(0, 10)} ${new Date().toTimeString().slice(0, 5)}`;
-
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header">
-      <strong>Cập nhật Sinh hiệu &amp; Cân bằng dịch — ${pt.display_name}</strong>
-      <button class="btn-sm" onclick="closeModal()">Đóng</button>
-    </div>
-    <div class="grid-3">
-      <div><label>Thời điểm</label><input type="text" id="vtTime" value="${nowStr}" /></div>
-      <div><label>Mạch (ck/ph)</label><input type="number" id="vtHr" value="${last.hr ?? 80}" /></div>
-      <div><label>SpO2 (%)</label><input type="number" id="vtSpo2" value="${last.spo2 ?? 97}" /></div>
-      <div><label>HA tâm thu</label><input type="number" id="vtSbp" value="${last.sbp ?? 120}" /></div>
-      <div><label>HA tâm trương</label><input type="number" id="vtDbp" value="${last.dbp ?? 75}" /></div>
-      <div><label>Nhịp thở</label><input type="number" id="vtRr" value="${last.rr ?? 18}" /></div>
-      <div><label>Nhiệt độ (°C)</label><input type="number" step="0.1" id="vtTemp" value="${last.temp ?? 36.8}" /></div>
-      <div><label>Cân nặng (kg)</label><input type="number" step="0.1" id="vtWeight" value="${last.weight ?? ""}" /></div>
-      <div><label>Dịch vào 24h (ml)</label><input type="number" id="vtIn" value="${last.fluidIn ?? 0}" /></div>
-      <div><label>Dịch ra 24h (ml)</label><input type="number" id="vtOut" value="${last.fluidOut ?? 0}" /></div>
-    </div>
-    <div style="margin-top:14px;"><button class="btn-primary" style="width:100%;" onclick="saveVitalsEntry()">Lưu sinh hiệu</button></div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function saveVitalsEntry() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  pushUndoSnapshot();
-  pt.vitals_history = pt.vitals_history || [];
-  pt.vitals_history.unshift({
-    timestamp: document.getElementById("vtTime").value.trim(),
-    hr: Number(document.getElementById("vtHr").value) || 0,
-    sbp: Number(document.getElementById("vtSbp").value) || 0,
-    dbp: Number(document.getElementById("vtDbp").value) || 0,
-    rr: Number(document.getElementById("vtRr").value) || 0,
-    spo2: Number(document.getElementById("vtSpo2").value) || 0,
-    temp: Number(document.getElementById("vtTemp").value) || 36.5,
-    weight: document.getElementById("vtWeight").value ? Number(document.getElementById("vtWeight").value) : "",
-    fluidIn: Number(document.getElementById("vtIn").value) || 0,
-    fluidOut: Number(document.getElementById("vtOut").value) || 0
-  });
-  saveDb(pt.id);
-  closeModal();
-  renderWardList();
-  renderPatientWorkspace();
-}
-
-function openAddProblemModal() {
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header"><strong>Thêm vấn đề lâm sàng</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
-    <label>Tên vấn đề</label>
-    <input type="text" id="prbTitle" placeholder="VD: Hạ Natri máu / Nhiễm trùng tiểu..." />
-    <div class="grid-2" style="margin-top:8px;">
-      <div><label>Trạng thái</label><select id="prbStatus"><option>Đang xử trí</option><option>Theo dõi sát</option><option>Ổn định</option></select></div>
-      <div><label>Diễn tiến</label><select id="prbTrend"><option>Không đổi</option><option>Đỡ</option><option>Nặng hơn</option></select></div>
-    </div>
-    <div style="margin-top:8px;"><label>Mục tiêu điều trị</label><input type="text" id="prbTarget" placeholder="VD: Na+ > 132 mmol/L" /></div>
-    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveNewProblem()">Lưu vấn đề</button></div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function saveNewProblem() {
-  const title = document.getElementById("prbTitle").value.trim();
-  if (!title) return alert("Nhập tên vấn đề.");
-  const pt = getCurrentPatient();
-  pushUndoSnapshot();
-  pt.problems = pt.problems || [];
-  pt.problems.push({
-    id: "PRB-" + Date.now(),
-    title,
-    status: document.getElementById("prbStatus").value,
-    trend: document.getElementById("prbTrend").value,
-    target: document.getElementById("prbTarget").value.trim(),
-    note: ""
-  });
-  saveDb(pt.id);
-  closeModal();
-  renderPatientWorkspace();
-}
-
-function openEditProblemModal(idx) {
-  const pt = getCurrentPatient();
-  const prb = pt.problems[idx];
-  if (!prb) return;
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header"><strong>Sửa vấn đề lâm sàng</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
-    <label>Tên vấn đề</label><input type="text" id="edtPrbTitle" value="${prb.title}" />
-    <div class="grid-2" style="margin-top:8px;">
-      <div><label>Trạng thái</label><select id="edtPrbStatus"><option ${prb.status==="Đang xử trí"?"selected":""}>Đang xử trí</option><option ${prb.status==="Theo dõi sát"?"selected":""}>Theo dõi sát</option><option ${prb.status==="Ổn định"?"selected":""}>Ổn định</option></select></div>
-      <div><label>Diễn tiến</label><select id="edtPrbTrend"><option ${prb.trend==="Đỡ"?"selected":""}>Đỡ</option><option ${prb.trend==="Không đổi"?"selected":""}>Không đổi</option><option ${prb.trend==="Nặng hơn"?"selected":""}>Nặng hơn</option></select></div>
-    </div>
-    <div style="margin-top:8px;"><label>Mục tiêu</label><input type="text" id="edtPrbTarget" value="${prb.target || ""}" /></div>
-    <div style="margin-top:8px;"><label>Ghi chú</label><input type="text" id="edtPrbNote" value="${prb.note || ""}" /></div>
-    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedProblem(${idx})">Lưu thay đổi</button></div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function saveEditedProblem(idx) {
-  const pt = getCurrentPatient();
-  const prb = pt.problems[idx];
-  if (!prb) return;
-  const title = document.getElementById("edtPrbTitle").value.trim();
-  if (!title) return alert("Nhập tên vấn đề.");
-  askConfirm("Lưu thay đổi vấn đề", `Cập nhật vấn đề "${title}"?`, () => {
-    pushUndoSnapshot();
-    prb.title = title;
-    prb.status = document.getElementById("edtPrbStatus").value;
-    prb.trend = document.getElementById("edtPrbTrend").value;
-    prb.target = document.getElementById("edtPrbTarget").value.trim();
-    prb.note = document.getElementById("edtPrbNote").value.trim();
-    saveDb(pt.id);
-    closeModal();
-    renderPatientWorkspace();
-  });
-}
-
-function deleteProblemWithConfirm(idx) {
-  const pt = getCurrentPatient();
-  const prb = pt.problems[idx];
-  if (!prb) return;
-  askConfirm("Xóa vấn đề lâm sàng", `Xóa vấn đề "${prb.title}" khỏi hồ sơ?`, () => {
-    pushUndoSnapshot();
-    pt.problems.splice(idx, 1);
-    saveDb(pt.id);
-    renderPatientWorkspace();
-  }, true);
-}
-
-function editHandoverNote() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header"><strong>Bàn giao ca &amp; Mục tiêu</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
-    <textarea id="edtHandoverTa">${pt.handover_note || ""}</textarea>
-    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveHandoverNote()">Lưu bàn giao</button></div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function saveHandoverNote() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  const val = document.getElementById("edtHandoverTa").value.trim();
-  askConfirm("Lưu ghi chú bàn giao ca", "Cập nhật nội dung bàn giao ca & mục tiêu?", () => {
-    pushUndoSnapshot();
-    pt.handover_note = val;
-    saveDb(pt.id);
-    closeModal();
-    renderOverviewSection(pt);
-  });
-}
-
-function openArchiveModal() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  const today = new Date().toISOString().slice(0, 10);
-  const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header"><strong>Kết hồ sơ / Chuyển lưu trữ — ${pt.display_name}</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
-    <div class="grid-2">
-      <div><label>Ngày kết thúc</label><input type="date" id="arcDate" value="${today}" /></div>
-      <div>
-        <label>Tình trạng ra viện / kết thúc</label>
-        <select id="arcOutcome">
-          <option value="Ổn định / Ra viện">Ổn định / Ra viện</option>
-          <option value="Chuyển viện / Chuyển khoa">Chuyển viện / Chuyển khoa</option>
-          <option value="Xin về / Chăm sóc giảm nhẹ">Xin về / Chăm sóc giảm nhẹ</option>
-          <option value="Tử vong">Tử vong</option>
-        </select>
-      </div>
-    </div>
-    <div style="margin-top:8px;"><label>Tóm tắt diễn tiến &amp; dặn dò</label><textarea id="arcNote"></textarea></div>
-    <div style="margin-top:12px;"><button class="btn-danger" style="width:100%;" onclick="confirmArchivePatient()">Xác nhận kết hồ sơ</button></div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-  enhanceAllInputsWithClearAndSuggest(modal);
-}
-
-function confirmArchivePatient() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  const endDate = document.getElementById("arcDate").value;
-  const outcome = document.getElementById("arcOutcome").value;
-  const summaryNote = document.getElementById("arcNote").value.trim();
-
-  askConfirm("Xác nhận kết hồ sơ bệnh nhân", `Chuyển hồ sơ của ${pt.display_name} (${outcome}) sang mục Lưu trữ?`, () => {
-    pushUndoSnapshot();
-    pt.status = "archived";
-    pt.archive_summary = { endDate, outcome, summaryNote };
-    saveDb(pt.id);
-    closeModal();
-    renderWardList();
-    renderPatientWorkspace();
-  }, true);
-}
-
-function reopenArchivedPatient(ptId) {
-  const pt = db.patients.find(p => p.id === ptId);
-  if (!pt) return;
-  askConfirm("Mở lại hồ sơ điều trị", `Đưa hồ sơ của ${pt.display_name} trở lại danh sách Đang điều trị?`, () => {
-    pushUndoSnapshot();
-    pt.status = "active";
-    saveDb(pt.id);
-    renderWardList();
-    renderPatientWorkspace();
-  });
-}
-
-function deleteCurrentPatientWithConfirm() {
-  const pt = getCurrentPatient();
-  if (!pt) return;
-  askConfirm(
-    "Xóa vĩnh viễn hồ sơ bệnh nhân",
-    `Bạn có chắc chắn muốn xóa hồ sơ của ${pt.display_name} (${pt.code || pt.id}, ${pt.room_bed || ""})? Bạn có thể bấm Undo ngay sau nếu cần.`,
-    () => {
-      pushUndoSnapshot();
-      recordDeletedPatientTombstone(pt.id);
-      deletePatientDocumentFromFirestore(pt.id);
-      db.patients = db.patients.filter(p => p.id !== pt.id);
-      if (uiState.selectedPatientId === pt.id) {
-        uiState.selectedPatientId = db.patients[0]?.id || null;
-      }
-      saveDb();
-      closeModal();
-      renderWardList();
-      renderPatientWorkspace();
-    },
-    true
-  );
-}
-
-function deleteAllPatientsWithConfirm() {
-  if (!db.patients || db.patients.length === 0) {
-    return alert("Hiện không có hồ sơ bệnh nhân nào để xóa.");
-  }
-  askConfirm(
-    "Xóa toàn bộ hồ sơ bệnh nhân",
-    `Cảnh báo: Thao tác này sẽ xóa toàn bộ ${db.patients.length} hồ sơ bệnh nhân hiện có (có thể bấm ↶ Undo để khôi phục ngay sau đó). Tiếp tục?`,
-    () => {
-      pushUndoSnapshot();
-      (db.patients || []).forEach(p => {
-        if (p && p.id) {
-          recordDeletedPatientTombstone(p.id);
-          deletePatientDocumentFromFirestore(p.id);
-        }
-      });
-      db.patients = [];
-      uiState.selectedPatientId = null;
-      saveDb();
-      renderWardList();
-      renderPatientWorkspace();
-    },
-    true
-  );
-}
-
-function closeModal() {
-  closeAllFocusAc();
-  document.getElementById("modalBackdrop").classList.remove("open");
-}
-
-/* ==========================================================================
-   17. JSON EXPORT, RULE PACK IMPORT & FIREBASE AUTH + FIRESTORE SYNC
-   ========================================================================== */
+                  <d
