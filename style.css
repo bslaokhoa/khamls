@@ -70,9 +70,14 @@
       flex-shrink: 0;
       white-space: nowrap;
     }
+    .top-actions > button {
+      min-height: 32px;
+      padding: 4px 9px;
+      font-size: 12.5px;
+    }
     @media (min-width: 960px) {
-      .topbar { padding: 10px 14px; }
-      .top-actions { overflow-x: visible; flex-wrap: wrap; padding-bottom: 0; }
+      .topbar { padding: 8px 14px; }
+      .top-actions { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
     }
 
     /* Buttons & Inputs */
@@ -1307,19 +1312,23 @@
     }
     @media (min-width: 900px) {
       .desktop-ward-toggle {
-        display: inline-flex;
+        display: inline-flex !important;
       }
-      .app-shell.ward-collapsed {
-        grid-template-columns: 1fr;
+      html[data-ward-collapsed="1"] #appShell,
+      #appShell.ward-collapsed {
+        grid-template-columns: 1fr !important;
       }
-      .app-shell.ward-collapsed .ward-pane {
-        display: none;
+      html[data-ward-collapsed="1"] #appShell .ward-pane,
+      #appShell.ward-collapsed .ward-pane {
+        display: none !important;
       }
-      .app-shell.ward-collapsed .detail-pane {
+      html[data-ward-collapsed="1"] #appShell .detail-pane,
+      #appShell.ward-collapsed .detail-pane {
         max-width: 1240px;
       }
-      .app-shell.ward-collapsed .desktop-show-ward-btn {
-        display: inline-flex;
+      html[data-ward-collapsed="1"] .desktop-show-ward-btn,
+      #appShell.ward-collapsed .desktop-show-ward-btn {
+        display: inline-flex !important;
       }
     }
 

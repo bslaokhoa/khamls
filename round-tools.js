@@ -2453,6 +2453,7 @@ function closeModal() {
    17. TABLET/DESKTOP WARD PANE COLLAPSE TOGGLE
    ========================================================================== */
 function applyWardPaneCollapsedState(collapsed) {
+  document.documentElement.setAttribute("data-ward-collapsed", collapsed ? "1" : "0");
   const shell = document.getElementById("appShell");
   const btn = document.getElementById("btnToggleWardPane");
   if (shell) shell.classList.toggle("ward-collapsed", !!collapsed);

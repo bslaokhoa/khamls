@@ -653,6 +653,31 @@
   <script src="round-tools.js"></script>
   <script src="sync-init.js"></script>
   <script>
+    function applyWardPaneCollapsedState(collapsed) {
+      var val = collapsed ? "1" : "0";
+      document.documentElement.setAttribute("data-ward-collapsed", val);
+      var shell = document.getElementById("appShell");
+      var btn = document.getElementById("btnToggleWardPane");
+      if (shell) shell.classList.toggle("ward-collapsed", !!collapsed);
+      if (btn) {
+        btn.textContent = collapsed ? "☰ Hiện DS" : "☰ Ẩn DS";
+        btn.title = collapsed ? "Hiện danh sách bệnh nhân" : "Ẩn danh sách bệnh nhân";
+      }
+    }
+    function toggleWardPane(forceState) {
+      var cur = document.documentElement.getAttribute("data-ward-collapsed") === "1" ||
+        (document.getElementById("appShell") && document.getElementById("appShell").classList.contains("ward-collapsed"));
+      var next = typeof forceState === "boolean" ? forceState : !cur;
+      applyWardPaneCollapsedState(next);
+      try { localStorage.setItem("ward_pane_collapsed", next ? "1" : "0"); } catch (_) {}
+    }
+    try {
+      if (localStorage.getItem("ward_pane_collapsed") === "1") {
+        applyWardPaneCollapsedState(true);
+      }
+    } catch (_) {}
+  </script>
+  <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").catch(() => {});

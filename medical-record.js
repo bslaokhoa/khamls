@@ -495,7 +495,7 @@ function renderIntakeSection(pt) {
                 oninput="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
                 onkeydown="handleOrganQuickKeydown(event, 'intake', '${org.system}')" />
             </div>
-            <button type="submit" class="btn-xs btn-primary" style="min-height:40px; padding:0 11px; flex-shrink:0;" title="Đưa xuống ô dưới, lưu & thêm vào Kho gợi ý">↵</button>
+
           </form>
           <textarea id="organNote_${org.system}" style="min-height:66px;" placeholder="Nhập kết quả khám ${org.label.toLowerCase()}...">${escapeHtml(displayVal)}</textarea>
         </div>
@@ -1634,10 +1634,10 @@ function deleteHistoryItem(idx) {
   }, true);
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-  if (typeof window.confirmHistorySchemaEntry === "function") {
+(function attachHistorySyncHooks() {
+  if (typeof window.confirmHistorySchemaEntry === "function" && !window.confirmHistorySchemaEntry.__histHooked) {
     const _origConfirmHist = window.confirmHistorySchemaEntry;
-    window.confirmHistorySchemaEntry = function (...args) {
+    const wrappedConfirm = function (...args) {
       const res = _origConfirmHist.apply(this, args);
       const pt = getCurrentPatient();
       if (pt) {
@@ -1646,5 +1646,32 @@ window.addEventListener("DOMContentLoaded", () => {
       }
       return res;
     };
+    wrappedConfirm.__histHooked = true;
+    window.confirmHistorySchemaEntry = wrappedConfirm;
   }
-});
+
+  if (typeof window.saveDb === "function" && !window.saveDb.__histHooked) {
+    const _origSaveDb = window.saveDb;
+    const wrappedSaveDb = function (...args) {
+      const res = _origSaveDb.apply(this, args);
+      try {
+        if (typeof uiState !== "undefined" && uiState.activeSection === "intake" && uiState.medicalRecordMode === "edit") {
+          const pt = getCurrentPatient();
+          const ta = document.getElementById("txtOtherHistory");
+          if (pt && ta && typeof pt.other_history_text === "string" && ta.value.trim() !== pt.other_history_text.trim()) {
+            ta.value = pt.other_history_text;
+            renderHistoryItemsList(pt);
+          } else if (pt && ta) {
+            const listEl = document.getElementById("historyItemsList");
+            const curCount = listEl ? listEl.querySelectorAll(".hist-item-card").length : 0;
+            const lineCount = parseHistoryLinesList(ta.value).length;
+            if (curCount !== lineCount) renderHistoryItemsList(pt);
+          }
+        }
+      } catch (_) {}
+      return res;
+    };
+    wrappedSaveDb.__histHooked = true;
+    window.saveDb = wrappedSaveDb;
+  }
+})();
