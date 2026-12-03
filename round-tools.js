@@ -7,22 +7,27 @@ function getLatestAssessmentForTool(pt, toolId) {
 }
 
 function openStandaloneToolsModal() {
+  uiState.isStandaloneToolsMode = true;
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>🛠 Bộ công cụ lâm sàng, Vận mạch &amp; Lợi tiểu</strong>
+      <div>
+        <strong>🛠 Bộ công cụ tính nháp</strong>
+        <div class="muted">Không gắn thông tin bệnh nhân</div>
+      </div>
       <div style="display:flex; gap:6px; align-items:center;">
         <button type="button" class="btn-sm btn-primary" onclick="openCreateToolModal()">+ Thêm công cụ</button>
-        <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+        <button type="button" class="btn-sm" onclick="uiState.isStandaloneToolsMode=false; closeModal()">Đóng</button>
       </div>
     </div>
     <div id="standaloneToolsContainer"></div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
-  renderToolsIntoTarget(document.getElementById("standaloneToolsContainer"), getCurrentPatient());
+  renderToolsIntoTarget(document.getElementById("standaloneToolsContainer"), null);
 }
 
 function renderToolsSection(pt) {
+  uiState.isStandaloneToolsMode = false;
   const container = document.getElementById("toolsWorkspaceContainer");
   if (!container) return;
   renderToolsIntoTarget(container, pt);
@@ -33,15 +38,18 @@ function renderToolsIntoTarget(container, pt) {
   const sub = uiState.activeToolSubTab || "checklist";
 
   container.innerHTML = `
-    <div class="tab-bar" style="margin-bottom:12px;">
-      <button type="button" class="${sub === "checklist" ? "active" : ""}" onclick="switchToolSubTab('checklist')">Thang điểm &amp; Checklist</button>
-      <button type="button" class="${sub === "pump" ? "active" : ""}" onclick="switchToolSubTab('pump')">Bơm tiêm điện &amp; Lợi tiểu</button>
+    <div class="tab-bar tab-bar-3" style="margin-bottom:12px;">
+      <button type="button" class="${sub === "checklist" ? "active" : ""}" onclick="switchToolSubTab('checklist')">Thang điểm</button>
+      <button type="button" class="${sub === "calc" ? "active" : ""}" onclick="switchToolSubTab('calc')">eGFR / CrCl / GRACE</button>
+      <button type="button" class="${sub === "pump" ? "active" : ""}" onclick="switchToolSubTab('pump')">Bơm tiêm &amp; Lợi tiểu</button>
     </div>
     <div id="toolSubTabContent"></div>
   `;
 
   if (sub === "checklist") {
     renderChecklistToolsSubTab(pt);
+  } else if (sub === "calc") {
+    renderRenalAndGraceSubTab(pt);
   } else {
     renderPumpAndDiureticSubTab(pt);
   }
@@ -49,9 +57,12 @@ function renderToolsIntoTarget(container, pt) {
 
 function switchToolSubTab(sub) {
   uiState.activeToolSubTab = sub;
-  const pt = getCurrentPatient();
   const standalone = document.getElementById("standaloneToolsContainer");
-  if (standalone) renderToolsIntoTarget(standalone, pt);
+  if (standalone) {
+    renderToolsIntoTarget(standalone, null);
+    return;
+  }
+  const pt = getCurrentPatient();
   if (pt) renderToolsSection(pt);
 }
 
@@ -63,7 +74,7 @@ function renderChecklistToolsSubTab(pt) {
     <div style="margin-bottom:10px;">
       <input type="text" id="toolSearchInput" value="${(uiState.toolSearchQuery || "").replace(/"/g, "&quot;")}"
         placeholder="Tìm nhanh thang điểm, checklist, bệnh lý (VD: suy tim, xơ gan, tụy, XHTH, rung nhĩ, ADL, IADL, Barthel)..."
-        oninput="uiState.toolSearchQuery = this.value; renderChecklistToolsListOnly(getCurrentPatient());" />
+        oninput="uiState.toolSearchQuery = this.value; renderChecklistToolsListOnly(uiState.isStandaloneToolsMode ? null : getCurrentPatient());" />
     </div>
     <div id="toolChecklistListBody"></div>
   `;
@@ -273,7 +284,8 @@ function autoDetectToolCheckedIndices(pt, tool) {
 }
 
 function openToolEvaluatorModal(toolId) {
-  const pt = getCurrentPatient();
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
   const t = (rulePack.clinicalTools || []).find(item => item.id === toolId);
   if (!t) return;
 
@@ -322,10 +334,16 @@ function openToolEvaluatorModal(toolId) {
 
     <div id="toolEvalLivePreview" class="calc-result-box"></div>
 
-    <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn-primary" style="flex:1;" onclick="saveToolAssessmentToPatient('${t.id}', false)">Lưu kết quả</button>
-      <button type="button" class="btn-danger" style="flex:1;" onclick="saveToolAssessmentToPatient('${t.id}', true)">Lưu &amp; Gắn bất thường lên Tổng quan</button>
-    </div>
+    ${isScratchpad ? `
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>
+      </div>
+    ` : `
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary" style="flex:1;" onclick="saveToolAssessmentToPatient('${t.id}', false)">Lưu kết quả</button>
+        <button type="button" class="btn-danger" style="flex:1;" onclick="saveToolAssessmentToPatient('${t.id}', true)">Lưu &amp; Gắn bất thường lên Tổng quan</button>
+      </div>
+    `}
   `;
   document.getElementById("modalBackdrop").classList.add("open");
   recalcToolModalPreview(toolId);
@@ -558,6 +576,282 @@ function deleteToolWithConfirm(toolId) {
     saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
     if (getCurrentPatient()) renderToolsSection(getCurrentPatient());
   }, true);
+}
+
+/* ==========================================================================
+   eGFR (CKD-EPI 2021), CrCl (Cockcroft-Gault) & GRACE ACS CALCULATORS
+   ========================================================================== */
+function renderRenalAndGraceSubTab(pt) {
+  const box = document.getElementById("toolSubTabContent");
+  if (!box) return;
+
+  const latestV = pt && pt.vitals_history && pt.vitals_history[0];
+  const labMap = pt ? getLatestLabMap(pt) : {};
+  const crLab = labMap["CR"] ? parseFloat(String(labMap["CR"].value).replace(",", ".")) : NaN;
+
+  const defAge = pt && pt.age ? Number(pt.age) : 60;
+  const defSex = pt && pt.sex === "Nữ" ? "Nữ" : "Nam";
+  const defWeight = latestV && latestV.weight ? Number(latestV.weight) : 60;
+  const defCr = !isNaN(crLab) && crLab > 0 ? crLab : 90;
+  const defHr = latestV && latestV.hr ? Number(latestV.hr) : 80;
+  const defSbp = latestV && latestV.sbp ? Number(latestV.sbp) : 120;
+
+  box.innerHTML = `
+    <div class="card" style="margin-bottom:12px; background:var(--surface-2);">
+      <div class="card-title">
+        <span>1. Tính eGFR (CKD-EPI 2021) &amp; CrCl (Cockcroft-Gault)</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>Tuổi (năm)</label>
+          <input type="number" id="renalAge" value="${defAge}" min="1" max="120" oninput="recalcRenalFunctions()" />
+        </div>
+        <div>
+          <label>Giới tính</label>
+          <select id="renalSex" onchange="recalcRenalFunctions()">
+            <option value="Nam" ${defSex === "Nam" ? "selected" : ""}>Nam</option>
+            <option value="Nữ" ${defSex === "Nữ" ? "selected" : ""}>Nữ</option>
+          </select>
+        </div>
+        <div>
+          <label>Creatinin huyết thanh</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="0.01" id="renalCr" value="${defCr}" style="flex:1;" oninput="recalcRenalFunctions()" />
+            <select id="renalCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcRenalFunctions()">
+              <option value="umol" selected>µmol/L</option>
+              <option value="mg">mg/dL</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Cân nặng (kg — dùng cho Cockcroft-Gault)</label>
+          <input type="number" step="0.5" id="renalWeight" value="${defWeight}" min="10" max="250" oninput="recalcRenalFunctions()" />
+        </div>
+      </div>
+      <div id="renalCalcOutput" class="calc-result-box"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+      <div class="card-title">
+        <span>2. Thang điểm GRACE ACS (Tiên lượng tử vong)</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>Tuổi (năm)</label>
+          <input type="number" id="graceAge" value="${defAge}" min="18" max="120" oninput="recalcGraceAcs()" />
+        </div>
+        <div>
+          <label>Nhịp tim (lần/phút)</label>
+          <input type="number" id="graceHr" value="${defHr}" min="20" max="250" oninput="recalcGraceAcs()" />
+        </div>
+        <div>
+          <label>Huyết áp tâm thu (mmHg)</label>
+          <input type="number" id="graceSbp" value="${defSbp}" min="40" max="280" oninput="recalcGraceAcs()" />
+        </div>
+        <div>
+          <label>Creatinin huyết thanh</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="0.01" id="graceCr" value="${defCr}" style="flex:1;" oninput="recalcGraceAcs()" />
+            <select id="graceCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcGraceAcs()">
+              <option value="umol" selected>µmol/L</option>
+              <option value="mg">mg/dL</option>
+            </select>
+          </div>
+        </div>
+        <div style="grid-column:1/-1;">
+          <label>Phân độ Killip lúc nhập viện</label>
+          <select id="graceKillip" onchange="recalcGraceAcs()">
+            <option value="0">Killip I — Không có dấu hiệu suy tim (+0đ)</option>
+            <option value="20">Killip II — Ran ẩm &lt; 50% phế trường / TM cổ nổi / T3 (+20đ)</option>
+            <option value="39">Killip III — Phù phổi cấp (+39đ)</option>
+            <option value="59">Killip IV — Sốc tim (+59đ)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+        <label class="check-item-row" style="margin:0;">
+          <input type="checkbox" id="graceArrest" onchange="recalcGraceAcs()" />
+          <span>Ngừng tim lúc nhập viện (+39 điểm)</span>
+        </label>
+        <label class="check-item-row" style="margin:0;">
+          <input type="checkbox" id="graceStDev" onchange="recalcGraceAcs()" />
+          <span>Biến đổi đoạn ST (ST chênh lên / chênh xuống) (+28 điểm)</span>
+        </label>
+        <label class="check-item-row" style="margin:0;">
+          <input type="checkbox" id="graceEnzyme" onchange="recalcGraceAcs()" />
+          <span>Tăng men tim (Troponin / CK-MB) (+14 điểm)</span>
+        </label>
+      </div>
+
+      <div id="graceCalcOutput" class="calc-result-box"></div>
+      ${pt ? `
+        <div style="margin-top:10px;">
+          <button type="button" class="btn-primary" style="width:100%;" onclick="saveGraceAssessmentToPatient()">Lưu kết quả GRACE vào hồ sơ</button>
+        </div>
+      ` : ""}
+    </div>
+  `;
+
+  recalcRenalFunctions();
+  recalcGraceAcs();
+  enhanceAllInputsWithClearAndSuggest(box);
+}
+
+function recalcRenalFunctions() {
+  const age = Math.max(1, Number(document.getElementById("renalAge")?.value || 0));
+  const sex = document.getElementById("renalSex")?.value || "Nam";
+  const wt = Math.max(1, Number(document.getElementById("renalWeight")?.value || 0));
+  const crRaw = Math.max(0.01, Number(document.getElementById("renalCr")?.value || 0));
+  const unit = document.getElementById("renalCrUnit")?.value || "umol";
+  const out = document.getElementById("renalCalcOutput");
+  if (!out) return;
+
+  const crMg = unit === "umol" ? (crRaw / 88.4) : crRaw;
+
+  // CKD-EPI 2021 (race-free)
+  const isFemale = sex === "Nữ";
+  const kappa = isFemale ? 0.7 : 0.9;
+  const alpha = isFemale ? -0.241 : -0.302;
+  const sexFactorEpi = isFemale ? 1.012 : 1.0;
+  const ratio = crMg / kappa;
+  const egfr = 142 * Math.pow(Math.min(ratio, 1), alpha) * Math.pow(Math.max(ratio, 1), -1.2) * Math.pow(0.9938, age) * sexFactorEpi;
+
+  // Cockcroft-Gault CrCl
+  const sexFactorCg = isFemale ? 0.85 : 1.0;
+  const crcl = (((140 - age) * wt) / (72 * crMg)) * sexFactorCg;
+
+  let ckdStage = "G1 (≥ 90)";
+  let stageBadge = "badge-ok";
+  if (egfr < 15) { ckdStage = "G5 (< 15 — Suy thận giai đoạn cuối)"; stageBadge = "badge-danger"; }
+  else if (egfr < 30) { ckdStage = "G4 (15–29 — Giảm nặng)"; stageBadge = "badge-danger"; }
+  else if (egfr < 45) { ckdStage = "G3b (30–44 — Giảm vừa-nặng)"; stageBadge = "badge-warn"; }
+  else if (egfr < 60) { ckdStage = "G3a (45–59 — Giảm nhẹ-vừa)"; stageBadge = "badge-warn"; }
+  else if (egfr < 90) { ckdStage = "G2 (60–89 — Giảm nhẹ)"; stageBadge = "badge-ok"; }
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+      <div>
+        <strong style="font-size:15px; color:#0b2545;">eGFR (CKD-EPI 2021): ${egfr.toFixed(1)} mL/phút/1.73m²</strong>
+      </div>
+      <span class="badge ${stageBadge}">${ckdStage}</span>
+    </div>
+    <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #bfdbfe;">
+      <strong style="font-size:15px; color:#0b2545;">CrCl (Cockcroft-Gault): ${crcl.toFixed(1)} mL/phút</strong>
+      <div class="muted" style="margin-top:2px;">
+        Creatinin quy đổi: <b>${crMg.toFixed(2)} mg/dL</b> (${(crMg * 88.4).toFixed(0)} µmol/L) • Cân nặng: <b>${wt} kg</b>
+        ${crcl < 60 ? " • Lưu ý chỉnh liều thuốc thải trừ qua thận theo CrCl." : ""}
+      </div>
+    </div>
+  `;
+}
+
+function computeGraceAcsScore() {
+  const age = Number(document.getElementById("graceAge")?.value || 0);
+  const hr = Number(document.getElementById("graceHr")?.value || 0);
+  const sbp = Number(document.getElementById("graceSbp")?.value || 0);
+  const crRaw = Number(document.getElementById("graceCr")?.value || 0);
+  const crUnit = document.getElementById("graceCrUnit")?.value || "umol";
+  const crMg = crUnit === "umol" ? (crRaw / 88.4) : crRaw;
+
+  const killipPts = Number(document.getElementById("graceKillip")?.value || 0);
+  const arrestPts = document.getElementById("graceArrest")?.checked ? 39 : 0;
+  const stPts = document.getElementById("graceStDev")?.checked ? 28 : 0;
+  const enzPts = document.getElementById("graceEnzyme")?.checked ? 14 : 0;
+
+  let agePts = 0;
+  if (age >= 90) agePts = 100;
+  else if (age >= 80) agePts = 91;
+  else if (age >= 70) agePts = 75;
+  else if (age >= 60) agePts = 58;
+  else if (age >= 50) agePts = 41;
+  else if (age >= 40) agePts = 25;
+  else if (age >= 30) agePts = 8;
+
+  let hrPts = 0;
+  if (hr >= 200) hrPts = 46;
+  else if (hr >= 150) hrPts = 38;
+  else if (hr >= 110) hrPts = 24;
+  else if (hr >= 90) hrPts = 15;
+  else if (hr >= 70) hrPts = 9;
+  else if (hr >= 50) hrPts = 3;
+
+  let sbpPts = 0;
+  if (sbp < 80) sbpPts = 58;
+  else if (sbp < 100) sbpPts = 53;
+  else if (sbp < 120) sbpPts = 43;
+  else if (sbp < 140) sbpPts = 34;
+  else if (sbp < 160) sbpPts = 24;
+  else if (sbp < 200) sbpPts = 10;
+
+  let crPts = 1;
+  if (crMg >= 4.0) crPts = 28;
+  else if (crMg >= 2.0) crPts = 21;
+  else if (crMg >= 1.6) crPts = 13;
+  else if (crMg >= 1.2) crPts = 10;
+  else if (crMg >= 0.8) crPts = 7;
+  else if (crMg >= 0.4) crPts = 4;
+
+  const total = agePts + hrPts + sbpPts + crPts + killipPts + arrestPts + stPts + enzPts;
+  return { total, crMg, agePts, hrPts, sbpPts, crPts, killipPts, arrestPts, stPts, enzPts };
+}
+
+function recalcGraceAcs() {
+  const out = document.getElementById("graceCalcOutput");
+  if (!out) return;
+  const g = computeGraceAcsScore();
+
+  let riskLabel = "Nguy cơ thấp (≤ 108)";
+  let riskBadge = "badge-ok";
+  let note = "Tỷ lệ tử vong nội viện ước tính < 1%.";
+  if (g.total > 140) {
+    riskLabel = "Nguy cơ cao (> 140)";
+    riskBadge = "badge-danger";
+    note = "Tỷ lệ tử vong nội viện ước tính > 3% — cân nhắc chiến lược xâm lấn / chụp mạch vành sớm (< 24h).";
+  } else if (g.total >= 109) {
+    riskLabel = "Nguy cơ trung bình (109–140)";
+    riskBadge = "badge-warn";
+    note = "Tỷ lệ tử vong nội viện ước tính 1–3% — theo dõi sát & đánh giá chỉ định can thiệp.";
+  }
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong style="font-size:16px; color:#0b2545;">Điểm GRACE ACS: ${g.total} điểm</strong>
+      <span class="badge ${riskBadge}">${riskLabel}</span>
+    </div>
+    <div style="margin-top:5px;">${note}</div>
+    <div class="muted" style="margin-top:4px; font-size:12px;">
+      Chi tiết: Tuổi (+${g.agePts}), Mạch (+${g.hrPts}), HATT (+${g.sbpPts}), Cr ${g.crMg.toFixed(2)} mg/dL (+${g.crPts}), Killip (+${g.killipPts}), Ngừng tim (+${g.arrestPts}), ST (+${g.stPts}), Men tim (+${g.enzPts})
+    </div>
+  `;
+}
+
+function saveGraceAssessmentToPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const g = computeGraceAcsScore();
+  const isAbnormal = g.total > 108;
+  const riskText = g.total > 140 ? "Nguy cơ cao (>140)" : (g.total >= 109 ? "Nguy cơ trung bình (109–140)" : "Nguy cơ thấp (≤108)");
+  const now = new Date();
+  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "cv_grace_acs_calc");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "cv_grace_acs_calc",
+    toolName: "GRACE ACS Risk Score",
+    score: g.total,
+    maxScore: 372,
+    scoreText: `${g.total}đ`,
+    checkedIndices: [],
+    isAbnormal,
+    summary: `${g.total} điểm — ${riskText}`,
+    timestamp: ts
+  });
+  saveDb(pt.id);
+  showToast(`Đã lưu GRACE (${g.total} điểm) vào hồ sơ`);
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
 }
 
 /* Infusion Pump & Diuretic Sub-tab */
