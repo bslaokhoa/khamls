@@ -6,8 +6,29 @@ function getLatestAssessmentForTool(pt, toolId) {
   return pt.assessments.find(a => a.toolId === toolId) || null;
 }
 
+function openStandaloneToolsModal() {
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>🛠 Bộ công cụ lâm sàng, Vận mạch &amp; Lợi tiểu</strong>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn-sm btn-primary" onclick="openCreateToolModal()">+ Thêm công cụ</button>
+        <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+      </div>
+    </div>
+    <div id="standaloneToolsContainer"></div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  renderToolsIntoTarget(document.getElementById("standaloneToolsContainer"), getCurrentPatient());
+}
+
 function renderToolsSection(pt) {
   const container = document.getElementById("toolsWorkspaceContainer");
+  if (!container) return;
+  renderToolsIntoTarget(container, pt);
+}
+
+function renderToolsIntoTarget(container, pt) {
   if (!container) return;
   const sub = uiState.activeToolSubTab || "checklist";
 
@@ -29,6 +50,8 @@ function renderToolsSection(pt) {
 function switchToolSubTab(sub) {
   uiState.activeToolSubTab = sub;
   const pt = getCurrentPatient();
+  const standalone = document.getElementById("standaloneToolsContainer");
+  if (standalone) renderToolsIntoTarget(standalone, pt);
   if (pt) renderToolsSection(pt);
 }
 
@@ -2424,3 +2447,35 @@ function closeModal() {
   closeAllFocusAc();
   document.getElementById("modalBackdrop").classList.remove("open");
 }
+
+
+/* ==========================================================================
+   17. TABLET/DESKTOP WARD PANE COLLAPSE TOGGLE
+   ========================================================================== */
+function applyWardPaneCollapsedState(collapsed) {
+  const shell = document.getElementById("appShell");
+  const btn = document.getElementById("btnToggleWardPane");
+  if (shell) shell.classList.toggle("ward-collapsed", !!collapsed);
+  if (btn) {
+    btn.textContent = collapsed ? "☰ Hiện DS" : "☰ Ẩn DS";
+    btn.title = collapsed ? "Hiện danh sách bệnh nhân" : "Ẩn danh sách bệnh nhân";
+  }
+}
+
+function toggleWardPane(forceState) {
+  const shell = document.getElementById("appShell");
+  if (!shell) return;
+  const next = typeof forceState === "boolean"
+    ? forceState
+    : !shell.classList.contains("ward-collapsed");
+  applyWardPaneCollapsedState(next);
+  try { localStorage.setItem("ward_pane_collapsed", next ? "1" : "0"); } catch (_) {}
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  try {
+    if (localStorage.getItem("ward_pane_collapsed") === "1") {
+      applyWardPaneCollapsedState(true);
+    }
+  } catch (_) {}
+});

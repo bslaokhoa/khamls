@@ -1299,3 +1299,85 @@
     }
     .toast-pill.toast-warn { border-left-color: #f59e0b; }
     .toast-pill.toast-error { border-left-color: #ef4444; }
+
+    /* === TABLET/DESKTOP WARD PANE TOGGLE & 3-BUTTON TAB BAR & HISTORY ITEMS === */
+    .desktop-ward-toggle,
+    .desktop-show-ward-btn {
+      display: none;
+    }
+    @media (min-width: 900px) {
+      .desktop-ward-toggle {
+        display: inline-flex;
+      }
+      .app-shell.ward-collapsed {
+        grid-template-columns: 1fr;
+      }
+      .app-shell.ward-collapsed .ward-pane {
+        display: none;
+      }
+      .app-shell.ward-collapsed .detail-pane {
+        max-width: 1240px;
+      }
+      .app-shell.ward-collapsed .desktop-show-ward-btn {
+        display: inline-flex;
+      }
+    }
+
+    .tab-bar.tab-bar-3 {
+      grid-template-columns: 1.32fr 0.95fr 0.88fr;
+      gap: 4px;
+      padding: 4px;
+    }
+    .tab-bar.tab-bar-3 button {
+      font-size: 12px;
+      padding: 4px 5px;
+      min-height: 36px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hist-item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 4px;
+    }
+    .hist-item-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 9px 11px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .hist-item-card.is-expanded {
+      background: #f8fbff;
+      border-color: #93c5fd;
+    }
+    .hist-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .hist-item-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0b2545;
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .hist-item-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .hist-item-editor {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #bfdbfe;
+    }

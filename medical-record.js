@@ -477,6 +477,7 @@ function renderIntakeSection(pt) {
   document.getElementById("txtOtherHistory").value = normalizedHistLines;
   document.getElementById("txtPriorTreatments").value = pt.prior_treatments_text || "";
   renderHistoryDynamicFieldsBox(uiState.activeHistorySchema);
+  renderHistoryItemsList(pt);
 
   const organContainer = document.getElementById("organExamContainer");
   pt.organ_notes = pt.organ_notes || {};
@@ -1403,3 +1404,247 @@ function deleteSavedPrescription(idx) {
     openSavedPrescriptionsModal();
   }, true);
 }
+
+
+/* ==========================================================================
+   PER-DISEASE HISTORY LIST & INLINE SCHEMA EDITOR
+   ========================================================================== */
+function parseHistoryLinesList(rawText) {
+  return String(rawText || "")
+    .split(/\r?\n/)
+    .map(s => s.replace(/^\s*[-•*]\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function parseSingleHistoryLine(line) {
+  const clean = String(line || "").replace(/^\s*[-•*]\s*/, "").trim();
+  const openIdx = clean.indexOf("(");
+  const closeIdx = clean.lastIndexOf(")");
+  let baseName = clean;
+  let inner = "";
+  if (openIdx > 0 && closeIdx > openIdx) {
+    baseName = clean.slice(0, openIdx).trim();
+    inner = clean.slice(openIdx + 1, closeIdx).trim();
+  }
+  const fieldsMap = {};
+  const extraParts = [];
+  if (inner) {
+    inner.split(/[,;]+/).map(p => p.trim()).filter(Boolean).forEach(part => {
+      const ci = part.indexOf(":");
+      if (ci > 0) {
+        const k = part.slice(0, ci).trim();
+        const v = part.slice(ci + 1).trim();
+        if (k) fieldsMap[k.toLowerCase()] = v;
+      } else {
+        extraParts.push(part);
+      }
+    });
+  }
+  return { raw: clean, name: baseName, fieldsMap, extra: extraParts.join(", ") };
+}
+
+function findHistorySchemaForDisease(diseaseName) {
+  const schemas = (typeof rulePack !== "undefined" && rulePack.historyTagSchemas) ? rulePack.historyTagSchemas : [];
+  const q = String(diseaseName || "").trim().toLowerCase();
+  if (!q) return null;
+  let found = schemas.find(s => (s.label || "").trim().toLowerCase() === q);
+  if (found) return found;
+  found = schemas.find(s => {
+    const lbl = (s.label || "").trim().toLowerCase();
+    return lbl && (q.includes(lbl) || lbl.includes(q));
+  });
+  return found || null;
+}
+
+function onRawHistoryTextareaInput() {
+  const pt = getCurrentPatient();
+  if (pt) renderHistoryItemsList(pt);
+}
+
+function toggleHistoryItemExpand(idx) {
+  uiState.expandedHistoryIdx = (uiState.expandedHistoryIdx === idx) ? null : idx;
+  const pt = getCurrentPatient();
+  if (pt) {
+    renderHistoryItemsList(pt);
+    enhanceAllInputsWithClearAndSuggest(document.getElementById("historyItemsList"));
+  }
+}
+
+function renderHistoryItemsList(pt) {
+  const container = document.getElementById("historyItemsList");
+  const ta = document.getElementById("txtOtherHistory");
+  if (!container || !ta) return;
+
+  const lines = parseHistoryLinesList(ta.value);
+  if (!lines.length) {
+    uiState.expandedHistoryIdx = null;
+    container.innerHTML = `<div class="muted" style="padding:6px 0;">Chưa có bệnh tiền sử nào. Chọn hoặc nhập bệnh ở ô phía trên rồi bấm <b>+ Thêm</b>.</div>`;
+    return;
+  }
+
+  if (typeof uiState.expandedHistoryIdx === "number" && uiState.expandedHistoryIdx >= lines.length) {
+    uiState.expandedHistoryIdx = null;
+  }
+
+  container.innerHTML = lines.map((line, idx) => {
+    const parsed = parseSingleHistoryLine(line);
+    const schema = findHistorySchemaForDisease(parsed.name);
+    const isExpanded = uiState.expandedHistoryIdx === idx;
+    const fields = (schema && Array.isArray(schema.suggestedFields)) ? schema.suggestedFields : [];
+
+    const matchedKeys = new Set();
+    const fieldValues = fields.map(f => {
+      const fKeyLower = (f.label || "").trim().toLowerCase();
+      let val = parsed.fieldsMap[fKeyLower] || "";
+      if (val) {
+        matchedKeys.add(fKeyLower);
+      } else {
+        const partialKey = Object.keys(parsed.fieldsMap).find(k => k.includes(fKeyLower) || fKeyLower.includes(k));
+        if (partialKey) {
+          val = parsed.fieldsMap[partialKey];
+          matchedKeys.add(partialKey);
+        }
+      }
+      return { field: f, val };
+    });
+
+    const leftoverKv = Object.entries(parsed.fieldsMap)
+      .filter(([k]) => !matchedKeys.has(k))
+      .map(([k, v]) => `${k}: ${v}`);
+    const extraCombined = [...leftoverKv, parsed.extra].filter(Boolean).join(", ");
+
+    const detailPreview = line.includes("(")
+      ? line.slice(line.indexOf("("))
+      : "";
+
+    return `
+      <div class="hist-item-card ${isExpanded ? "is-expanded" : ""}">
+        <div class="hist-item-header" onclick="toggleHistoryItemExpand(${idx})">
+          <div style="flex:1; min-width:0;">
+            <div class="hist-item-title">${idx + 1}. ${escapeHtml(parsed.name)}</div>
+            ${detailPreview ? `<div class="hist-item-sub">${escapeHtml(detailPreview)}</div>` : `<div class="hist-item-sub">Chạm để bổ sung thông tin chi tiết</div>`}
+          </div>
+          <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;" onclick="event.stopPropagation()">
+            <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">${isExpanded ? "▲ Thu gọn" : "✎ Bổ sung"}</button>
+            <button type="button" class="btn-xs btn-danger" onclick="deleteHistoryItem(${idx})" title="Xóa bệnh này">×</button>
+          </div>
+        </div>
+        ${isExpanded ? `
+          <div class="hist-item-editor">
+            <div style="margin-bottom:8px;">
+              <label>Tên bệnh tiền sử</label>
+              <input type="text" id="histEditName_${idx}" value="${escapeHtml(parsed.name)}"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
+            </div>
+            ${fieldValues.length ? `
+              <div class="dx-schema-box" style="margin-bottom:8px;">
+                <div class="dx-schema-title">
+                  <span>Các trường thông tin gợi ý (${escapeHtml(schema.label)})</span>
+                </div>
+                <div class="dx-schema-grid">
+                  ${fieldValues.map(({ field, val }, fIdx) => `
+                    <div>
+                      <label>${escapeHtml(field.label)}</label>
+                      <input type="text" class="hist-edit-field-${idx}" data-field-label="${escapeHtml(field.label)}"
+                        value="${escapeHtml(val)}" placeholder="${escapeHtml(field.placeholder || ("Nhập " + field.label.toLowerCase() + "..."))}"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+            <div style="margin-bottom:10px;">
+              <label>Ghi chú / Thông tin bổ sung khác</label>
+              <input type="text" id="histEditExtra_${idx}" value="${escapeHtml(extraCombined)}"
+                placeholder="VD: Thuốc đang duy trì, biến chứng, năm phát hiện..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
+            </div>
+            <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+              <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">Hủy</button>
+              <button type="button" class="btn-xs btn-primary" onclick="saveEditedHistoryItem(${idx})">✓ Lưu thông tin bệnh</button>
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+
+  enhanceAllInputsWithClearAndSuggest(container);
+}
+
+function saveEditedHistoryItem(idx) {
+  const pt = getCurrentPatient();
+  const ta = document.getElementById("txtOtherHistory");
+  if (!pt || !ta) return;
+
+  const lines = parseHistoryLinesList(ta.value);
+  if (idx < 0 || idx >= lines.length) return;
+
+  const name = (document.getElementById(`histEditName_${idx}`)?.value || "").trim();
+  if (!name) return showToast("Vui lòng nhập tên bệnh.", "warn");
+
+  const detailParts = [];
+  document.querySelectorAll(`.hist-edit-field-${idx}`).forEach(inp => {
+    const lbl = (inp.dataset.fieldLabel || "").trim();
+    const val = (inp.value || "").trim();
+    if (lbl && val) detailParts.push(`${lbl}: ${val}`);
+  });
+
+  const extra = (document.getElementById(`histEditExtra_${idx}`)?.value || "").trim();
+  if (extra) detailParts.push(extra);
+
+  const formattedLine = detailParts.length ? `${name} (${detailParts.join(", ")})` : name;
+  lines[idx] = formattedLine;
+
+  pushUndoSnapshot();
+  const joined = lines.join("\n");
+  ta.value = joined;
+  pt.history_tags = [];
+  pt.other_history_text = joined;
+  uiState.expandedHistoryIdx = null;
+
+  hideMobileKeyboard(document.activeElement);
+  saveDb(pt.id);
+  renderHistoryItemsList(pt);
+  renderMedicalRecordViewMode(pt);
+  showToast(`Đã cập nhật tiền sử: ${name}`);
+}
+
+function deleteHistoryItem(idx) {
+  const pt = getCurrentPatient();
+  const ta = document.getElementById("txtOtherHistory");
+  if (!pt || !ta) return;
+
+  const lines = parseHistoryLinesList(ta.value);
+  const target = lines[idx];
+  if (!target) return;
+
+  askConfirm("Xóa bệnh tiền sử", `Xóa "${target}" khỏi tiền sử bệnh?`, () => {
+    pushUndoSnapshot();
+    lines.splice(idx, 1);
+    const joined = lines.join("\n");
+    ta.value = joined;
+    pt.history_tags = [];
+    pt.other_history_text = joined;
+    uiState.expandedHistoryIdx = null;
+    saveDb(pt.id);
+    renderHistoryItemsList(pt);
+    renderMedicalRecordViewMode(pt);
+    showToast("Đã xóa bệnh khỏi tiền sử");
+  }, true);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  if (typeof window.confirmHistorySchemaEntry === "function") {
+    const _origConfirmHist = window.confirmHistorySchemaEntry;
+    window.confirmHistorySchemaEntry = function (...args) {
+      const res = _origConfirmHist.apply(this, args);
+      const pt = getCurrentPatient();
+      if (pt) {
+        renderHistoryItemsList(pt);
+        renderMedicalRecordViewMode(pt);
+      }
+      return res;
+    };
+  }
+});

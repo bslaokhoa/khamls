@@ -15,6 +15,7 @@
   <header class="topbar">
     <div class="brand-title">Khám Lâm Sàng Bs Phước</div>
     <div class="top-actions" id="topActionsBar">
+      <button id="btnToggleWardPane" class="btn-ghost-light btn-sm desktop-ward-toggle" onclick="toggleWardPane()" title="Ẩn/Hiện danh sách bệnh nhân">☰ Ẩn DS</button>
       <button class="btn-primary btn-sm" onclick="openNewPatientModal()">+ Tiếp nhận</button>
       <button id="btnAuthLogin" class="btn-ghost-light btn-sm" onclick="openFirebaseAuthModal()" title="Đăng nhập tài khoản Firebase">🔐 Đăng nhập</button>
       <span id="authUserBadge" class="auth-user-pill" style="display:none; cursor:pointer;" onclick="openFirebaseAuthModal()" title=""></span>
@@ -34,9 +35,10 @@
   <div id="appShell" class="app-shell">
     <!-- WARD LIST / ARCHIVE -->
     <aside class="ward-pane">
-      <div class="tab-bar">
+      <div class="tab-bar tab-bar-3">
         <button id="tabActiveWard" class="active" onclick="switchWardTab('active')">Đang điều trị (<span id="activeCount">0</span>)</button>
         <button id="tabArchiveWard" onclick="switchWardTab('archived')">Lưu trữ (<span id="archiveCount">0</span>)</button>
+        <button id="tabToolsWard" type="button" onclick="openStandaloneToolsModal()">🛠 Công cụ</button>
       </div>
 
       <input type="text" id="searchInput" placeholder="Tìm buồng, giường, tên, chẩn đoán..." oninput="renderWardList()" />
@@ -71,6 +73,7 @@
           <div class="pt-header-top">
             <div style="flex:1; min-width:0;">
               <button class="btn-sm mobile-back-btn" style="margin-bottom:8px; width:100%; justify-content:flex-start;" onclick="closeMobileDetail()">← Quay lại danh sách buồng</button>
+              <button type="button" class="btn-xs desktop-show-ward-btn" style="margin-bottom:6px;" onclick="toggleWardPane(false)">☰ Hiện danh sách bệnh nhân</button>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span id="ptRoomBadge" class="badge badge-primary"></span>
                 <strong id="ptTitleName" style="font-size:17px;"></strong>
@@ -264,17 +267,27 @@
               </div>
               <div class="grid-2">
                 <div>
-                  <label>Thêm bệnh tiền sử có gợi ý (VD: CKD, Tăng huyết áp, ĐTĐ...) — ấn <b>Enter</b> để lưu</label>
-                  <div class="ac-wrap" style="margin-bottom:8px;">
-                    <input type="text" id="historyQuickDxInput" data-sug-ctx="history_schema" placeholder="Chạm để chọn bệnh nền (CKD, THA, ĐTĐ...) hoặc nhập tự do..."
-                      onfocus="openFocusAc('historyQuickDxInput', 'history_schema')"
-                      oninput="openFocusAc('historyQuickDxInput', 'history_schema')"
-                      onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmHistorySchemaEntry();}" />
+                  <label>Thêm bệnh tiền sử có gợi ý (VD: CKD, Tăng huyết áp, ĐTĐ...) — ấn <b>Enter</b> hoặc <b>+ Thêm</b></label>
+                  <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
+                    <div class="ac-wrap" style="flex:1;">
+                      <input type="text" id="historyQuickDxInput" data-sug-ctx="history_schema" placeholder="Chạm để chọn bệnh nền (CKD, THA, ĐTĐ...) hoặc nhập tự do..."
+                        onfocus="openFocusAc('historyQuickDxInput', 'history_schema')"
+                        oninput="openFocusAc('historyQuickDxInput', 'history_schema')"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmHistorySchemaEntry();}" />
+                    </div>
+                    <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="confirmHistorySchemaEntry()">+ Thêm</button>
                   </div>
                   <div id="historyDynamicFieldsBox"></div>
 
-                  <label style="margin-top:6px;">Tiền sử bệnh lý tổng hợp (mỗi bệnh 1 dòng):</label>
-                  <textarea id="txtOtherHistory" style="min-height:110px; line-height:1.55;" placeholder="VD:&#10;- Tăng huyết áp phát hiện 10 năm&#10;- Đái tháo đường típ 2 (8 năm, HbA1c 7.6%)&#10;- Bệnh thận mạn (Thời gian: 5 năm, Creatinin nền: 145 µmol/L, Giai đoạn: G3b)"></textarea>
+                  <label style="margin-top:6px;">Danh sách tiền sử từng bệnh <span class="muted" style="font-weight:400;">(Chạm vào từng bệnh để mở trường bổ sung thông tin)</span>:</label>
+                  <div id="historyItemsList" class="hist-item-list"></div>
+
+                  <details class="hist-raw-details" style="margin-top:8px;">
+                    <summary class="muted" style="cursor:pointer; font-size:12.5px; user-select:none;">Sửa nhanh dạng văn bản thô (mỗi bệnh 1 dòng)</summary>
+                    <textarea id="txtOtherHistory" style="min-height:96px; line-height:1.55; margin-top:6px;"
+                      oninput="onRawHistoryTextareaInput()"
+                      placeholder="VD:&#10;- Tăng huyết áp phát hiện 10 năm&#10;- Đái tháo đường típ 2 (8 năm, HbA1c 7.6%)&#10;- Bệnh thận mạn (Thời gian: 5 năm, Creatinin nền: 145 µmol/L, Giai đoạn: G3b)"></textarea>
+                  </details>
                 </div>
                 <div>
                   <label>Các điều trị / Thủ thuật / Thuốc đã thực hiện trước đó</label>
