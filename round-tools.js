@@ -1011,7 +1011,7 @@ function renderRoundSection(pt) {
                 oninput="openFocusAc('rndOrganQuick_${org.system}', 'organ_round_${org.system}')"
                 onkeydown="handleOrganQuickKeydown(event, 'round', '${org.system}')" />
             </div>
-            <button type="submit" class="btn-xs btn-primary" style="min-height:40px; padding:0 11px; flex-shrink:0;" title="Đưa xuống ô dưới, lưu & thêm vào Kho gợi ý">↵</button>
+
           </form>
           <textarea id="rndOrganNote_${org.system}" style="min-height:58px;" placeholder="Ghi nhận khám ${org.label.toLowerCase()} hôm nay...">${escapeHtml(curNote)}</textarea>
         </div>
