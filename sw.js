@@ -1,4 +1,4 @@
-const CACHE_NAME = "kham-ls-pwa-v11";
+const CACHE_NAME = "kham-ls-pwa-v12";
 const ASSETS = [
   "./",
   "./index.html",
