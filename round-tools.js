@@ -617,16 +617,19 @@ function renderRenalAndGraceSubTab(pt) {
   const latestV = pt && pt.vitals_history && pt.vitals_history[0];
   const labMap = pt ? getLatestLabMap(pt) : {};
   const crLab = labMap["CR"] ? parseFloat(String(labMap["CR"].value).replace(",", ".")) : NaN;
+  const cysLab = labMap["CYSC"] ? parseFloat(String(labMap["CYSC"].value).replace(",", ".")) : NaN;
 
   const defAge = pt && pt.age ? Number(pt.age) : 60;
   const defSex = pt && pt.sex === "Nữ" ? "Nữ" : "Nam";
   const defWeight = latestV && latestV.weight ? Number(latestV.weight) : 60;
+  const defHeight = (latestV && latestV.height) ? Number(latestV.height) : ((pt && pt.height) ? Number(pt.height) : "");
   const defCr = !isNaN(crLab) && crLab > 0 ? crLab : 90;
+  const defCys = !isNaN(cysLab) && cysLab > 0 ? cysLab : "";
 
   box.innerHTML = `
     <div class="card" style="margin-bottom:0; background:var(--surface-2);">
       <div class="card-title">
-        <span>Tính eGFR (CKD-EPI 2021) &amp; CrCl (Cockcroft-Gault)</span>
+        <span>Tính eGFR (KDIGO 2024: CKD-EPI 2021, EKFC, BSA thật) &amp; CrCl</span>
       </div>
       <div class="grid-2">
         <div>
@@ -651,8 +654,16 @@ function renderRenalAndGraceSubTab(pt) {
           </div>
         </div>
         <div>
-          <label>Cân nặng (kg — dùng cho Cockcroft-Gault)</label>
+          <label>Cystatin C (mg/L — tùy chọn)</label>
+          <input type="number" step="0.01" id="renalCysC" value="${defCys}" min="0" max="20" placeholder="VD: 1.10 (bỏ trống nếu chưa có)" oninput="recalcRenalFunctions()" />
+        </div>
+        <div>
+          <label>Cân nặng (kg — Cockcroft-Gault &amp; BSA)</label>
           <input type="number" step="0.5" id="renalWeight" value="${defWeight}" min="10" max="250" oninput="recalcRenalFunctions()" />
+        </div>
+        <div>
+          <label>Chiều cao (cm — tùy chọn, tính BSA thật)</label>
+          <input type="number" step="0.5" id="renalHeight" value="${defHeight}" min="50" max="250" placeholder="VD: 165 (để quy đổi ml/phút)" oninput="recalcRenalFunctions()" />
         </div>
       </div>
       <div id="renalCalcOutput" class="calc-result-box"></div>
@@ -755,45 +766,99 @@ function recalcRenalFunctions() {
   const age = Math.max(1, Number(document.getElementById("renalAge")?.value || 0));
   const sex = document.getElementById("renalSex")?.value || "Nam";
   const wt = Math.max(1, Number(document.getElementById("renalWeight")?.value || 0));
+  const htRaw = parseFloat(String(document.getElementById("renalHeight")?.value || "").replace(",", "."));
+  const ht = (!isNaN(htRaw) && htRaw > 0) ? htRaw : 0;
   const crRaw = Math.max(0.01, Number(document.getElementById("renalCr")?.value || 0));
   const unit = document.getElementById("renalCrUnit")?.value || "umol";
+  const cysRaw = parseFloat(String(document.getElementById("renalCysC")?.value || "").replace(",", "."));
+  const cysC = (!isNaN(cysRaw) && cysRaw > 0) ? cysRaw : 0;
   const out = document.getElementById("renalCalcOutput");
   if (!out) return;
 
   const crMg = unit === "umol" ? (crRaw / 88.4) : crRaw;
-
-  // CKD-EPI 2021 (race-free)
   const isFemale = sex === "Nữ";
   const kappa = isFemale ? 0.7 : 0.9;
-  const alpha = isFemale ? -0.241 : -0.302;
-  const sexFactorEpi = isFemale ? 1.012 : 1.0;
-  const ratio = crMg / kappa;
-  const egfr = 142 * Math.pow(Math.min(ratio, 1), alpha) * Math.pow(Math.max(ratio, 1), -1.2) * Math.pow(0.9938, age) * sexFactorEpi;
 
-  // Cockcroft-Gault CrCl
+  // 1. CKD-EPI 2021 Creatinine (race-free)
+  const alphaCr = isFemale ? -0.241 : -0.302;
+  const sexFactorEpi = isFemale ? 1.012 : 1.0;
+  const ratioCr = crMg / kappa;
+  const egfrCr = 142 * Math.pow(Math.min(ratioCr, 1), alphaCr) * Math.pow(Math.max(ratioCr, 1), -1.2) * Math.pow(0.9938, age) * sexFactorEpi;
+
+  // 2. EKFC Creatinine (Pottel 2021 / KDIGO 2024)
+  const ekfcAge = Math.max(2, age);
+  let qVal = isFemale ? 0.70 : 0.90;
+  if (ekfcAge <= 25) {
+    const lnQ = isFemale
+      ? (3.080 + 0.177 * ekfcAge - 0.223 * Math.log(ekfcAge) - 0.00596 * ekfcAge * ekfcAge + 0.0000686 * Math.pow(ekfcAge, 3))
+      : (3.200 + 0.259 * ekfcAge - 0.543 * Math.log(ekfcAge) - 0.00763 * ekfcAge * ekfcAge + 0.0000790 * Math.pow(ekfcAge, 3));
+    qVal = Math.exp(lnQ) / 88.4;
+  }
+  const ratioEkfc = crMg / qVal;
+  const alphaEkfc = ratioEkfc < 1 ? -0.322 : -1.132;
+  const ageFactorEkfc = ekfcAge > 40 ? Math.pow(0.990, ekfcAge - 40) : 1.0;
+  const egfrEkfc = 107.3 * Math.pow(ratioEkfc, alphaEkfc) * ageFactorEkfc;
+
+  // 3. CKD-EPI 2021 Creatinine-Cystatin C (race-free, if Cystatin C provided)
+  let egfrCrCys = null;
+  if (cysC > 0) {
+    const alphaCrCys = isFemale ? -0.219 : -0.144;
+    const sexFactorCrCys = isFemale ? 0.963 : 1.0;
+    const ratioCys = cysC / 0.8;
+    egfrCrCys = 135
+      * Math.pow(Math.min(ratioCr, 1), alphaCrCys)
+      * Math.pow(Math.max(ratioCr, 1), -0.544)
+      * Math.pow(Math.min(ratioCys, 1), -0.323)
+      * Math.pow(Math.max(ratioCys, 1), -0.778)
+      * Math.pow(0.9961, age)
+      * sexFactorCrCys;
+  }
+
+  // 4. Actual BSA (Mosteller) & De-indexed eGFR (mL/min)
+  const bsa = (ht > 0 && wt > 0) ? Math.sqrt((ht * wt) / 3600) : 0;
+  const bsaFactor = bsa > 0 ? (bsa / 1.73) : 0;
+
+  // 5. Cockcroft-Gault CrCl
   const sexFactorCg = isFemale ? 0.85 : 1.0;
   const crcl = (((140 - age) * wt) / (72 * crMg)) * sexFactorCg;
 
+  const refEgfr = egfrCrCys !== null ? egfrCrCys : egfrCr;
   let ckdStage = "G1 (≥ 90)";
   let stageBadge = "badge-ok";
-  if (egfr < 15) { ckdStage = "G5 (< 15 — Suy thận giai đoạn cuối)"; stageBadge = "badge-danger"; }
-  else if (egfr < 30) { ckdStage = "G4 (15–29 — Giảm nặng)"; stageBadge = "badge-danger"; }
-  else if (egfr < 45) { ckdStage = "G3b (30–44 — Giảm vừa-nặng)"; stageBadge = "badge-warn"; }
-  else if (egfr < 60) { ckdStage = "G3a (45–59 — Giảm nhẹ-vừa)"; stageBadge = "badge-warn"; }
-  else if (egfr < 90) { ckdStage = "G2 (60–89 — Giảm nhẹ)"; stageBadge = "badge-ok"; }
+  if (refEgfr < 15) { ckdStage = "G5 (< 15 — Suy thận giai đoạn cuối)"; stageBadge = "badge-danger"; }
+  else if (refEgfr < 30) { ckdStage = "G4 (15–29 — Giảm nặng)"; stageBadge = "badge-danger"; }
+  else if (refEgfr < 45) { ckdStage = "G3b (30–44 — Giảm vừa-nặng)"; stageBadge = "badge-warn"; }
+  else if (refEgfr < 60) { ckdStage = "G3a (45–59 — Giảm nhẹ-vừa)"; stageBadge = "badge-warn"; }
+  else if (refEgfr < 90) { ckdStage = "G2 (60–89 — Giảm nhẹ)"; stageBadge = "badge-ok"; }
+
+  const fmtBsa = (val) => bsaFactor > 0 ? ` <span class="muted">→ BSA thật: <b>${(val * bsaFactor).toFixed(1)} mL/phút</b></span>` : "";
 
   out.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-      <div>
-        <strong style="font-size:15px; color:#0b2545;">eGFR (CKD-EPI 2021): ${egfr.toFixed(1)} mL/phút/1.73m²</strong>
-      </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+      <span class="muted" style="font-size:12px;">Phân giai đoạn theo ${egfrCrCys !== null ? "eGFRcr-cys (ưu tiên KDIGO 2024)" : "CKD-EPI 2021 Cr"}</span>
       <span class="badge ${stageBadge}">${ckdStage}</span>
     </div>
-    <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #bfdbfe;">
-      <strong style="font-size:15px; color:#0b2545;">CrCl (Cockcroft-Gault): ${crcl.toFixed(1)} mL/phút</strong>
-      <div class="muted" style="margin-top:2px;">
+
+    <div style="display:flex; flex-direction:column; gap:5px;">
+      <div>
+        <strong style="font-size:14.5px; color:#0b2545;">• CKD-EPI 2021 (Cr): ${egfrCr.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrCr)}
+      </div>
+      <div>
+        <strong style="font-size:14.5px; color:#0b2545;">• EKFC (Cr): ${egfrEkfc.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrEkfc)}
+      </div>
+      <div>
+        ${egfrCrCys !== null
+          ? `<strong style="font-size:14.5px; color:#0b2545;">• CKD-EPI 2021 (Cr-CysC): ${egfrCrCys.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrCrCys)}`
+          : `<span class="muted" style="font-size:13px;">• CKD-EPI 2021 (Cr-CysC): <i>Nhập thêm Cystatin C (mg/L) để tính công thức phối hợp chuẩn KDIGO 2024</i></span>`
+        }
+      </div>
+    </div>
+
+    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #bfdbfe;">
+      <strong style="font-size:14.5px; color:#0b2545;">CrCl (Cockcroft-Gault): ${crcl.toFixed(1)} mL/phút</strong>
+      <div class="muted" style="margin-top:3px; font-size:12.5px;">
         Creatinin quy đổi: <b>${crMg.toFixed(2)} mg/dL</b> (${(crMg * 88.4).toFixed(0)} µmol/L) • Cân nặng: <b>${wt} kg</b>
-        ${crcl < 60 ? " • Lưu ý chỉnh liều thuốc thải trừ qua thận theo CrCl." : ""}
+        ${bsa > 0 ? ` • BSA (Mosteller): <b>${bsa.toFixed(2)} m²</b>` : ` • <i>Nhập chiều cao (cm) để quy đổi eGFR theo BSA thật</i>`}
       </div>
     </div>
   `;
@@ -951,10 +1016,7 @@ function renderPumpAndDiureticSubTab(pt) {
 
   box.innerHTML = `
     <div class="card" style="margin-bottom:12px; background:var(--surface-2);">
-      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span>1. Tính liều &amp; Tốc độ bơm tiêm điện (ml/giờ)</span>
-        <button type="button" class="btn-xs" onclick="togglePumpPresetEditor()">✎ Sửa mô tả thuốc</button>
-      </div>
+      <div class="card-title"><span>1. Tính liều &amp; Tốc độ bơm tiêm điện (ml/giờ)</span></div>
       <div class="grid-2">
         <div>
           <label>Chọn thuốc vận mạch / truyền tĩnh mạch</label>
@@ -988,15 +1050,12 @@ function renderPumpAndDiureticSubTab(pt) {
       </div>
 
       <div id="pumpCalcOutput" class="calc-result-box"></div>
-      <div class="alert-box alert-info" style="margin-top:8px; margin-bottom:0;" id="pumpGuidelineBox"></div>
+      <div class="alert-box alert-info" style="margin-top:8px; margin-bottom:0; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;" id="pumpGuidelineBox" title="Nhấn giữ để chỉnh sửa mô tả thuốc"></div>
       <div id="pumpPresetEditorBox" style="display:none; margin-top:10px; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px;"></div>
     </div>
 
     <div class="card" style="margin-bottom:0; background:var(--surface-2);">
-      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span>2. Gợi ý chiến lược Lợi tiểu quai (Furosemide)</span>
-        <button type="button" class="btn-xs" onclick="toggleDiureticGuideEditor()">✎ Sửa mô tả lợi tiểu</button>
-      </div>
+      <div class="card-title"><span>2. Gợi ý chiến lược Lợi tiểu quai (Furosemide)</span></div>
       <div class="grid-2">
         <div>
           <label>Tình trạng dùng lợi tiểu trước đó</label>
@@ -1010,13 +1069,76 @@ function renderPumpAndDiureticSubTab(pt) {
           <input type="number" id="diureticPriorOralMg" value="40" oninput="recalcDiureticGuide()" />
         </div>
       </div>
-      <div id="diureticGuideOutput" class="calc-result-box"></div>
+      <div id="diureticGuideOutput" class="calc-result-box" style="cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;" title="Nhấn giữ để chỉnh sửa mô tả lợi tiểu"></div>
       <div id="diureticEditorBox" style="display:none; margin-top:10px; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px;"></div>
     </div>
   `;
   recalcInfusionPump();
   recalcDiureticGuide();
+  bindLongPressEdit(document.getElementById("pumpGuidelineBox"), () => togglePumpPresetEditor(true));
+  bindLongPressEdit(document.getElementById("diureticGuideOutput"), () => toggleDiureticGuideEditor(true));
   enhanceAllInputsWithClearAndSuggest(box);
+}
+
+function bindLongPressEdit(el, onTrigger) {
+  if (!el || el.dataset.lpBound === "1") return;
+  el.dataset.lpBound = "1";
+  let timer = null;
+  let startX = 0;
+  let startY = 0;
+  let touchHandled = false;
+
+  const cancel = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  el.addEventListener("touchstart", (e) => {
+    touchHandled = true;
+    const t = e.touches && e.touches[0];
+    startX = t ? t.clientX : 0;
+    startY = t ? t.clientY : 0;
+    cancel();
+    timer = setTimeout(() => {
+      timer = null;
+      onTrigger();
+    }, 500);
+  }, { passive: true });
+
+  el.addEventListener("touchmove", (e) => {
+    if (!timer) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) cancel();
+  }, { passive: true });
+
+  el.addEventListener("touchend", cancel);
+  el.addEventListener("touchcancel", cancel);
+
+  el.addEventListener("mousedown", (e) => {
+    if (touchHandled) {
+      touchHandled = false;
+      return;
+    }
+    if (e.button !== 0) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    cancel();
+    timer = setTimeout(() => {
+      timer = null;
+      onTrigger();
+    }, 500);
+  });
+
+  el.addEventListener("mousemove", (e) => {
+    if (!timer) return;
+    if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) cancel();
+  });
+
+  el.addEventListener("mouseup", cancel);
+  el.addEventListener("mouseleave", cancel);
 }
 
 function togglePumpPresetEditor(forceOpen) {
