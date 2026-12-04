@@ -1224,7 +1224,7 @@ function savePumpPresetDetails() {
   p.maxDose = (document.getElementById("editPumpMaxDose")?.value || "").trim();
   p.detailNote = (document.getElementById("editPumpDetailNote")?.value || "").trim();
 
-  saveRulePack();
+  saveDb(null, { syncSharedMeta: true });
   const sel = document.getElementById("pumpPresetSelect");
   if (sel && sel.options[sel.selectedIndex]) {
     sel.options[sel.selectedIndex].textContent = p.name;
@@ -1241,7 +1241,7 @@ function resetPumpPresetToDefault() {
   if (idx < 0) return;
   pushUndoSnapshot();
   rulePack.vasopressorPresets[idx] = JSON.parse(JSON.stringify(def));
-  saveRulePack();
+  saveDb(null, { syncSharedMeta: true });
   const sel = document.getElementById("pumpPresetSelect");
   if (sel && sel.options[sel.selectedIndex]) sel.options[sel.selectedIndex].textContent = def.name;
   const drugEl = document.getElementById("pumpDrugMg");
@@ -1301,7 +1301,7 @@ function saveDiureticGuideDetails() {
     chronicTitle: (document.getElementById("editDiuChronicTitle")?.value || "").trim() || DEFAULT_DIURETIC_GUIDES.chronicTitle,
     chronicDetail: (document.getElementById("editDiuChronicDetail")?.value || "").trim() || DEFAULT_DIURETIC_GUIDES.chronicDetail
   };
-  saveRulePack();
+  saveDb(null, { syncSharedMeta: true });
   toggleDiureticGuideEditor(false);
   recalcDiureticGuide();
   showToast("Đã cập nhật mô tả lợi tiểu");
@@ -1310,7 +1310,7 @@ function saveDiureticGuideDetails() {
 function resetDiureticGuideToDefault() {
   pushUndoSnapshot();
   rulePack.diureticGuides = { ...DEFAULT_DIURETIC_GUIDES };
-  saveRulePack();
+  saveDb(null, { syncSharedMeta: true });
   toggleDiureticGuideEditor(false);
   recalcDiureticGuide();
   showToast("Đã khôi phục mặc định hướng dẫn lợi tiểu");
