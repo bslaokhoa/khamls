@@ -8,7 +8,10 @@ function getLatestAssessmentForTool(pt, toolId) {
 
 function openStandaloneToolsModal() {
   uiState.isStandaloneToolsMode = true;
+  const toolsWs = document.getElementById("toolsWorkspaceContainer");
+  if (toolsWs) toolsWs.innerHTML = "";
   const modal = document.getElementById("modalContent");
+  if (!modal) return;
   modal.innerHTML = `
     <div class="modal-header">
       <div>
@@ -17,12 +20,13 @@ function openStandaloneToolsModal() {
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
         <button type="button" class="btn-sm btn-primary" onclick="openCreateToolModal()">+ Thêm công cụ</button>
-        <button type="button" class="btn-sm" onclick="uiState.isStandaloneToolsMode=false; closeModal()">Đóng</button>
+        <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
       </div>
     </div>
     <div id="standaloneToolsContainer"></div>
   `;
-  document.getElementById("modalBackdrop").classList.add("open");
+  const backdrop = document.getElementById("modalBackdrop");
+  if (backdrop) backdrop.classList.add("open");
   renderToolsIntoTarget(document.getElementById("standaloneToolsContainer"), null);
 }
 
@@ -40,7 +44,7 @@ function renderToolsIntoTarget(container, pt) {
   container.innerHTML = `
     <div class="tab-bar tab-bar-3" style="margin-bottom:12px;">
       <button type="button" class="${sub === "checklist" ? "active" : ""}" onclick="switchToolSubTab('checklist')">Thang điểm</button>
-      <button type="button" class="${sub === "calc" ? "active" : ""}" onclick="switchToolSubTab('calc')">eGFR / CrCl / GRACE</button>
+      <button type="button" class="${sub === "calc" ? "active" : ""}" onclick="switchToolSubTab('calc')">eGFR / CrCl</button>
       <button type="button" class="${sub === "pump" ? "active" : ""}" onclick="switchToolSubTab('pump')">Bơm tiêm &amp; Lợi tiểu</button>
     </div>
     <div id="toolSubTabContent"></div>
@@ -58,7 +62,8 @@ function renderToolsIntoTarget(container, pt) {
 function switchToolSubTab(sub) {
   uiState.activeToolSubTab = sub;
   const standalone = document.getElementById("standaloneToolsContainer");
-  if (standalone) {
+  const backdropOpen = document.getElementById("modalBackdrop")?.classList.contains("open");
+  if (standalone && backdropOpen) {
     renderToolsIntoTarget(standalone, null);
     return;
   }
@@ -94,28 +99,52 @@ function renderChecklistToolsListOnly(pt) {
       || (t.checklistItems || []).some(it => (it.label || "").toLowerCase().includes(q));
   });
 
-  listBox.innerHTML = tools.length === 0
-    ? `<div class="muted" style="padding:14px 0;">Không tìm thấy công cụ phù hợp.</div>`
-    : tools.map(t => {
-        const latestAsm = pt ? getLatestAssessmentForTool(pt, t.id) : null;
-        const isAbn = !!(latestAsm && latestAsm.isAbnormal);
-        const evalBadgeHtml = latestAsm
-          ? `<span class="short-tool-eval ${isAbn ? "eval-abn" : "eval-ok"}">${latestAsm.scoreText} • ${isAbn ? "Bất thường" : "Bình thường"}</span>`
-          : `<span class="muted" style="font-size:12px;">Chưa đánh giá</span>`;
+  const graceKeywords = "grace acs risk score hội chứng vành cấp tim mạch nhồi máu cơ tim tiên lượng tử vong";
+  const showGraceRow = !q || graceKeywords.includes(q) || "grace".includes(q);
+  let graceRowHtml = "";
+  if (showGraceRow) {
+    const graceAsm = pt ? getLatestAssessmentForTool(pt, "cv_grace_acs_calc") : null;
+    const isGraceAbn = !!(graceAsm && graceAsm.isAbnormal);
+    const graceBadgeHtml = graceAsm
+      ? `<span class="short-tool-eval ${isGraceAbn ? "eval-abn" : "eval-ok"}">${graceAsm.scoreText} • ${isGraceAbn ? "Nguy cơ TB/Cao" : "Nguy cơ thấp"}</span>`
+      : `<span class="muted" style="font-size:12px;">Chưa đánh giá</span>`;
+    graceRowHtml = `
+      <div class="short-tool-row ${isGraceAbn ? "is-abnormal-eval" : ""}" onclick="openGraceEvaluatorModal()">
+        <div class="short-tool-left">
+          <span class="short-tool-title">Thang điểm GRACE ACS (Tiên lượng tử vong)</span>
+          ${graceBadgeHtml}
+        </div>
+        <div class="short-tool-right" onclick="event.stopPropagation();">
+          <span class="badge badge-info" style="font-size:11px;">Tim mạch</span>
+        </div>
+      </div>
+    `;
+  }
 
-        return `
-          <div class="short-tool-row ${isAbn ? "is-abnormal-eval" : ""}" onclick="openToolEvaluatorModal('${t.id}')">
-            <div class="short-tool-left">
-              <span class="short-tool-title">${t.name}</span>
-              ${evalBadgeHtml}
-            </div>
-            <div class="short-tool-right" onclick="event.stopPropagation();">
-              <button type="button" class="btn-xs" onclick="openEditToolModal('${t.id}')" title="Sửa công cụ">✎</button>
-              <button type="button" class="btn-xs btn-danger" onclick="deleteToolWithConfirm('${t.id}')" title="Xóa công cụ">×</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+  const toolsHtml = tools.map(t => {
+    const latestAsm = pt ? getLatestAssessmentForTool(pt, t.id) : null;
+    const isAbn = !!(latestAsm && latestAsm.isAbnormal);
+    const evalBadgeHtml = latestAsm
+      ? `<span class="short-tool-eval ${isAbn ? "eval-abn" : "eval-ok"}">${latestAsm.scoreText} • ${isAbn ? "Bất thường" : "Bình thường"}</span>`
+      : `<span class="muted" style="font-size:12px;">Chưa đánh giá</span>`;
+
+    return `
+      <div class="short-tool-row ${isAbn ? "is-abnormal-eval" : ""}" onclick="openToolEvaluatorModal('${t.id}')">
+        <div class="short-tool-left">
+          <span class="short-tool-title">${t.name}</span>
+          ${evalBadgeHtml}
+        </div>
+        <div class="short-tool-right" onclick="event.stopPropagation();">
+          <button type="button" class="btn-xs" onclick="openEditToolModal('${t.id}')" title="Sửa công cụ">✎</button>
+          <button type="button" class="btn-xs btn-danger" onclick="deleteToolWithConfirm('${t.id}')" title="Xóa công cụ">×</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  listBox.innerHTML = (!graceRowHtml && tools.length === 0)
+    ? `<div class="muted" style="padding:14px 0;">Không tìm thấy công cụ phù hợp.</div>`
+    : (graceRowHtml + toolsHtml);
 }
 
 function buildPatientClinicalFacts(pt) {
@@ -593,13 +622,11 @@ function renderRenalAndGraceSubTab(pt) {
   const defSex = pt && pt.sex === "Nữ" ? "Nữ" : "Nam";
   const defWeight = latestV && latestV.weight ? Number(latestV.weight) : 60;
   const defCr = !isNaN(crLab) && crLab > 0 ? crLab : 90;
-  const defHr = latestV && latestV.hr ? Number(latestV.hr) : 80;
-  const defSbp = latestV && latestV.sbp ? Number(latestV.sbp) : 120;
 
   box.innerHTML = `
-    <div class="card" style="margin-bottom:12px; background:var(--surface-2);">
+    <div class="card" style="margin-bottom:0; background:var(--surface-2);">
       <div class="card-title">
-        <span>1. Tính eGFR (CKD-EPI 2021) &amp; CrCl (Cockcroft-Gault)</span>
+        <span>Tính eGFR (CKD-EPI 2021) &amp; CrCl (Cockcroft-Gault)</span>
       </div>
       <div class="grid-2">
         <div>
@@ -630,72 +657,98 @@ function renderRenalAndGraceSubTab(pt) {
       </div>
       <div id="renalCalcOutput" class="calc-result-box"></div>
     </div>
-
-    <div class="card" style="margin-bottom:0; background:var(--surface-2);">
-      <div class="card-title">
-        <span>2. Thang điểm GRACE ACS (Tiên lượng tử vong)</span>
-      </div>
-      <div class="grid-2">
-        <div>
-          <label>Tuổi (năm)</label>
-          <input type="number" id="graceAge" value="${defAge}" min="18" max="120" oninput="recalcGraceAcs()" />
-        </div>
-        <div>
-          <label>Nhịp tim (lần/phút)</label>
-          <input type="number" id="graceHr" value="${defHr}" min="20" max="250" oninput="recalcGraceAcs()" />
-        </div>
-        <div>
-          <label>Huyết áp tâm thu (mmHg)</label>
-          <input type="number" id="graceSbp" value="${defSbp}" min="40" max="280" oninput="recalcGraceAcs()" />
-        </div>
-        <div>
-          <label>Creatinin huyết thanh</label>
-          <div style="display:flex; gap:6px;">
-            <input type="number" step="0.01" id="graceCr" value="${defCr}" style="flex:1;" oninput="recalcGraceAcs()" />
-            <select id="graceCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcGraceAcs()">
-              <option value="umol" selected>µmol/L</option>
-              <option value="mg">mg/dL</option>
-            </select>
-          </div>
-        </div>
-        <div style="grid-column:1/-1;">
-          <label>Phân độ Killip lúc nhập viện</label>
-          <select id="graceKillip" onchange="recalcGraceAcs()">
-            <option value="0">Killip I — Không có dấu hiệu suy tim (+0đ)</option>
-            <option value="20">Killip II — Ran ẩm &lt; 50% phế trường / TM cổ nổi / T3 (+20đ)</option>
-            <option value="39">Killip III — Phù phổi cấp (+39đ)</option>
-            <option value="59">Killip IV — Sốc tim (+59đ)</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
-        <label class="check-item-row" style="margin:0;">
-          <input type="checkbox" id="graceArrest" onchange="recalcGraceAcs()" />
-          <span>Ngừng tim lúc nhập viện (+39 điểm)</span>
-        </label>
-        <label class="check-item-row" style="margin:0;">
-          <input type="checkbox" id="graceStDev" onchange="recalcGraceAcs()" />
-          <span>Biến đổi đoạn ST (ST chênh lên / chênh xuống) (+28 điểm)</span>
-        </label>
-        <label class="check-item-row" style="margin:0;">
-          <input type="checkbox" id="graceEnzyme" onchange="recalcGraceAcs()" />
-          <span>Tăng men tim (Troponin / CK-MB) (+14 điểm)</span>
-        </label>
-      </div>
-
-      <div id="graceCalcOutput" class="calc-result-box"></div>
-      ${pt ? `
-        <div style="margin-top:10px;">
-          <button type="button" class="btn-primary" style="width:100%;" onclick="saveGraceAssessmentToPatient()">Lưu kết quả GRACE vào hồ sơ</button>
-        </div>
-      ` : ""}
-    </div>
   `;
 
   recalcRenalFunctions();
-  recalcGraceAcs();
   enhanceAllInputsWithClearAndSuggest(box);
+}
+
+function openGraceEvaluatorModal() {
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
+  const latestV = pt && pt.vitals_history && pt.vitals_history[0];
+  const labMap = pt ? getLatestLabMap(pt) : {};
+  const crLab = labMap["CR"] ? parseFloat(String(labMap["CR"].value).replace(",", ".")) : NaN;
+
+  const defAge = pt && pt.age ? Number(pt.age) : 60;
+  const defCr = !isNaN(crLab) && crLab > 0 ? crLab : 90;
+  const defHr = latestV && latestV.hr ? Number(latestV.hr) : 80;
+  const defSbp = latestV && latestV.sbp ? Number(latestV.sbp) : 120;
+
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Thang điểm GRACE ACS (Tiên lượng tử vong)</strong>
+        <div class="muted">${isScratchpad ? "Chế độ tính nháp (không lưu hồ sơ)" : "Đánh giá nguy cơ Hội chứng vành cấp"}</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Tuổi (năm)</label>
+        <input type="number" id="graceAge" value="${defAge}" min="18" max="120" oninput="recalcGraceAcs()" />
+      </div>
+      <div>
+        <label>Nhịp tim (lần/phút)</label>
+        <input type="number" id="graceHr" value="${defHr}" min="20" max="250" oninput="recalcGraceAcs()" />
+      </div>
+      <div>
+        <label>Huyết áp tâm thu (mmHg)</label>
+        <input type="number" id="graceSbp" value="${defSbp}" min="40" max="280" oninput="recalcGraceAcs()" />
+      </div>
+      <div>
+        <label>Creatinin huyết thanh</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" step="0.01" id="graceCr" value="${defCr}" style="flex:1;" oninput="recalcGraceAcs()" />
+          <select id="graceCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcGraceAcs()">
+            <option value="umol" selected>µmol/L</option>
+            <option value="mg">mg/dL</option>
+          </select>
+        </div>
+      </div>
+      <div style="grid-column:1/-1;">
+        <label>Phân độ Killip lúc nhập viện</label>
+        <select id="graceKillip" onchange="recalcGraceAcs()">
+          <option value="0">Killip I — Không có dấu hiệu suy tim (+0đ)</option>
+          <option value="20">Killip II — Ran ẩm &lt; 50% phế trường / TM cổ nổi / T3 (+20đ)</option>
+          <option value="39">Killip III — Phù phổi cấp (+39đ)</option>
+          <option value="59">Killip IV — Sốc tim (+59đ)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+      <label class="check-item-row" style="margin:0;">
+        <input type="checkbox" id="graceArrest" onchange="recalcGraceAcs()" />
+        <span>Ngừng tim lúc nhập viện (+39 điểm)</span>
+      </label>
+      <label class="check-item-row" style="margin:0;">
+        <input type="checkbox" id="graceStDev" onchange="recalcGraceAcs()" />
+        <span>Biến đổi đoạn ST (ST chênh lên / chênh xuống) (+28 điểm)</span>
+      </label>
+      <label class="check-item-row" style="margin:0;">
+        <input type="checkbox" id="graceEnzyme" onchange="recalcGraceAcs()" />
+        <span>Tăng men tim (Troponin / CK-MB) (+14 điểm)</span>
+      </label>
+    </div>
+
+    <div id="graceCalcOutput" class="calc-result-box"></div>
+
+    <div class="modal-footer-actions">
+      ${isScratchpad ? `
+        <button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>
+      ` : (pt ? `
+        <button type="button" class="btn-primary" style="flex:1;" onclick="saveGraceAssessmentToPatient()">Lưu kết quả GRACE vào hồ sơ</button>
+      ` : "")}
+    </div>
+  `;
+
+  document.getElementById("modalBackdrop").classList.add("open");
+  recalcGraceAcs();
+  enhanceAllInputsWithClearAndSuggest(modal);
 }
 
 function recalcRenalFunctions() {
@@ -851,26 +904,62 @@ function saveGraceAssessmentToPatient() {
   });
   saveDb(pt.id);
   showToast(`Đã lưu GRACE (${g.total} điểm) vào hồ sơ`);
+  closeModal();
   if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  if (uiState.activeSection === "tools") renderToolsSection(pt);
 }
 
 /* Infusion Pump & Diuretic Sub-tab */
+const DEFAULT_DIURETIC_GUIDES = {
+  naiveTitle: "Khởi trị lợi tiểu quai (Furosemide):",
+  naiveDetail: "• Thường khởi đầu 20 – 40 mg tiêm tĩnh mạch chậm (TMC) (hoặc liều tương đương đường uống nếu nhẹ).\n• Đánh giá đáp ứng sau 2 giờ (Natri niệu) và 6 giờ (thể tích nước tiểu); nếu không đạt mục tiêu lợi tiểu, cân nhắc tăng gấp đôi liều hoặc truyền liên tục.",
+  chronicTitle: "Đang dùng lợi tiểu mạn tính (liều uống nền {priorOral} mg/ngày):",
+  chronicDetail: "• Liều Furosemide tĩnh mạch gợi ý ban đầu: tối thiểu {suggestedIv} – {suggestedIv2} mg/ngày (thường ≥ 1–2× tổng liều uống/ngày trước nhập viện).\n• Theo dõi sát K+, Na+, Creatinin/eGFR, cân nặng mỗi ngày & cân bằng dịch vào/ra."
+};
+
+function getDiureticGuidesConfig() {
+  if (!rulePack.diureticGuides || typeof rulePack.diureticGuides !== "object") {
+    rulePack.diureticGuides = { ...DEFAULT_DIURETIC_GUIDES };
+  }
+  return {
+    naiveTitle: rulePack.diureticGuides.naiveTitle || DEFAULT_DIURETIC_GUIDES.naiveTitle,
+    naiveDetail: rulePack.diureticGuides.naiveDetail || DEFAULT_DIURETIC_GUIDES.naiveDetail,
+    chronicTitle: rulePack.diureticGuides.chronicTitle || DEFAULT_DIURETIC_GUIDES.chronicTitle,
+    chronicDetail: rulePack.diureticGuides.chronicDetail || DEFAULT_DIURETIC_GUIDES.chronicDetail
+  };
+}
+
+function escapeHtmlBasic(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function renderPumpAndDiureticSubTab(pt) {
   const box = document.getElementById("toolSubTabContent");
   if (!box) return;
-  const presets = rulePack.vasopressorPresets || DEFAULT_RULE_PACK.vasopressorPresets;
+  if (!Array.isArray(rulePack.vasopressorPresets) || !rulePack.vasopressorPresets.length) {
+    rulePack.vasopressorPresets = JSON.parse(JSON.stringify(DEFAULT_RULE_PACK.vasopressorPresets));
+  }
+  const presets = rulePack.vasopressorPresets;
   const activePreset = presets.find(p => p.id === uiState.activePumpPresetId) || presets[0];
+  uiState.activePumpPresetId = activePreset.id;
   const latestV = pt && pt.vitals_history && pt.vitals_history[0];
   const defaultWeight = latestV && latestV.weight ? latestV.weight : 60;
 
   box.innerHTML = `
     <div class="card" style="margin-bottom:12px; background:var(--surface-2);">
-      <div class="card-title"><span>1. Tính liều &amp; Tốc độ bơm tiêm điện (ml/giờ)</span></div>
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span>1. Tính liều &amp; Tốc độ bơm tiêm điện (ml/giờ)</span>
+        <button type="button" class="btn-xs" onclick="togglePumpPresetEditor()">✎ Sửa mô tả thuốc</button>
+      </div>
       <div class="grid-2">
         <div>
           <label>Chọn thuốc vận mạch / truyền tĩnh mạch</label>
           <select id="pumpPresetSelect" onchange="onChangePumpPreset()">
-            ${presets.map(p => `<option value="${p.id}" ${p.id === activePreset.id ? "selected" : ""}>${p.name}</option>`).join("")}
+            ${presets.map(p => `<option value="${p.id}" ${p.id === activePreset.id ? "selected" : ""}>${escapeHtmlBasic(p.name)}</option>`).join("")}
           </select>
         </div>
         <div>
@@ -900,10 +989,14 @@ function renderPumpAndDiureticSubTab(pt) {
 
       <div id="pumpCalcOutput" class="calc-result-box"></div>
       <div class="alert-box alert-info" style="margin-top:8px; margin-bottom:0;" id="pumpGuidelineBox"></div>
+      <div id="pumpPresetEditorBox" style="display:none; margin-top:10px; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px;"></div>
     </div>
 
     <div class="card" style="margin-bottom:0; background:var(--surface-2);">
-      <div class="card-title"><span>2. Gợi ý chiến lược Lợi tiểu quai (Furosemide)</span></div>
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span>2. Gợi ý chiến lược Lợi tiểu quai (Furosemide)</span>
+        <button type="button" class="btn-xs" onclick="toggleDiureticGuideEditor()">✎ Sửa mô tả lợi tiểu</button>
+      </div>
       <div class="grid-2">
         <div>
           <label>Tình trạng dùng lợi tiểu trước đó</label>
@@ -918,11 +1011,187 @@ function renderPumpAndDiureticSubTab(pt) {
         </div>
       </div>
       <div id="diureticGuideOutput" class="calc-result-box"></div>
+      <div id="diureticEditorBox" style="display:none; margin-top:10px; padding:10px; background:#fff; border:1px solid var(--border); border-radius:10px;"></div>
     </div>
   `;
   recalcInfusionPump();
   recalcDiureticGuide();
   enhanceAllInputsWithClearAndSuggest(box);
+}
+
+function togglePumpPresetEditor(forceOpen) {
+  const ed = document.getElementById("pumpPresetEditorBox");
+  if (!ed) return;
+  const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : ed.style.display === "none";
+  if (!shouldOpen) {
+    ed.style.display = "none";
+    ed.innerHTML = "";
+    return;
+  }
+  const presets = rulePack.vasopressorPresets || DEFAULT_RULE_PACK.vasopressorPresets;
+  const p = presets.find(item => item.id === uiState.activePumpPresetId) || presets[0];
+  const isDefaultPreset = (DEFAULT_RULE_PACK.vasopressorPresets || []).some(d => d.id === p.id);
+
+  ed.style.display = "block";
+  ed.innerHTML = `
+    <div style="font-weight:700; font-size:13.5px; margin-bottom:8px; color:#0b2545;">Chỉnh sửa mô tả thuốc: ${escapeHtmlBasic(p.name)}</div>
+    <div class="grid-2">
+      <div style="grid-column:1/-1;">
+        <label>Tên thuốc hiển thị</label>
+        <input type="text" id="editPumpName" value="${escapeHtmlBasic(p.name)}" />
+      </div>
+      <div>
+        <label>Hàm lượng mặc định (mg)</label>
+        <input type="number" step="0.1" id="editPumpDefaultMg" value="${p.defaultDrugMg}" />
+      </div>
+      <div>
+        <label>Thể tích pha mặc định (ml)</label>
+        <input type="number" step="1" id="editPumpDefaultVol" value="${p.defaultVolMl}" />
+      </div>
+      <div style="grid-column:1/-1;">
+        <label>Liều khởi đầu tham khảo</label>
+        <input type="text" id="editPumpStartDose" value="${escapeHtmlBasic(p.startDose)}" />
+      </div>
+      <div style="grid-column:1/-1;">
+        <label>Chuẩn độ liều</label>
+        <input type="text" id="editPumpTitration" value="${escapeHtmlBasic(p.titrationStep)}" />
+      </div>
+      <div style="grid-column:1/-1;">
+        <label>Lưu ý liều / giới hạn</label>
+        <input type="text" id="editPumpMaxDose" value="${escapeHtmlBasic(p.maxDose)}" />
+      </div>
+      <div style="grid-column:1/-1;">
+        <label>Mô tả chi tiết / Ghi chú thêm (cách pha, đường truyền, theo dõi...)</label>
+        <textarea id="editPumpDetailNote" rows="3" placeholder="Nhập mô tả chi tiết hoặc hướng dẫn sử dụng tại khoa...">${escapeHtmlBasic(p.detailNote || "")}</textarea>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+      <button type="button" class="btn-sm btn-primary" onclick="savePumpPresetDetails()">Lưu mô tả thuốc</button>
+      ${isDefaultPreset ? `<button type="button" class="btn-sm" onclick="resetPumpPresetToDefault()">Khôi phục mặc định</button>` : ""}
+      <button type="button" class="btn-sm" onclick="togglePumpPresetEditor(false)">Hủy</button>
+    </div>
+  `;
+}
+
+function savePumpPresetDetails() {
+  if (!Array.isArray(rulePack.vasopressorPresets)) {
+    rulePack.vasopressorPresets = JSON.parse(JSON.stringify(DEFAULT_RULE_PACK.vasopressorPresets));
+  }
+  const idx = rulePack.vasopressorPresets.findIndex(item => item.id === uiState.activePumpPresetId);
+  if (idx < 0) return;
+
+  const p = rulePack.vasopressorPresets[idx];
+  const nextName = (document.getElementById("editPumpName")?.value || "").trim();
+  const nextMg = parseFloat(document.getElementById("editPumpDefaultMg")?.value);
+  const nextVol = parseFloat(document.getElementById("editPumpDefaultVol")?.value);
+
+  pushUndoSnapshot();
+  if (nextName) p.name = nextName;
+  if (!isNaN(nextMg) && nextMg > 0) {
+    p.defaultDrugMg = nextMg;
+    const drugEl = document.getElementById("pumpDrugMg");
+    if (drugEl) drugEl.value = nextMg;
+  }
+  if (!isNaN(nextVol) && nextVol > 0) {
+    p.defaultVolMl = nextVol;
+    const volEl = document.getElementById("pumpTotalVolMl");
+    if (volEl) volEl.value = nextVol;
+  }
+  p.startDose = (document.getElementById("editPumpStartDose")?.value || "").trim();
+  p.titrationStep = (document.getElementById("editPumpTitration")?.value || "").trim();
+  p.maxDose = (document.getElementById("editPumpMaxDose")?.value || "").trim();
+  p.detailNote = (document.getElementById("editPumpDetailNote")?.value || "").trim();
+
+  saveRulePack();
+  const sel = document.getElementById("pumpPresetSelect");
+  if (sel && sel.options[sel.selectedIndex]) {
+    sel.options[sel.selectedIndex].textContent = p.name;
+  }
+  togglePumpPresetEditor(false);
+  recalcInfusionPump();
+  showToast("Đã cập nhật mô tả thuốc bơm tiêm điện");
+}
+
+function resetPumpPresetToDefault() {
+  const def = (DEFAULT_RULE_PACK.vasopressorPresets || []).find(d => d.id === uiState.activePumpPresetId);
+  if (!def) return;
+  const idx = (rulePack.vasopressorPresets || []).findIndex(item => item.id === uiState.activePumpPresetId);
+  if (idx < 0) return;
+  pushUndoSnapshot();
+  rulePack.vasopressorPresets[idx] = JSON.parse(JSON.stringify(def));
+  saveRulePack();
+  const sel = document.getElementById("pumpPresetSelect");
+  if (sel && sel.options[sel.selectedIndex]) sel.options[sel.selectedIndex].textContent = def.name;
+  const drugEl = document.getElementById("pumpDrugMg");
+  const volEl = document.getElementById("pumpTotalVolMl");
+  if (drugEl) drugEl.value = def.defaultDrugMg;
+  if (volEl) volEl.value = def.defaultVolMl;
+  togglePumpPresetEditor(false);
+  recalcInfusionPump();
+  showToast("Đã khôi phục mặc định thuốc");
+}
+
+function toggleDiureticGuideEditor(forceOpen) {
+  const ed = document.getElementById("diureticEditorBox");
+  if (!ed) return;
+  const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : ed.style.display === "none";
+  if (!shouldOpen) {
+    ed.style.display = "none";
+    ed.innerHTML = "";
+    return;
+  }
+  const cfg = getDiureticGuidesConfig();
+  ed.style.display = "block";
+  ed.innerHTML = `
+    <div style="font-weight:700; font-size:13.5px; margin-bottom:6px; color:#0b2545;">Chỉnh sửa mô tả chi tiết Lợi tiểu quai (Furosemide)</div>
+    <div class="muted" style="font-size:12px; margin-bottom:8px;">Có thể dùng biến động <code>{priorOral}</code>, <code>{suggestedIv}</code>, <code>{suggestedIv2}</code> để tự tính theo liều nền.</div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div>
+        <label>Tiêu đề — Chưa dùng lợi tiểu mạn</label>
+        <input type="text" id="editDiuNaiveTitle" value="${escapeHtmlBasic(cfg.naiveTitle)}" />
+      </div>
+      <div>
+        <label>Mô tả chi tiết — Chưa dùng lợi tiểu mạn</label>
+        <textarea id="editDiuNaiveDetail" rows="4">${escapeHtmlBasic(cfg.naiveDetail)}</textarea>
+      </div>
+      <div>
+        <label>Tiêu đề — Đã dùng lợi tiểu mạn tính</label>
+        <input type="text" id="editDiuChronicTitle" value="${escapeHtmlBasic(cfg.chronicTitle)}" />
+      </div>
+      <div>
+        <label>Mô tả chi tiết — Đã dùng lợi tiểu mạn tính</label>
+        <textarea id="editDiuChronicDetail" rows="4">${escapeHtmlBasic(cfg.chronicDetail)}</textarea>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+      <button type="button" class="btn-sm btn-primary" onclick="saveDiureticGuideDetails()">Lưu mô tả lợi tiểu</button>
+      <button type="button" class="btn-sm" onclick="resetDiureticGuideToDefault()">Khôi phục mặc định</button>
+      <button type="button" class="btn-sm" onclick="toggleDiureticGuideEditor(false)">Hủy</button>
+    </div>
+  `;
+}
+
+function saveDiureticGuideDetails() {
+  pushUndoSnapshot();
+  rulePack.diureticGuides = {
+    naiveTitle: (document.getElementById("editDiuNaiveTitle")?.value || "").trim() || DEFAULT_DIURETIC_GUIDES.naiveTitle,
+    naiveDetail: (document.getElementById("editDiuNaiveDetail")?.value || "").trim() || DEFAULT_DIURETIC_GUIDES.naiveDetail,
+    chronicTitle: (document.getElementById("editDiuChronicTitle")?.value || "").trim() || DEFAULT_DIURETIC_GUIDES.chronicTitle,
+    chronicDetail: (document.getElementById("editDiuChronicDetail")?.value || "").trim() || DEFAULT_DIURETIC_GUIDES.chronicDetail
+  };
+  saveRulePack();
+  toggleDiureticGuideEditor(false);
+  recalcDiureticGuide();
+  showToast("Đã cập nhật mô tả lợi tiểu");
+}
+
+function resetDiureticGuideToDefault() {
+  pushUndoSnapshot();
+  rulePack.diureticGuides = { ...DEFAULT_DIURETIC_GUIDES };
+  saveRulePack();
+  toggleDiureticGuideEditor(false);
+  recalcDiureticGuide();
+  showToast("Đã khôi phục mặc định hướng dẫn lợi tiểu");
 }
 
 function onChangePumpPreset() {
@@ -937,6 +1206,8 @@ function onChangePumpPreset() {
   else if (p.unitType === "units_min") doseEl.value = "0.02";
   else if (p.unitType === "mcg_min") doseEl.value = "15";
   else if (p.unitType === "mg_hr") doseEl.value = "5";
+  const ed = document.getElementById("pumpPresetEditorBox");
+  if (ed && ed.style.display !== "none") togglePumpPresetEditor(true);
   recalcInfusionPump();
 }
 
@@ -986,11 +1257,16 @@ function recalcInfusionPump() {
     <div class="muted" style="margin-top:3px;">Nồng độ dung dịch: <b>${concMcgPerMl.toFixed(1)} mcg/ml</b> (${drugMg} mg / ${volMl} ml) • Cân nặng tính liều: <b>${wt} kg</b></div>
   `;
 
+  const detailHtml = p.detailNote
+    ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #93c5fd; white-space:pre-line;">${escapeHtmlBasic(p.detailNote)}</div>`
+    : "";
+
   guideEl.innerHTML = `
-    <strong>${p.name}</strong><br/>
-    • Liều khởi đầu tham khảo: ${p.startDose}<br/>
-    • Chuẩn độ liều: ${p.titrationStep}<br/>
-    • Lưu ý liều / giới hạn: ${p.maxDose}
+    <strong>${escapeHtmlBasic(p.name)}</strong><br/>
+    • Liều khởi đầu tham khảo: ${escapeHtmlBasic(p.startDose)}<br/>
+    • Chuẩn độ liều: ${escapeHtmlBasic(p.titrationStep)}<br/>
+    • Lưu ý liều / giới hạn: ${escapeHtmlBasic(p.maxDose)}
+    ${detailHtml}
   `;
 }
 
@@ -1022,18 +1298,22 @@ function recalcDiureticGuide() {
   const out = document.getElementById("diureticGuideOutput");
   if (!out) return;
 
+  const cfg = getDiureticGuidesConfig();
+  const suggestedIv = Math.max(20, priorOral);
+  const applyTokens = (txt) => escapeHtmlBasic(txt)
+    .replace(/\{priorOral\}/g, String(priorOral))
+    .replace(/\{suggestedIv\}/g, String(suggestedIv))
+    .replace(/\{suggestedIv2\}/g, String(suggestedIv * 2));
+
   if (mode === "naive") {
     out.innerHTML = `
-      <strong>Khởi trị lợi tiểu quai (Furosemide):</strong><br/>
-      • Thường khởi đầu <b>20 – 40 mg tiêm tĩnh mạch chậm (TMC)</b> (hoặc liều tương đương đường uống nếu nhẹ).<br/>
-      • Đánh giá đáp ứng sau <b>2 giờ</b> (Natri niệu) và <b>6 giờ</b> (thể tích nước tiểu); nếu không đạt mục tiêu lợi tiểu, cân nhắc tăng gấp đôi liều hoặc truyền liên tục.
+      <strong>${applyTokens(cfg.naiveTitle)}</strong>
+      <div style="margin-top:4px; white-space:pre-line;">${applyTokens(cfg.naiveDetail)}</div>
     `;
   } else {
-    const suggestedIv = Math.max(20, priorOral);
     out.innerHTML = `
-      <strong>Đang dùng lợi tiểu mạn tính (liều uống nền ${priorOral} mg/ngày):</strong><br/>
-      • Liều Furosemide tĩnh mạch gợi ý ban đầu: <b>tối thiểu ${suggestedIv} – ${suggestedIv * 2} mg/ngày</b> (thường ≥ 1–2× tổng liều uống/ngày trước nhập viện).<br/>
-      • Theo dõi sát K+, Na+, Creatinin/eGFR, cân nặng mỗi ngày &amp; cân bằng dịch vào/ra.
+      <strong>${applyTokens(cfg.chronicTitle)}</strong>
+      <div style="margin-top:4px; white-space:pre-line;">${applyTokens(cfg.chronicDetail)}</div>
     `;
   }
 }/* ==========================================================================
@@ -2739,7 +3019,16 @@ function deleteAllPatientsWithConfirm() {
 
 function closeModal() {
   closeAllFocusAc();
-  document.getElementById("modalBackdrop").classList.remove("open");
+  const wasStandaloneTools = !!uiState.isStandaloneToolsMode;
+  uiState.isStandaloneToolsMode = false;
+  const backdrop = document.getElementById("modalBackdrop");
+  if (backdrop) backdrop.classList.remove("open");
+  const modalContent = document.getElementById("modalContent");
+  if (modalContent) modalContent.innerHTML = "";
+  if (wasStandaloneTools && uiState.activeSection === "tools") {
+    const pt = getCurrentPatient();
+    if (pt) renderToolsSection(pt);
+  }
 }
 
 

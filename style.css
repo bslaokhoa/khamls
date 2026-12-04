@@ -1333,17 +1333,23 @@
     }
 
     .tab-bar.tab-bar-3 {
-      grid-template-columns: 1.32fr 0.95fr 0.88fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 4px;
       padding: 4px;
+      align-items: stretch;
     }
     .tab-bar.tab-bar-3 button {
       font-size: 12px;
-      padding: 4px 5px;
-      min-height: 36px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.25;
+      padding: 6px 5px;
+      min-height: 38px;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
     }
 
     .hist-item-list {
