@@ -623,8 +623,8 @@ const DEFAULT_RULE_PACK = {
       unitType: "mcg_kg_min",
       defaultDrugMg: 4,
       defaultVolMl: 50,
-      startDose: "0.02 – 0.05 mcg/kg/phút (hoặc 1–2 mcg/phút)",
-      titrationStep: "Tăng 0.02–0.05 mcg/kg/phút mỗi 5–15 phút theo đích HATB ≥ 65 mmHg",
+      startDose: "0.05 – 0.1 mcg/kg/phút (hoặc 1–2 mcg/phút)",
+      titrationStep: "Tăng 0.05–0.1 mcg/kg/phút mỗi 5–15 phút theo đích HATB ≥ 65 mmHg",
       maxDose: "Thường 0.5 – 1.0+ mcg/kg/phút"
     },
     {
