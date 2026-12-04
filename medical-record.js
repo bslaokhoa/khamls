@@ -1217,13 +1217,13 @@ function classifyOrderRouteAndForm(order) {
  let routeRank = 5;
  let formSubRank = 1; // 1: Viên, 2: Gói, 3: Dung dịch/Ống uống/Khác
 
- const isInfusion = /(ttm|truyền|bơm tiêm điện|btđ|giọt\/phút|truyền tm|truyền tĩnh mạch)/.test(combined)
- || (/iv/.test(routeRaw) && /(pha|chai|50ml|100ml|250ml|500ml|giọt)/.test(combined));
- const isIM = /(im|tiêm bắp)/.test(routeRaw) || /tiêm bắp/.test(combined);
- const isSC = /(sc|tdd|tiêm dưới da)/.test(routeRaw) || /tiêm dưới da/.test(combined);
- const isIV = !isInfusion && (/(iv|tmc|tiêm mạch|tiêm tĩnh mạch)/.test(routeRaw) || /(tmc|tiêm tĩnh mạch|tiêm mạch)/.test(combined));
- const isNebulizer = /(kd|khí dung|phun khí dung|hít|xịt|inhaler|respules|neb)/.test(combined);
- const isTopicalOrRectal = /(đặt|bôi|dán|nhỏ mắt|nhỏ mũi|nhỏ tai|ngoài da|ngậm)/.test(routeRaw) || /(đặt hậu môn|thuốc mỡ|kem bôi)/.test(combined);
+ const isInfusion = /\b(ttm|truyền|bơm tiêm điện|btđ|giọt\/phút|truyền tm|truyền tĩnh mạch)\b/.test(combined)
+ || (/\biv\b/.test(routeRaw) && /\b(pha|chai|50ml|100ml|250ml|500ml|giọt)\b/.test(combined));
+ const isIM = /\b(im|tiêm bắp)\b/.test(routeRaw) || /\btiêm bắp\b/.test(combined);
+ const isSC = /\b(sc|tdd|tiêm dưới da)\b/.test(routeRaw) || /\btiêm dưới da\b/.test(combined);
+ const isIV = !isInfusion && (/\b(iv|tmc|tiêm mạch|tiêm tĩnh mạch)\b/.test(routeRaw) || /\b(tmc|tiêm tĩnh mạch|tiêm mạch)\b/.test(combined));
+ const isNebulizer = /\b(kd|khí dung|phun khí dung|hít|xịt|inhaler|respules|neb)\b/.test(combined);
+ const isTopicalOrRectal = /\b(đặt|bôi|dán|nhỏ mắt|nhỏ mũi|nhỏ tai|ngoài da|ngậm)\b/.test(routeRaw) || /\b(đặt hậu môn|thuốc mỡ|kem bôi)\b/.test(combined);
 
  if (isInfusion) {
  routeRank = 1;
@@ -1240,9 +1240,9 @@ function classifyOrderRouteAndForm(order) {
  } else {
  // Thuốc uống (PO hoặc mặc định)
  routeRank = 5;
- if (/(gói|bột|cốm|sachet|smecta|oresol|acetylcystein.*gói|phosphalugel|gaviscon)/.test(combined)) {
+ if (/\b(gói|bột|cốm|sachet|smecta|oresol|acetylcystein.*gói|phosphalugel|gaviscon)\b/.test(combined)) {
  formSubRank = 2; // Gói
- } else if (/(ống uống|siro|syrup|dung dịch|hỗn dịch|giọt uống|ml)/.test(combined)) {
+ } else if (/\b(ống uống|siro|syrup|dung dịch|hỗn dịch|giọt uống|ml)\b/.test(combined)) {
  formSubRank = 3; // Ống uống / Siro / Dung dịch
  } else {
  formSubRank = 1; // Viên (viên nén, viên nang, viên sủi...)
