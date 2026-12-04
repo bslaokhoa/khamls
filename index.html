@@ -393,7 +393,7 @@
         <section id="sec-orders" class="detail-section" style="display:none;">
           <div class="card">
             <div class="card-title">
-              <span>Đơn thuốc</span>
+              <span>Đơn thuốc <span class="muted" style="font-weight:400;">(Ấn giữ thuốc để Sửa / Ngừng)</span></span>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn-sm btn-success" onclick="saveCurrentPrescriptionSnapshot()">Lưu đơn thuốc</button>
                 <button type="button" class="btn-sm" onclick="openSavedPrescriptionsModal()">📋 Xem đơn theo ngày (<span id="savedRxCountBadge">0</span>)</button>
@@ -405,31 +405,33 @@
                 <div>
                   <label>1. Tên thuốc</label>
                   <div class="ac-wrap">
-                    <input type="text" id="rxDrugName" data-sug-ctx="rx_drug" placeholder="Chạm để chọn hoặc nhập tên thuốc..."
+                    <input type="text" id="rxDrugName" data-sug-ctx="rx_drug" enterkeyhint="next"
+                      placeholder="Chạm để chọn hoặc nhập tên thuốc..."
                       onfocus="openFocusAc('rxDrugName', 'rx_drug')"
-                      oninput="openFocusAc('rxDrugName', 'rx_drug')" />
+                      oninput="openFocusAc('rxDrugName', 'rx_drug')"
+                      onkeydown="handleOrderInputKeydown(event, 'drug')" />
                   </div>
                 </div>
                 <div>
                   <label>2. Cách dùng (PO, IV...)</label>
                   <div class="ac-wrap">
-                    <input type="text" id="rxRoute" data-sug-ctx="rx_route" value="PO" placeholder="PO, IV, SC, IM, KD..."
+                    <input type="text" id="rxRoute" data-sug-ctx="rx_route" enterkeyhint="next" value="PO"
+                      placeholder="PO, IV, TTM, SC, IM, KD..."
                       onfocus="openFocusAc('rxRoute', 'rx_route')"
-                      oninput="openFocusAc('rxRoute', 'rx_route')" />
+                      oninput="openFocusAc('rxRoute', 'rx_route')"
+                      onkeydown="handleOrderInputKeydown(event, 'route')" />
                   </div>
                 </div>
                 <div>
-                  <label>3. Liều dùng (chạm để xem gợi ý lần trước)</label>
+                  <label>3. Liều dùng (Enter để thêm)</label>
                   <div class="ac-wrap">
-                    <input type="text" id="rxDoseInput" data-sug-ctx="rx_dose" placeholder="VD: 1 viên x 2 lần/ngày..."
+                    <input type="text" id="rxDoseInput" data-sug-ctx="rx_dose" enterkeyhint="done"
+                      placeholder="VD: 1 viên x 2 lần/ngày..."
                       onfocus="openFocusAc('rxDoseInput', 'rx_dose')"
-                      oninput="openFocusAc('rxDoseInput', 'rx_dose')" />
+                      oninput="openFocusAc('rxDoseInput', 'rx_dose')"
+                      onkeydown="handleOrderInputKeydown(event, 'dose')" />
                   </div>
                 </div>
-              </div>
-
-              <div style="margin-top:10px; display:flex; justify-content:flex-end;">
-                <button class="btn-primary" style="width:100%;" onclick="addMedicationOrder()">+ Thêm thuốc vào đơn</button>
               </div>
             </div>
 

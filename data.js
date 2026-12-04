@@ -713,6 +713,91 @@ const BASE_DRUG_SUGGESTIONS = [
   "Paracetamol 500mg"
 ];
 
+const DRUG_CLASS_RULES = [
+  {
+    rank: 10,
+    group: "Kháng sinh",
+    keywords: [
+      "ceftriaxone", "cefotaxim", "ceftazidime", "cefepime", "cefuroxime", "cefixime", "cefazolin",
+      "meropenem", "imipenem", "ertapenem", "piperacillin", "tazobactam", "amoxicillin", "augmentin",
+      "ampicillin", "sulbactam", "levofloxacin", "ciprofloxacin", "moxifloxacin", "ofloxacin",
+      "azithromycin", "clarithromycin", "erythromycin", "vancomycin", "linezolid", "teicoplanin",
+      "metronidazole", "gentamicin", "amikacin", "doxycycline", "clindamycin", "colistin", "cotrimoxazol"
+    ]
+  },
+  {
+    rank: 20,
+    group: "Kháng viêm",
+    keywords: [
+      "methylprednisolone", "prednisolone", "prednisone", "dexamethasone", "hydrocortisone",
+      "solumedrol", "medrol", "meloxicam", "celecoxib", "etoricoxib", "diclofenac", "ibuprofen",
+      "ketorolac", "piroxicam", "indomethacin", "naproxen"
+    ]
+  },
+  {
+    rank: 30,
+    group: "Hướng thần",
+    keywords: [
+      "diazepam", "seduxen", "midazolam", "lorazepam", "alprazolam", "clonazepam", "bromazepam",
+      "haloperidol", "risperidone", "olanzapine", "quetiapine", "sulpiride", "amitriptyline",
+      "sertraline", "escitalopram", "fluoxetine", "paroxetine", "mirtazapine", "zolpidem"
+    ]
+  },
+  {
+    rank: 40,
+    group: "Tim mạch",
+    keywords: [
+      "furosemide", "lasix", "spironolactone", "hydrochlorothiazide", "indapamide", "torsemide",
+      "losartan", "valsartan", "telmisartan", "irbesartan", "candesartan", "perindopril", "enalapril",
+      "ramipril", "lisinopril", "captopril", "sacubitril", "entresto", "amlodipine", "nifedipine",
+      "nicardipine", "felodipine", "bisoprolol", "metoprolol", "carvedilol", "nebivolol", "propranolol",
+      "digoxin", "amiodarone", "cordarone", "ivabradine", "enoxaparin", "lovenox", "heparin",
+      "apixaban", "rivaroxaban", "dabigatran", "warfarin", "acenocoumarol", "aspirin", "clopidogrel",
+      "ticagrelor", "atorvastatin", "rosuvastatin", "simvastatin", "nitroglycerin", "isosorbide",
+      "trimetazidine", "noradrenalin", "adrenalin", "dopamin", "dobutamin", "vasopressin"
+    ]
+  },
+  {
+    rank: 50,
+    group: "Nội tiết",
+    keywords: [
+      "insulin", "glargine", "lantus", "aspart", "novorapid", "lispro", "mixtard", "actrapid",
+      "metformin", "glucophage", "gliclazide", "diamicron", "glimepiride", "sitagliptin",
+      "vildagliptin", "linagliptin", "empagliflozin", "dapagliflozin", "levothyroxine",
+      "thiamazole", "propylthiouracil", "ptu"
+    ]
+  },
+  {
+    rank: 60,
+    group: "Thận - Điện giải",
+    keywords: [
+      "kali clorid", "kcl", "kaldyum", "panangin", "natri bicarbonat", "nahco3", "ketosteril",
+      "sevelamer", "erythropoietin", "epoetin", "darbepoetin", "allopurinol", "febuxostat",
+      "tamsulosin", "alfuzosin", "canxi", "calcitriol"
+    ]
+  },
+  {
+    rank: 70,
+    group: "Thần kinh",
+    keywords: [
+      "piracetam", "citicoline", "cerebrolysin", "gabapentin", "pregabalin", "lyrica",
+      "levetiracetam", "valproate", "depakine", "phenytoin", "carbamazepine", "betahistine",
+      "cinnarizine", "flunarizine", "tanganil", "acetylleucin", "mecobalamin", "methylcobalamin"
+    ]
+  },
+  {
+    rank: 80,
+    group: "Tiêu hóa",
+    keywords: [
+      "omeprazole", "esomeprazole", "nexium", "pantoprazole", "rabeprazole", "lansoprazole",
+      "famotidine", "octreotide", "terlipressin", "domperidone", "metoclopramide", "ondansetron",
+      "lactulose", "duphalac", "macrogol", "forlax", "smecta", "loperamide", "ursodeoxycholic",
+      "ornithine", "hepa-merz", "phosphalugel", "gaviscon", "rebamipide", "drotaverine", "spasmaverine"
+    ]
+  }
+];
+
+
 /* ==========================================================================
    2. STATE, UNDO / REDO HISTORY STACK & CONFIRMATION MODAL ENGINE
    ========================================================================== */

@@ -1200,49 +1200,226 @@ function saveCustomLabCatalog() {
 /* ==========================================================================
    12. SECTION 4: PRESCRIPTIONS & DAILY SAVED PRESCRIPTIONS
    ========================================================================== */
+function getOrderRouteFormRank(order) {
+  const route = String(order.route || "").toLowerCase().trim();
+  const text = `${order.drugName || ""} ${order.regimen || order.dose || ""}`.toLowerCase();
+
+  // 1. Truyền tĩnh mạch
+  if (
+    /\b(ttm|iv\s*drip|inf|drip)\b/.test(route) ||
+    route.includes("truyền") ||
+    /\b(truyền|ttm|chai|dịch truyền|nacl\s*0\.9%|ringer|glucose\s*5%)\b/.test(text)
+  ) return 10;
+
+  // 2. Tiêm tĩnh mạch
+  if (
+    /\b(iv|tmc|tm)\b/.test(route) ||
+    route.includes("tiêm mạch") ||
+    route.includes("tĩnh mạch")
+  ) return 20;
+
+  // 3. Tiêm bắp
+  if (/\b(im|tb)\b/.test(route) || route.includes("tiêm bắp")) return 30;
+
+  // 4. Tiêm dưới da
+  if (/\b(sc|tdd)\b/.test(route) || route.includes("dưới da")) return 40;
+
+  // Tiêm khác
+  if (route.includes("tiêm")) return 45;
+
+  // 5. Khí dung / Hít / Xịt
+  if (
+    /\b(kd|inh|mdi|dpi)\b/.test(route) ||
+    route.includes("khí dung") ||
+    route.includes("hít") ||
+    text.includes("khí dung") ||
+    text.includes("hít") ||
+    text.includes("xịt")
+  ) return 60;
+
+  // 6. Đặt / Bôi / Nhỏ / Dán
+  if (
+    /\b(pr|top|eye|ear)\b/.test(route) ||
+    /đặt|bôi|nhỏ|dán/.test(route) ||
+    /đặt hậu môn|thuốc đạn|bôi ngoài|nhỏ mắt/.test(text)
+  ) return 70;
+
+  // 7. Đường uống (PO): Viên -> Gói -> Dung dịch/Ống uống
+  if (/\b(gói|bột|sachet)\b/.test(text) || route.includes("gói")) return 55;
+  if (/\b(siro|ống uống|hỗn dịch|giọt)\b/.test(text)) return 58;
+  return 50; // Mặc định PO là dạng viên
+}
+
+function getOrderDrugClassRank(order) {
+  const name = String(order.drugName || "").toLowerCase();
+  const rules = (typeof DRUG_CLASS_RULES !== "undefined" && Array.isArray(DRUG_CLASS_RULES)) ? DRUG_CLASS_RULES : [];
+  for (const rule of rules) {
+    if (rule.keywords.some(kw => name.includes(kw))) {
+      return rule.rank;
+    }
+  }
+  return 90; // Nhóm khác (giảm đau, hô hấp, vitamin...)
+}
+
+function sortPatientOrders(orders) {
+  if (!Array.isArray(orders)) return [];
+  return orders.sort((a, b) => {
+    const routeDiff = getOrderRouteFormRank(a) - getOrderRouteFormRank(b);
+    if (routeDiff !== 0) return routeDiff;
+    const classDiff = getOrderDrugClassRank(a) - getOrderDrugClassRank(b);
+    if (classDiff !== 0) return classDiff;
+    return String(a.drugName || "").localeCompare(String(b.drugName || ""), "vi");
+  });
+}
+
+function handleOrderInputKeydown(e, field) {
+  if (e.key !== "Enter" && e.keyCode !== 13) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelectorAll(".ac-menu.open").forEach(m => m.classList.remove("open"));
+
+  if (field === "drug") {
+    const routeEl = document.getElementById("rxRoute");
+    if (routeEl) {
+      routeEl.focus();
+      routeEl.select();
+    }
+  } else if (field === "route") {
+    const doseEl = document.getElementById("rxDoseInput");
+    if (doseEl) doseEl.focus();
+  } else if (field === "dose") {
+    addMedicationOrder();
+  }
+}
+
 function renderOrdersSection(pt) {
   pt.saved_prescriptions = pt.saved_prescriptions || [];
   const badge = document.getElementById("savedRxCountBadge");
   if (badge) badge.textContent = pt.saved_prescriptions.length;
 
   const container = document.getElementById("ordersListContainer");
-  const activeOrders = (pt.orders || []).filter(o => o.status !== "stopped");
+  const activeOrders = sortPatientOrders((pt.orders || []).filter(o => o.status !== "stopped"));
 
   if (activeOrders.length === 0) {
     container.innerHTML = `<div class="muted">Chưa có thuốc nào trong đơn hiện tại.</div>`;
     return;
   }
 
-  container.innerHTML = activeOrders.map(o => `
-    <div class="prob-item" style="background:#fff;">
+  container.innerHTML = activeOrders.map((o, idx) => `
+    <div class="prob-item order-item-row" data-order-id="${o.id}" style="background:#fff;">
       <div class="prob-top">
-        <div>
+        <div style="flex:1; min-width:0;">
+          <span class="muted" style="font-weight:700;">${idx + 1}.</span>
           <strong>${escapeHtml(o.drugName)}</strong>
           <span class="badge badge-primary">${escapeHtml(o.route || "PO")}</span>
           <div style="margin-top:4px; font-weight:600; color:#0b2545;">Liều dùng: ${escapeHtml(o.regimen || o.dose || "")}</div>
         </div>
-        <div style="display:flex; gap:5px;">
-          <button class="btn-xs" onclick="openEditOrderModal('${o.id}')">Sửa liều</button>
-          <button class="btn-xs btn-danger" onclick="stopOrder('${o.id}')">Ngừng</button>
-        </div>
       </div>
     </div>
   `).join("");
+
+  bindOrderLongPressHandlers(container);
+}
+
+function bindOrderLongPressHandlers(container) {
+  if (!container) return;
+  container.querySelectorAll(".order-item-row").forEach(row => {
+    const orderId = row.dataset.orderId;
+    if (!orderId) return;
+    let timer = null;
+    let startX = 0;
+    let startY = 0;
+    let triggered = false;
+
+    const clearTimer = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      row.classList.remove("press-hold-active");
+    };
+
+    row.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      triggered = false;
+      row.classList.add("press-hold-active");
+      timer = setTimeout(() => {
+        triggered = true;
+        row.classList.remove("press-hold-active");
+        openOrderActionSheet(orderId);
+      }, 450);
+    });
+
+    row.addEventListener("pointermove", (e) => {
+      if (!timer) return;
+      if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+        clearTimer();
+      }
+    });
+
+    row.addEventListener("pointerup", clearTimer);
+    row.addEventListener("pointercancel", clearTimer);
+    row.addEventListener("pointerleave", clearTimer);
+    row.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      clearTimer();
+      if (!triggered) openOrderActionSheet(orderId);
+    });
+  });
+}
+
+function openOrderActionSheet(orderId) {
+  const pt = getCurrentPatient();
+  const ord = (pt?.orders || []).find(o => o.id === orderId);
+  if (!ord) return;
+
+  const modal = document.getElementById("modalContent");
+  modal.style.maxWidth = "440px";
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Thao tác thuốc trong đơn</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div style="margin-bottom:14px;">
+      <div style="font-size:16px; font-weight:700; color:#0b2545;">${escapeHtml(ord.drugName)} <span class="badge badge-primary">${escapeHtml(ord.route || "PO")}</span></div>
+      <div class="muted" style="margin-top:4px;">Liều dùng: <b>${escapeHtml(ord.regimen || ord.dose || "")}</b></div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="openEditOrderModal('${orderId}')">✎ Sửa liều / cách dùng</button>
+      <button type="button" class="btn-danger" style="width:100%;" onclick="closeModal(); stopOrder('${orderId}');">⏹ Ngừng thuốc</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
 }
 
 function addMedicationOrder() {
   const pt = getCurrentPatient();
   if (!pt) return;
-  const drugName = document.getElementById("rxDrugName").value.trim();
-  const route = (document.getElementById("rxRoute").value || "PO").trim();
-  const regimen = document.getElementById("rxDoseInput").value.trim();
+  const drugInp = document.getElementById("rxDrugName");
+  const routeInp = document.getElementById("rxRoute");
+  const doseInp = document.getElementById("rxDoseInput");
 
-  if (!drugName || !regimen) return alert("Vui lòng nhập đầy đủ Tên thuốc và Liều dùng.");
+  const drugName = (drugInp?.value || "").trim();
+  const route = (routeInp?.value || "PO").trim() || "PO";
+  const regimen = (doseInp?.value || "").trim();
+
+  if (!drugName) {
+    showToast("Vui lòng nhập Tên thuốc.", "warn");
+    drugInp?.focus();
+    return;
+  }
+  if (!regimen) {
+    showToast("Vui lòng nhập Liều dùng.", "warn");
+    doseInp?.focus();
+    return;
+  }
 
   pushUndoSnapshot();
   recordDoseHistory(drugName, route, regimen);
   pt.orders = pt.orders || [];
-  pt.orders.unshift({
+  pt.orders.push({
     id: "ORD-" + Date.now(),
     drugName,
     route,
@@ -1250,11 +1427,17 @@ function addMedicationOrder() {
     note: "",
     status: "active"
   });
-  document.getElementById("rxDrugName").value = "";
-  document.getElementById("rxDoseInput").value = "";
+  sortPatientOrders(pt.orders);
+
+  if (drugInp) drugInp.value = "";
+  if (doseInp) doseInp.value = "";
+  if (routeInp) routeInp.value = "PO";
+
   saveDb(pt.id);
   renderOrdersSection(pt);
   enhanceAllInputsWithClearAndSuggest();
+  showToast(`Đã thêm ${drugName} vào đơn`);
+  setTimeout(() => drugInp?.focus(), 40);
 }
 
 function openEditOrderModal(orderId) {
@@ -1262,6 +1445,7 @@ function openEditOrderModal(orderId) {
   const ord = (pt.orders || []).find(o => o.id === orderId);
   if (!ord) return;
   const modal = document.getElementById("modalContent");
+  modal.style.maxWidth = "";
   modal.innerHTML = `
     <div class="modal-header">
       <strong>Sửa y lệnh — ${escapeHtml(ord.drugName)}</strong>
@@ -1270,7 +1454,8 @@ function openEditOrderModal(orderId) {
     <label>Cách dùng</label>
     <input type="text" id="edtOrdRoute" value="${escapeHtml(ord.route || "PO")}" />
     <label style="margin-top:8px;">Liều dùng</label>
-    <input type="text" id="edtOrdRegimen" value="${escapeHtml(ord.regimen || ord.dose || "")}" />
+    <input type="text" id="edtOrdRegimen" value="${escapeHtml(ord.regimen || ord.dose || "")}"
+      onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); saveEditedOrder('${orderId}');}" />
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedOrder('${orderId}')">Lưu thay đổi</button></div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
@@ -1289,6 +1474,7 @@ function saveEditedOrder(orderId) {
     ord.route = newRoute;
     ord.regimen = newRegimen;
     recordDoseHistory(ord.drugName, newRoute, newRegimen);
+    sortPatientOrders(pt.orders);
     saveDb(pt.id);
     closeModal();
     renderOrdersSection(pt);
@@ -1304,6 +1490,7 @@ function stopOrder(orderId) {
     ord.status = "stopped";
     saveDb(pt.id);
     renderOrdersSection(pt);
+    showToast(`Đã ngừng ${ord.drugName}`);
   }, true);
 }
 
