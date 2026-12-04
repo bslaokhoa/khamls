@@ -1,9 +1,11 @@
-const CACHE_NAME = "kham-ls-pwa-v21";
+const CACHE_NAME = "kham-ls-pwa-v22";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png",
   "./data.js",
   "./core.js",
   "./medical-record.js",
