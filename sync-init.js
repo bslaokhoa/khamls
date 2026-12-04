@@ -1786,6 +1786,14 @@ function pushFocusedInputForMobileKeyboard(el) {
       const vv = window.visualViewport;
       const vpHeight = vv ? vv.height : window.innerHeight;
       const rect = el.getBoundingClientRect();
+      const modalEl = el.closest ? el.closest(".modal") : null;
+      if (modalEl) {
+        if (rect.top < 12 || rect.bottom > vpHeight - 24) {
+          el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+        setTimeout(() => adjustAcMenuAboveKeyboard(el), 160);
+        return;
+      }
       const topbarH = 68;
       // Đẩy ô đang nhập lên gần phía trên vùng nhìn thấy để chừa chỗ cho danh sách gợi ý bên dưới
       if (rect.top < topbarH || rect.bottom > vpHeight - 170) {

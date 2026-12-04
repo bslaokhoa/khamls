@@ -1443,7 +1443,9 @@ function addMedicationOrder() {
   renderOrdersSection(pt);
   enhanceAllInputsWithClearAndSuggest();
   showToast(`Đã thêm ${drugName} vào đơn`);
-  setTimeout(() => drugInp?.focus(), 40);
+  if (document.activeElement && (document.activeElement === drugInp || document.activeElement === doseInp || document.activeElement === routeInp)) {
+    document.activeElement.blur();
+  }
 }
 
 function openEditOrderModal(orderId) {

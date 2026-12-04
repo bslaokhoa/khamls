@@ -753,6 +753,7 @@
       width: 100%;
       max-width: 820px;
       max-height: 92vh;
+      max-height: 92dvh;
       overflow-y: auto !important;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;

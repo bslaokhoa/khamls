@@ -45,7 +45,7 @@ function renderToolsIntoTarget(container, pt) {
     <div class="tab-bar tab-bar-3" style="margin-bottom:12px;">
       <button type="button" class="${sub === "checklist" ? "active" : ""}" onclick="switchToolSubTab('checklist')">Thang điểm</button>
       <button type="button" class="${sub === "calc" ? "active" : ""}" onclick="switchToolSubTab('calc')">Tính toán LS</button>
-      <button type="button" class="${sub === "pump" ? "active" : ""}" onclick="switchToolSubTab('pump')">Bơm tiêm &amp; Lợi tiểu</button>
+      <button type="button" class="${sub === "pump" ? "active" : ""}" onclick="switchToolSubTab('pump')" style="line-height:1.25;">Bơm tiêm<br>Lợi tiểu</button>
     </div>
     <div id="toolSubTabContent"></div>
   `;
@@ -93,15 +93,31 @@ function renderChecklistToolsSubTab(pt) {
   enhanceAllInputsWithClearAndSuggest(box);
 }
 
+function normalizeSearchVi(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim();
+}
+
 function renderChecklistToolsListOnly(pt) {
   const listBox = document.getElementById("toolChecklistListBody");
   if (!listBox) return;
-  const q = (uiState.toolSearchQuery || "").toLowerCase().trim();
+  const qRaw = (uiState.toolSearchQuery || "").toLowerCase().trim();
+  const q = normalizeSearchVi(qRaw);
+  const matchText = (txt) => {
+    if (!q) return true;
+    const raw = String(txt || "").toLowerCase();
+    return raw.includes(qRaw) || normalizeSearchVi(raw).includes(q);
+  };
   const tools = (rulePack.clinicalTools || []).filter(t => {
     if (!q) return true;
-    return (t.name || "").toLowerCase().includes(q)
-      || (t.diseaseTag || "").toLowerCase().includes(q)
-      || (t.checklistItems || []).some(it => (it.label || "").toLowerCase().includes(q));
+    return matchText(t.name)
+      || matchText(t.diseaseTag)
+      || (t.checklistItems || []).some(it => matchText(it.label));
   });
 
   const interactiveScales = [
@@ -161,7 +177,7 @@ function renderChecklistToolsListOnly(pt) {
   ];
 
   const scaleRowsHtml = interactiveScales
-    .filter(s => !q || s.title.toLowerCase().includes(q) || s.tag.toLowerCase().includes(q) || s.keywords.includes(q))
+    .filter(s => !q || matchText(s.title) || matchText(s.tag) || matchText(s.keywords))
     .map(s => {
       const asm = pt ? getLatestAssessmentForTool(pt, s.toolId) : null;
       const isAbn = !!(asm && asm.isAbnormal);
@@ -182,7 +198,7 @@ function renderChecklistToolsListOnly(pt) {
     }).join("");
 
   const calcShortcutHtml = q ? calcShortcuts
-    .filter(c => c.title.toLowerCase().includes(q) || c.tag.toLowerCase().includes(q) || c.keywords.includes(q))
+    .filter(c => matchText(c.title) || matchText(c.tag) || matchText(c.keywords))
     .map(c => `
       <div class="short-tool-row" onclick="openCalcPanelFromList('${c.panel}')">
         <div class="short-tool-left">
