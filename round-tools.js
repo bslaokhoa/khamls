@@ -44,7 +44,7 @@ function renderToolsIntoTarget(container, pt) {
   container.innerHTML = `
     <div class="tab-bar tab-bar-3" style="margin-bottom:12px;">
       <button type="button" class="${sub === "checklist" ? "active" : ""}" onclick="switchToolSubTab('checklist')">Thang điểm</button>
-      <button type="button" class="${sub === "calc" ? "active" : ""}" onclick="switchToolSubTab('calc')">eGFR / CrCl</button>
+      <button type="button" class="${sub === "calc" ? "active" : ""}" onclick="switchToolSubTab('calc')">Tính toán LS</button>
       <button type="button" class="${sub === "pump" ? "active" : ""}" onclick="switchToolSubTab('pump')">Bơm tiêm &amp; Lợi tiểu</button>
     </div>
     <div id="toolSubTabContent"></div>
@@ -71,6 +71,11 @@ function switchToolSubTab(sub) {
   if (pt) renderToolsSection(pt);
 }
 
+function openCalcPanelFromList(panelKey) {
+  uiState.activeCalcPanel = panelKey;
+  switchToolSubTab("calc");
+}
+
 function renderChecklistToolsSubTab(pt) {
   const box = document.getElementById("toolSubTabContent");
   if (!box) return;
@@ -78,7 +83,7 @@ function renderChecklistToolsSubTab(pt) {
   box.innerHTML = `
     <div style="margin-bottom:10px;">
       <input type="text" id="toolSearchInput" value="${(uiState.toolSearchQuery || "").replace(/"/g, "&quot;")}"
-        placeholder="Tìm nhanh thang điểm, checklist, bệnh lý (VD: suy tim, xơ gan, tụy, XHTH, rung nhĩ, ADL, IADL, Barthel)..."
+        placeholder="Tìm nhanh thang điểm, công thức (VD: GRACE, Wells, MELD, SOFA, Na+, Ca2+, QTc, BMI, eGFR)..."
         oninput="uiState.toolSearchQuery = this.value; renderChecklistToolsListOnly(uiState.isStandaloneToolsMode ? null : getCurrentPatient());" />
     </div>
     <div id="toolChecklistListBody"></div>
@@ -99,27 +104,96 @@ function renderChecklistToolsListOnly(pt) {
       || (t.checklistItems || []).some(it => (it.label || "").toLowerCase().includes(q));
   });
 
-  const graceKeywords = "grace acs risk score hội chứng vành cấp tim mạch nhồi máu cơ tim tiên lượng tử vong";
-  const showGraceRow = !q || graceKeywords.includes(q) || "grace".includes(q);
-  let graceRowHtml = "";
-  if (showGraceRow) {
-    const graceAsm = pt ? getLatestAssessmentForTool(pt, "cv_grace_acs_calc") : null;
-    const isGraceAbn = !!(graceAsm && graceAsm.isAbnormal);
-    const graceBadgeHtml = graceAsm
-      ? `<span class="short-tool-eval ${isGraceAbn ? "eval-abn" : "eval-ok"}">${graceAsm.scoreText} • ${isGraceAbn ? "Nguy cơ TB/Cao" : "Nguy cơ thấp"}</span>`
-      : `<span class="muted" style="font-size:12px;">Chưa đánh giá</span>`;
-    graceRowHtml = `
-      <div class="short-tool-row ${isGraceAbn ? "is-abnormal-eval" : ""}" onclick="openGraceEvaluatorModal()">
+  const interactiveScales = [
+    {
+      toolId: "cv_grace_acs_calc",
+      title: "Thang điểm GRACE ACS (Tiên lượng tử vong)",
+      tag: "Tim mạch",
+      keywords: "grace acs risk score hội chứng vành cấp tim mạch nhồi máu cơ tim tiên lượng tử vong",
+      abnText: "Nguy cơ TB/Cao",
+      okText: "Nguy cơ thấp",
+      onClick: "openGraceEvaluatorModal()"
+    },
+    {
+      toolId: "cv_wells_dvt_calc",
+      title: "Thang điểm Wells DVT (Huyết khối tĩnh mạch sâu)",
+      tag: "Huyết khối",
+      keywords: "wells dvt huyết khối tĩnh mạch sâu chi dưới sưng chân",
+      abnText: "Có khả năng DVT",
+      okText: "Nguy cơ thấp",
+      onClick: "openWellsDvtModal()"
+    },
+    {
+      toolId: "cv_wells_pe_calc",
+      title: "Thang điểm Wells PE (Thuyên tắc phổi)",
+      tag: "Huyết khối",
+      keywords: "wells pe thuyên tắc phổi tắc mạch phổi khó thở ho ra máu",
+      abnText: "Có khả năng PE",
+      okText: "Nguy cơ thấp",
+      onClick: "openWellsPeModal()"
+    },
+    {
+      toolId: "gi_meld_na_calc",
+      title: "Thang điểm MELD-Na (UNOS/OPTN — Tiên lượng xơ gan)",
+      tag: "Gan mật",
+      keywords: "meld meld-na xơ gan suy gan bilirubin inr creatinin natri",
+      abnText: "MELD-Na ≥ 15",
+      okText: "MELD-Na < 15",
+      onClick: "openMeldNaModal()"
+    },
+    {
+      toolId: "icu_sofa_calc",
+      title: "Thang điểm SOFA (Sepsis-3 — Rối loạn chức năng cơ quan)",
+      tag: "Hồi sức",
+      keywords: "sofa sepsis nhiễm khuẩn huyết suy đa tạng gcs tiểu cầu map vận mạch",
+      abnText: "SOFA ≥ 2",
+      okText: "SOFA < 2",
+      onClick: "openSofaModal()"
+    }
+  ];
+
+  const calcShortcuts = [
+    { title: "eGFR (CKD-EPI 2021, EKFC, BSA thật) & CrCl", tag: "Thận", keywords: "egfr crcl creatinin cystatin c thận cockcroft gault", panel: "renal" },
+    { title: "Điện giải & Thẩm thấu (Na+ hiệu chỉnh, Ca2+ hiệu chỉnh, Anion Gap, Osm)", tag: "Điện giải", keywords: "natri na+ glucose canxi ca2+ albumin anion gap áp lực thẩm thấu máu osmolality", panel: "elec" },
+    { title: "Bù Natri (Adrogue–Madias) & Thiếu hụt nước tự do", tag: "Điện giải", keywords: "adrogue madias bù natri hạ natri tăng natri nước tự do free water deficit", panel: "sodium_rx" },
+    { title: "QTc (Bazett / Fridericia / Framingham) & Huyết áp trung bình (MAP)", tag: "Tim mạch", keywords: "qtc bazett fridericia ecg điện tâm đồ map huyết áp trung bình hatb", panel: "qtc_map" },
+    { title: "BMI, Cân nặng lý tưởng (IBW Devine) & Cân nặng hiệu chỉnh (AdjBW)", tag: "Dinh dưỡng", keywords: "bmi ibw adjbw cân nặng lý tưởng hiệu chỉnh béo phì vt", panel: "body" }
+  ];
+
+  const scaleRowsHtml = interactiveScales
+    .filter(s => !q || s.title.toLowerCase().includes(q) || s.tag.toLowerCase().includes(q) || s.keywords.includes(q))
+    .map(s => {
+      const asm = pt ? getLatestAssessmentForTool(pt, s.toolId) : null;
+      const isAbn = !!(asm && asm.isAbnormal);
+      const badgeHtml = asm
+        ? `<span class="short-tool-eval ${isAbn ? "eval-abn" : "eval-ok"}">${asm.scoreText} • ${isAbn ? s.abnText : s.okText}</span>`
+        : `<span class="muted" style="font-size:12px;">Chưa đánh giá</span>`;
+      return `
+        <div class="short-tool-row ${isAbn ? "is-abnormal-eval" : ""}" onclick="${s.onClick}">
+          <div class="short-tool-left">
+            <span class="short-tool-title">${s.title}</span>
+            ${badgeHtml}
+          </div>
+          <div class="short-tool-right" onclick="event.stopPropagation();">
+            <span class="badge badge-info" style="font-size:11px;">${s.tag}</span>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+  const calcShortcutHtml = q ? calcShortcuts
+    .filter(c => c.title.toLowerCase().includes(q) || c.tag.toLowerCase().includes(q) || c.keywords.includes(q))
+    .map(c => `
+      <div class="short-tool-row" onclick="openCalcPanelFromList('${c.panel}')">
         <div class="short-tool-left">
-          <span class="short-tool-title">Thang điểm GRACE ACS (Tiên lượng tử vong)</span>
-          ${graceBadgeHtml}
+          <span class="short-tool-title">${c.title}</span>
+          <span class="muted" style="font-size:12px;">Mở trong tab Tính toán LS</span>
         </div>
         <div class="short-tool-right" onclick="event.stopPropagation();">
-          <span class="badge badge-info" style="font-size:11px;">Tim mạch</span>
+          <span class="badge badge-ok" style="font-size:11px;">${c.tag}</span>
         </div>
       </div>
-    `;
-  }
+    `).join("") : "";
 
   const toolsHtml = tools.map(t => {
     const latestAsm = pt ? getLatestAssessmentForTool(pt, t.id) : null;
@@ -142,9 +216,9 @@ function renderChecklistToolsListOnly(pt) {
     `;
   }).join("");
 
-  listBox.innerHTML = (!graceRowHtml && tools.length === 0)
+  listBox.innerHTML = (!scaleRowsHtml && !calcShortcutHtml && tools.length === 0)
     ? `<div class="muted" style="padding:14px 0;">Không tìm thấy công cụ phù hợp.</div>`
-    : (graceRowHtml + toolsHtml);
+    : (scaleRowsHtml + calcShortcutHtml + toolsHtml);
 }
 
 function buildPatientClinicalFacts(pt) {
@@ -608,83 +682,718 @@ function deleteToolWithConfirm(toolId) {
 }
 
 /* ==========================================================================
-   eGFR (CKD-EPI 2021), CrCl (Cockcroft-Gault) & GRACE ACS CALCULATORS
+   CLINICAL CALCULATORS: RENAL, ELECTROLYTES, ADROGUE-MADIAS, QTc/MAP, BODY,
+   GRACE ACS, WELLS DVT/PE, MELD-Na & SOFA (Sepsis-3)
    ========================================================================== */
+function getPtLabVal(pt, codes) {
+  if (!pt) return NaN;
+  const labMap = getLatestLabMap(pt);
+  const codeList = Array.isArray(codes) ? codes : [codes];
+  for (const c of codeList) {
+    const it = labMap[c];
+    if (it && it.value !== undefined && it.value !== null && String(it.value).trim() !== "") {
+      const v = parseFloat(String(it.value).replace(",", "."));
+      if (!isNaN(v)) return v;
+    }
+  }
+  return NaN;
+}
+
+function getPtLabUnit(pt, codes) {
+  if (!pt) return "";
+  const labMap = getLatestLabMap(pt);
+  const codeList = Array.isArray(codes) ? codes : [codes];
+  for (const c of codeList) {
+    const it = labMap[c];
+    if (it && it.unit) return String(it.unit).toLowerCase();
+  }
+  return "";
+}
+
+function numValOrNaN(id) {
+  const el = document.getElementById(id);
+  if (!el) return NaN;
+  const raw = String(el.value || "").trim().replace(",", ".");
+  if (raw === "") return NaN;
+  const n = parseFloat(raw);
+  return isNaN(n) ? NaN : n;
+}
+
 function renderRenalAndGraceSubTab(pt) {
   const box = document.getElementById("toolSubTabContent");
   if (!box) return;
+  const activePanel = uiState.activeCalcPanel || "renal";
 
-  const latestV = pt && pt.vitals_history && pt.vitals_history[0];
-  const labMap = pt ? getLatestLabMap(pt) : {};
-  const crLab = labMap["CR"] ? parseFloat(String(labMap["CR"].value).replace(",", ".")) : NaN;
-  const cysLab = labMap["CYSC"] ? parseFloat(String(labMap["CYSC"].value).replace(",", ".")) : NaN;
+  const panels = [
+    { id: "renal", label: "eGFR / CrCl" },
+    { id: "elec", label: "Điện giải & Osm" },
+    { id: "sodium_rx", label: "Bù Na+ / Nước" },
+    { id: "qtc_map", label: "QTc & MAP" },
+    { id: "body", label: "BMI / IBW / AdjBW" }
+  ];
 
-  const defAge = pt && pt.age ? Number(pt.age) : 60;
-  const defSex = pt && pt.sex === "Nữ" ? "Nữ" : "Nam";
-  const defWeight = latestV && latestV.weight ? Number(latestV.weight) : 60;
-  const defHeight = (latestV && latestV.height) ? Number(latestV.height) : ((pt && pt.height) ? Number(pt.height) : "");
-  const defCr = !isNaN(crLab) && crLab > 0 ? crLab : 90;
+  const isPatientBound = !!(pt && !uiState.isStandaloneToolsMode);
+  const latestV = isPatientBound && pt.vitals_history && pt.vitals_history[0];
+
+  const ptAge = isPatientBound && pt.age ? Number(pt.age) : "";
+  const ptSex = isPatientBound && pt.sex === "Nữ" ? "Nữ" : "Nam";
+  const ptWeight = isPatientBound && latestV && latestV.weight ? Number(latestV.weight) : "";
+  const ptHeight = isPatientBound && ((latestV && latestV.height) ? Number(latestV.height) : (pt.height ? Number(pt.height) : "")) || "";
+  const ptHr = isPatientBound && latestV && latestV.hr ? Number(latestV.hr) : "";
+  const ptSbp = isPatientBound && latestV && latestV.sbp ? Number(latestV.sbp) : "";
+  const ptDbp = isPatientBound && latestV && latestV.dbp ? Number(latestV.dbp) : "";
+
+  const crLab = isPatientBound ? getPtLabVal(pt, "CR") : NaN;
+  const cysLab = isPatientBound ? getPtLabVal(pt, "CYSC") : NaN;
+  const naLab = isPatientBound ? getPtLabVal(pt, "NA") : NaN;
+  const kLab = isPatientBound ? getPtLabVal(pt, "K") : NaN;
+  const clLab = isPatientBound ? getPtLabVal(pt, "CL") : NaN;
+  const gluLab = isPatientBound ? getPtLabVal(pt, "GLU") : NaN;
+  const gluUnit = isPatientBound ? getPtLabUnit(pt, "GLU") : "";
+  const ureLab = isPatientBound ? getPtLabVal(pt, "URE") : NaN;
+  const albLab = isPatientBound ? getPtLabVal(pt, "ALB") : NaN;
+  const caLab = isPatientBound ? getPtLabVal(pt, ["CA", "CALCIUM"]) : NaN;
+  const hco3Lab = isPatientBound ? getPtLabVal(pt, ["HCO3", "BICARB"]) : NaN;
+
+  const defCr = !isNaN(crLab) && crLab > 0 ? crLab : "";
   const defCys = !isNaN(cysLab) && cysLab > 0 ? cysLab : "";
+  const defNa = !isNaN(naLab) ? naLab : "";
+  const defCl = !isNaN(clLab) ? clLab : "";
+  const defGlu = !isNaN(gluLab) ? gluLab : "";
+  const defGluUnit = gluUnit.includes("mg") ? "mg" : "mmol";
+  const defUre = !isNaN(ureLab) ? ureLab : "";
+  const defAlb = !isNaN(albLab) ? albLab : "";
+  const defCa = !isNaN(caLab) ? caLab : "";
+  const defHco3 = !isNaN(hco3Lab) ? hco3Lab : "";
+
+  const tbwPreset = isPatientBound
+    ? (ptSex === "Nữ"
+        ? (ptAge && ptAge >= 65 ? "0.45" : "0.5")
+        : (ptAge && ptAge >= 65 ? "0.5" : "0.6"))
+    : "0.6";
 
   box.innerHTML = `
-    <div class="card" style="margin-bottom:0; background:var(--surface-2);">
-      <div class="card-title">
-        <span>Tính eGFR (KDIGO 2024: CKD-EPI 2021, EKFC, BSA thật) &amp; CrCl</span>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+      ${panels.map(p => `
+        <button type="button" class="btn-sm ${activePanel === p.id ? "btn-primary" : ""}"
+          onclick="uiState.activeCalcPanel='${p.id}'; renderRenalAndGraceSubTab(uiState.isStandaloneToolsMode ? null : getCurrentPatient());">
+          ${p.label}
+        </button>
+      `).join("")}
+    </div>
+
+    ${activePanel === "renal" ? `
+      <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+        <div class="card-title">
+          <span>Tính eGFR (KDIGO 2024: CKD-EPI 2021, EKFC, BSA thật) &amp; CrCl</span>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Tuổi (năm)</label>
+            <input type="number" id="renalAge" value="${ptAge}" min="1" max="120" placeholder="VD: 65" oninput="recalcRenalFunctions()" />
+          </div>
+          <div>
+            <label>Giới tính</label>
+            <select id="renalSex" onchange="recalcRenalFunctions()">
+              <option value="Nam" ${ptSex === "Nam" ? "selected" : ""}>Nam</option>
+              <option value="Nữ" ${ptSex === "Nữ" ? "selected" : ""}>Nữ</option>
+            </select>
+          </div>
+          <div>
+            <label>Creatinin huyết thanh</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.01" id="renalCr" value="${defCr}" placeholder="VD: 90" style="flex:1;" oninput="recalcRenalFunctions()" />
+              <select id="renalCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcRenalFunctions()">
+                <option value="umol" selected>µmol/L</option>
+                <option value="mg">mg/dL</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label>Cystatin C (mg/L — tùy chọn)</label>
+            <input type="number" step="0.01" id="renalCysC" value="${defCys}" min="0" max="20" placeholder="VD: 1.10 (bỏ trống nếu chưa có)" oninput="recalcRenalFunctions()" />
+          </div>
+          <div>
+            <label>Cân nặng (kg — Cockcroft-Gault &amp; BSA)</label>
+            <input type="number" step="0.5" id="renalWeight" value="${ptWeight}" min="10" max="250" placeholder="VD: 60" oninput="recalcRenalFunctions()" />
+          </div>
+          <div>
+            <label>Chiều cao (cm — tùy chọn, tính BSA thật)</label>
+            <input type="number" step="0.5" id="renalHeight" value="${ptHeight}" min="50" max="250" placeholder="VD: 165 (để quy đổi ml/phút)" oninput="recalcRenalFunctions()" />
+          </div>
+        </div>
+        <div id="renalCalcOutput" class="calc-result-box"></div>
       </div>
-      <div class="grid-2">
-        <div>
-          <label>Tuổi (năm)</label>
-          <input type="number" id="renalAge" value="${defAge}" min="1" max="120" oninput="recalcRenalFunctions()" />
+    ` : ""}
+
+    ${activePanel === "elec" ? `
+      <div class="card" style="margin-bottom:10px; background:var(--surface-2);">
+        <div class="card-title"><span>1. Natri hiệu chỉnh theo Glucose (Katz 1973 &amp; Hillier 1999)</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Na+ đo được (mmol/L)</label>
+            <input type="number" step="0.1" id="corrNaVal" value="${defNa}" placeholder="VD: 128" oninput="recalcElecOsmPanel()" />
+          </div>
+          <div>
+            <label>Glucose máu</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.1" id="corrNaGlu" value="${defGlu}" placeholder="VD: 25" style="flex:1;" oninput="recalcElecOsmPanel()" />
+              <select id="corrNaGluUnit" style="width:105px; flex-shrink:0;" onchange="recalcElecOsmPanel()">
+                <option value="mmol" ${defGluUnit === "mmol" ? "selected" : ""}>mmol/L</option>
+                <option value="mg" ${defGluUnit === "mg" ? "selected" : ""}>mg/dL</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <div>
-          <label>Giới tính</label>
-          <select id="renalSex" onchange="recalcRenalFunctions()">
-            <option value="Nam" ${defSex === "Nam" ? "selected" : ""}>Nam</option>
-            <option value="Nữ" ${defSex === "Nữ" ? "selected" : ""}>Nữ</option>
-          </select>
+        <div id="corrNaOutput" class="calc-result-box"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:10px; background:var(--surface-2);">
+        <div class="card-title"><span>2. Canxi hiệu chỉnh theo Albumin (Payne)</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Canxi toàn phần</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.01" id="corrCaVal" value="${defCa}" placeholder="VD: 1.95" style="flex:1;" oninput="recalcElecOsmPanel()" />
+              <select id="corrCaUnit" style="width:105px; flex-shrink:0;" onchange="recalcElecOsmPanel()">
+                <option value="si" selected>mmol/L &amp; g/L</option>
+                <option value="conv">mg/dL &amp; g/dL</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label>Albumin máu (g/L hoặc g/dL theo đơn vị bên)</label>
+            <input type="number" step="0.1" id="corrCaAlb" value="${defAlb}" placeholder="VD: 25 (g/L)" oninput="recalcElecOsmPanel()" />
+          </div>
         </div>
-        <div>
-          <label>Creatinin huyết thanh</label>
-          <div style="display:flex; gap:6px;">
-            <input type="number" step="0.01" id="renalCr" value="${defCr}" style="flex:1;" oninput="recalcRenalFunctions()" />
-            <select id="renalCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcRenalFunctions()">
-              <option value="umol" selected>µmol/L</option>
-              <option value="mg">mg/dL</option>
+        <div id="corrCaOutput" class="calc-result-box"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+        <div class="card-title"><span>3. Anion Gap &amp; Áp lực thẩm thấu máu ước tính</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Cl- máu (mmol/L)</label>
+            <input type="number" step="0.1" id="agClVal" value="${defCl}" placeholder="VD: 100" oninput="recalcElecOsmPanel()" />
+          </div>
+          <div>
+            <label>HCO3- máu (mmol/L)</label>
+            <input type="number" step="0.1" id="agHco3Val" value="${defHco3}" placeholder="VD: 14" oninput="recalcElecOsmPanel()" />
+          </div>
+          <div>
+            <label>Ure máu (mmol/L) / BUN (mg/dL)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" step="0.1" id="osmUreVal" value="${defUre}" placeholder="VD: 8.5" style="flex:1;" oninput="recalcElecOsmPanel()" />
+              <select id="osmUreUnit" style="width:118px; flex-shrink:0;" onchange="recalcElecOsmPanel()">
+                <option value="urea_mmol" selected>Ure mmol/L</option>
+                <option value="bun_mg">BUN mg/dL</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label>Áp lực thẩm thấu đo được (mOsm/kg — tùy chọn)</label>
+            <input type="number" step="0.1" id="osmMeasuredVal" value="" placeholder="VD: 310 (tính Osm Gap)" oninput="recalcElecOsmPanel()" />
+          </div>
+        </div>
+        <div id="agOsmOutput" class="calc-result-box"></div>
+      </div>
+    ` : ""}
+
+    ${activePanel === "sodium_rx" ? `
+      <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+        <div class="card-title"><span>Bù Natri (Adrogue–Madias) &amp; Thiếu hụt nước tự do</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Na+ máu hiện tại (mmol/L)</label>
+            <input type="number" step="0.1" id="amSerumNa" value="${defNa}" placeholder="VD: 118" oninput="recalcSodiumRxPanel()" />
+          </div>
+          <div>
+            <label>Cân nặng (kg)</label>
+            <input type="number" step="0.5" id="amWeight" value="${ptWeight}" placeholder="VD: 55" oninput="recalcSodiumRxPanel()" />
+          </div>
+          <div>
+            <label>Hệ số Tổng lượng nước cơ thể (TBW)</label>
+            <select id="amTbwFactor" onchange="recalcSodiumRxPanel()">
+              <option value="0.6" ${tbwPreset === "0.6" ? "selected" : ""}>0.6 — Nam &lt; 65 tuổi</option>
+              <option value="0.5" ${tbwPreset === "0.5" ? "selected" : ""}>0.5 — Nữ &lt; 65 tuổi / Nam ≥ 65 tuổi</option>
+              <option value="0.45" ${tbwPreset === "0.45" ? "selected" : ""}>0.45 — Nữ ≥ 65 tuổi</option>
+            </select>
+          </div>
+          <div>
+            <label>Dịch truyền lựa chọn</label>
+            <select id="amInfusateNa" onchange="recalcSodiumRxPanel()">
+              <option value="513">NaCl 3% (513 mEq/L)</option>
+              <option value="154" selected>NaCl 0.9% (154 mEq/L)</option>
+              <option value="130">Ringer Lactate (130 mEq/L)</option>
+              <option value="77">NaCl 0.45% (77 mEq/L)</option>
+              <option value="0">Glucose 5% (0 mEq/L)</option>
+            </select>
+          </div>
+          <div>
+            <label>K+ pha thêm vào 1L dịch (mEq/L — tùy chọn)</label>
+            <input type="number" step="1" id="amInfusateK" value="" placeholder="0 (VD: 20 nếu có pha KCl)" oninput="recalcSodiumRxPanel()" />
+          </div>
+          <div>
+            <label>Mục tiêu thay đổi Na+ trong 24h (mmol/L)</label>
+            <input type="number" step="0.5" id="amTargetDelta" value="6" placeholder="VD: 6 (tối đa ≤ 8)" oninput="recalcSodiumRxPanel()" />
+          </div>
+        </div>
+        <div id="amCalcOutput" class="calc-result-box"></div>
+      </div>
+    ` : ""}
+
+    ${activePanel === "qtc_map" ? `
+      <div class="card" style="margin-bottom:10px; background:var(--surface-2);">
+        <div class="card-title"><span>1. Hiệu chỉnh khoảng QT (QTc: Bazett, Fridericia &amp; Framingham)</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Khoảng QT đo được (ms)</label>
+            <input type="number" step="1" id="qtcQtMs" value="" placeholder="VD: 440" oninput="recalcQtcAndMap()" />
+          </div>
+          <div>
+            <label>Nhịp tim (lần/phút)</label>
+            <input type="number" step="1" id="qtcHr" value="${ptHr}" placeholder="VD: 85" oninput="recalcQtcAndMap()" />
+          </div>
+          <div>
+            <label>Giới tính (ngưỡng tham chiếu)</label>
+            <select id="qtcSex" onchange="recalcQtcAndMap()">
+              <option value="Nam" ${ptSex === "Nam" ? "selected" : ""}>Nam (QTc BT &lt; 450 ms)</option>
+              <option value="Nữ" ${ptSex === "Nữ" ? "selected" : ""}>Nữ (QTc BT &lt; 460 ms)</option>
             </select>
           </div>
         </div>
-        <div>
-          <label>Cystatin C (mg/L — tùy chọn)</label>
-          <input type="number" step="0.01" id="renalCysC" value="${defCys}" min="0" max="20" placeholder="VD: 1.10 (bỏ trống nếu chưa có)" oninput="recalcRenalFunctions()" />
-        </div>
-        <div>
-          <label>Cân nặng (kg — Cockcroft-Gault &amp; BSA)</label>
-          <input type="number" step="0.5" id="renalWeight" value="${defWeight}" min="10" max="250" oninput="recalcRenalFunctions()" />
-        </div>
-        <div>
-          <label>Chiều cao (cm — tùy chọn, tính BSA thật)</label>
-          <input type="number" step="0.5" id="renalHeight" value="${defHeight}" min="50" max="250" placeholder="VD: 165 (để quy đổi ml/phút)" oninput="recalcRenalFunctions()" />
-        </div>
+        <div id="qtcCalcOutput" class="calc-result-box"></div>
       </div>
-      <div id="renalCalcOutput" class="calc-result-box"></div>
-    </div>
+
+      <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+        <div class="card-title"><span>2. Huyết áp trung bình (MAP / HATB)</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Huyết áp tâm thu (mmHg)</label>
+            <input type="number" step="1" id="mapSbp" value="${ptSbp}" placeholder="VD: 110" oninput="recalcQtcAndMap()" />
+          </div>
+          <div>
+            <label>Huyết áp tâm trương (mmHg)</label>
+            <input type="number" step="1" id="mapDbp" value="${ptDbp}" placeholder="VD: 70" oninput="recalcQtcAndMap()" />
+          </div>
+        </div>
+        <div id="mapCalcOutput" class="calc-result-box"></div>
+      </div>
+    ` : ""}
+
+    ${activePanel === "body" ? `
+      <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+        <div class="card-title"><span>BMI, Cân nặng lý tưởng (IBW Devine 1974) &amp; Cân nặng hiệu chỉnh (AdjBW)</span></div>
+        <div class="grid-2">
+          <div>
+            <label>Giới tính</label>
+            <select id="bodySex" onchange="recalcBodyMetrics()">
+              <option value="Nam" ${ptSex === "Nam" ? "selected" : ""}>Nam</option>
+              <option value="Nữ" ${ptSex === "Nữ" ? "selected" : ""}>Nữ</option>
+            </select>
+          </div>
+          <div>
+            <label>Chiều cao (cm)</label>
+            <input type="number" step="0.5" id="bodyHeight" value="${ptHeight}" placeholder="VD: 165" oninput="recalcBodyMetrics()" />
+          </div>
+          <div>
+            <label>Cân nặng thực tế (kg)</label>
+            <input type="number" step="0.5" id="bodyWeight" value="${ptWeight}" placeholder="VD: 72" oninput="recalcBodyMetrics()" />
+          </div>
+        </div>
+        <div id="bodyCalcOutput" class="calc-result-box"></div>
+      </div>
+    ` : ""}
   `;
 
-  recalcRenalFunctions();
+  if (activePanel === "renal") recalcRenalFunctions();
+  else if (activePanel === "elec") recalcElecOsmPanel();
+  else if (activePanel === "sodium_rx") recalcSodiumRxPanel();
+  else if (activePanel === "qtc_map") recalcQtcAndMap();
+  else if (activePanel === "body") recalcBodyMetrics();
+
   enhanceAllInputsWithClearAndSuggest(box);
 }
 
+function recalcRenalFunctions() {
+  const age = numValOrNaN("renalAge");
+  const sex = document.getElementById("renalSex")?.value || "Nam";
+  const wt = numValOrNaN("renalWeight");
+  const htRaw = numValOrNaN("renalHeight");
+  const ht = (!isNaN(htRaw) && htRaw > 0) ? htRaw : 0;
+  const crRaw = numValOrNaN("renalCr");
+  const unit = document.getElementById("renalCrUnit")?.value || "umol";
+  const cysRaw = numValOrNaN("renalCysC");
+  const cysC = (!isNaN(cysRaw) && cysRaw > 0) ? cysRaw : 0;
+  const out = document.getElementById("renalCalcOutput");
+  if (!out) return;
+
+  if (isNaN(age) || age <= 0 || isNaN(crRaw) || crRaw <= 0) {
+    out.innerHTML = `<div class="muted">Nhập <b>Tuổi</b> và <b>Creatinin huyết thanh</b> để tính eGFR (nhập thêm Cân nặng để tính CrCl).</div>`;
+    return;
+  }
+
+  const crMg = unit === "umol" ? (crRaw / 88.4) : crRaw;
+  const isFemale = sex === "Nữ";
+  const kappa = isFemale ? 0.7 : 0.9;
+
+  const alphaCr = isFemale ? -0.241 : -0.302;
+  const sexFactorEpi = isFemale ? 1.012 : 1.0;
+  const ratioCr = crMg / kappa;
+  const egfrCr = 142 * Math.pow(Math.min(ratioCr, 1), alphaCr) * Math.pow(Math.max(ratioCr, 1), -1.2) * Math.pow(0.9938, age) * sexFactorEpi;
+
+  const ekfcAge = Math.max(2, age);
+  let qVal = isFemale ? 0.70 : 0.90;
+  if (ekfcAge <= 25) {
+    const lnQ = isFemale
+      ? (3.080 + 0.177 * ekfcAge - 0.223 * Math.log(ekfcAge) - 0.00596 * ekfcAge * ekfcAge + 0.0000686 * Math.pow(ekfcAge, 3))
+      : (3.200 + 0.259 * ekfcAge - 0.543 * Math.log(ekfcAge) - 0.00763 * ekfcAge * ekfcAge + 0.0000790 * Math.pow(ekfcAge, 3));
+    qVal = Math.exp(lnQ) / 88.4;
+  }
+  const ratioEkfc = crMg / qVal;
+  const alphaEkfc = ratioEkfc < 1 ? -0.322 : -1.132;
+  const ageFactorEkfc = ekfcAge > 40 ? Math.pow(0.990, ekfcAge - 40) : 1.0;
+  const egfrEkfc = 107.3 * Math.pow(ratioEkfc, alphaEkfc) * ageFactorEkfc;
+
+  let egfrCrCys = null;
+  if (cysC > 0) {
+    const alphaCrCys = isFemale ? -0.219 : -0.144;
+    const sexFactorCrCys = isFemale ? 0.963 : 1.0;
+    const ratioCys = cysC / 0.8;
+    egfrCrCys = 135
+      * Math.pow(Math.min(ratioCr, 1), alphaCrCys)
+      * Math.pow(Math.max(ratioCr, 1), -0.544)
+      * Math.pow(Math.min(ratioCys, 1), -0.323)
+      * Math.pow(Math.max(ratioCys, 1), -0.778)
+      * Math.pow(0.9961, age)
+      * sexFactorCrCys;
+  }
+
+  const hasWt = !isNaN(wt) && wt > 0;
+  const bsa = (ht > 0 && hasWt) ? Math.sqrt((ht * wt) / 3600) : 0;
+  const bsaFactor = bsa > 0 ? (bsa / 1.73) : 0;
+  const sexFactorCg = isFemale ? 0.85 : 1.0;
+  const crcl = hasWt ? (((140 - age) * wt) / (72 * crMg)) * sexFactorCg : null;
+
+  const refEgfr = egfrCrCys !== null ? egfrCrCys : egfrCr;
+  let ckdStage = "G1 (≥ 90)";
+  let stageBadge = "badge-ok";
+  if (refEgfr < 15) { ckdStage = "G5 (< 15 — Suy thận giai đoạn cuối)"; stageBadge = "badge-danger"; }
+  else if (refEgfr < 30) { ckdStage = "G4 (15–29 — Giảm nặng)"; stageBadge = "badge-danger"; }
+  else if (refEgfr < 45) { ckdStage = "G3b (30–44 — Giảm vừa-nặng)"; stageBadge = "badge-warn"; }
+  else if (refEgfr < 60) { ckdStage = "G3a (45–59 — Giảm nhẹ-vừa)"; stageBadge = "badge-warn"; }
+  else if (refEgfr < 90) { ckdStage = "G2 (60–89 — Giảm nhẹ)"; stageBadge = "badge-ok"; }
+
+  const fmtBsa = (val) => bsaFactor > 0 ? ` <span class="muted">→ BSA thật: <b>${(val * bsaFactor).toFixed(1)} mL/phút</b></span>` : "";
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+      <span class="muted" style="font-size:12px;">Phân giai đoạn theo ${egfrCrCys !== null ? "eGFRcr-cys (ưu tiên KDIGO 2024)" : "CKD-EPI 2021 Cr"}</span>
+      <span class="badge ${stageBadge}">${ckdStage}</span>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:5px;">
+      <div>
+        <strong style="font-size:14.5px; color:#0b2545;">• CKD-EPI 2021 (Cr): ${egfrCr.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrCr)}
+      </div>
+      <div>
+        <strong style="font-size:14.5px; color:#0b2545;">• EKFC (Cr): ${egfrEkfc.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrEkfc)}
+      </div>
+      <div>
+        ${egfrCrCys !== null
+          ? `<strong style="font-size:14.5px; color:#0b2545;">• CKD-EPI 2021 (Cr-CysC): ${egfrCrCys.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrCrCys)}`
+          : `<span class="muted" style="font-size:13px;">• CKD-EPI 2021 (Cr-CysC): <i>Nhập thêm Cystatin C (mg/L) để tính công thức phối hợp chuẩn KDIGO 2024</i></span>`
+        }
+      </div>
+    </div>
+
+    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #bfdbfe;">
+      ${crcl !== null
+        ? `<strong style="font-size:14.5px; color:#0b2545;">CrCl (Cockcroft-Gault): ${crcl.toFixed(1)} mL/phút</strong>`
+        : `<span class="muted" style="font-size:13px;">CrCl (Cockcroft-Gault): <i>Nhập thêm Cân nặng (kg) để tính</i></span>`
+      }
+      <div class="muted" style="margin-top:3px; font-size:12.5px;">
+        Creatinin quy đổi: <b>${crMg.toFixed(2)} mg/dL</b> (${(crMg * 88.4).toFixed(0)} µmol/L)
+        ${hasWt ? ` • Cân nặng: <b>${wt} kg</b>` : ""}
+        ${bsa > 0 ? ` • BSA (Mosteller): <b>${bsa.toFixed(2)} m²</b>` : ` • <i>Nhập chiều cao &amp; cân nặng để quy đổi eGFR theo BSA thật</i>`}
+      </div>
+    </div>
+  `;
+}
+
+function recalcElecOsmPanel() {
+  // 1. Corrected Na
+  const na = numValOrNaN("corrNaVal");
+  const gluRaw = numValOrNaN("corrNaGlu");
+  const gluUnit = document.getElementById("corrNaGluUnit")?.value || "mmol";
+  const naOut = document.getElementById("corrNaOutput");
+  if (naOut) {
+    if (isNaN(na) || isNaN(gluRaw)) {
+      naOut.innerHTML = `<div class="muted">Nhập <b>Na+</b> và <b>Glucose</b> để tính Na+ hiệu chỉnh (Katz &amp; Hillier).</div>`;
+    } else {
+      const gluMg = gluUnit === "mmol" ? (gluRaw * 18.016) : gluRaw;
+      const gluMmol = gluUnit === "mmol" ? gluRaw : (gluRaw / 18.016);
+      const delta100 = Math.max(0, (gluMg - 100) / 100);
+      const naKatz = na + 1.6 * delta100;
+      const naHillier = na + 2.4 * delta100;
+      const preferHillier = gluMg > 400;
+      naOut.innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <div><strong style="color:#0b2545;">• Katz (1973, +1.6 / 100 mg/dL): ${naKatz.toFixed(1)} mmol/L</strong> ${!preferHillier ? `<span class="badge badge-ok">Thường dùng</span>` : ""}</div>
+          <div><strong style="color:#0b2545;">• Hillier (1999, +2.4 / 100 mg/dL): ${naHillier.toFixed(1)} mmol/L</strong> ${preferHillier ? `<span class="badge badge-warn">Ưu tiên khi Glucose &gt; 400 mg/dL</span>` : ""}</div>
+        </div>
+        <div class="muted" style="margin-top:4px; font-size:12px;">
+          Glucose quy đổi: <b>${gluMmol.toFixed(1)} mmol/L</b> (${gluMg.toFixed(0)} mg/dL). Xử trí lâm sàng dựa theo Na+ hiệu chỉnh.
+        </div>
+      `;
+    }
+  }
+
+  // 2. Corrected Calcium
+  const ca = numValOrNaN("corrCaVal");
+  const alb = numValOrNaN("corrCaAlb");
+  const caUnit = document.getElementById("corrCaUnit")?.value || "si";
+  const caOut = document.getElementById("corrCaOutput");
+  if (caOut) {
+    if (isNaN(ca) || isNaN(alb)) {
+      caOut.innerHTML = `<div class="muted">Nhập <b>Canxi toàn phần</b> và <b>Albumin</b> để tính Canxi hiệu chỉnh.</div>`;
+    } else {
+      const corrCa = caUnit === "si" ? (ca + 0.02 * (40 - alb)) : (ca + 0.8 * (4.0 - alb));
+      const unitStr = caUnit === "si" ? "mmol/L" : "mg/dL";
+      const isLow = caUnit === "si" ? corrCa < 2.15 : corrCa < 8.5;
+      const isHigh = caUnit === "si" ? corrCa > 2.55 : corrCa > 10.5;
+      const badge = isHigh ? `<span class="badge badge-danger">Tăng canxi</span>` : (isLow ? `<span class="badge badge-warn">Hạ canxi</span>` : `<span class="badge badge-ok">Bình thường</span>`);
+      caOut.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:15px; color:#0b2545;">Canxi hiệu chỉnh: ${corrCa.toFixed(2)} ${unitStr}</strong>
+          ${badge}
+        </div>
+        <div class="muted" style="margin-top:4px; font-size:12px;">
+          Tham chiếu: ${caUnit === "si" ? "2.15 – 2.55 mmol/L" : "8.5 – 10.5 mg/dL"}. Nếu nghi ngờ rối loạn nặng, ưu tiên đo Canxi ion hóa (Ca²⁺).
+        </div>
+      `;
+    }
+  }
+
+  // 3. Anion Gap & Serum Osmolality
+  const cl = numValOrNaN("agClVal");
+  const hco3 = numValOrNaN("agHco3Val");
+  const ureRaw = numValOrNaN("osmUreVal");
+  const ureUnit = document.getElementById("osmUreUnit")?.value || "urea_mmol";
+  const measOsm = numValOrNaN("osmMeasuredVal");
+  const agOsmOut = document.getElementById("agOsmOutput");
+  if (agOsmOut) {
+    const parts = [];
+    if (!isNaN(na) && !isNaN(cl) && !isNaN(hco3)) {
+      const ag = na - (cl + hco3);
+      const albGL = !isNaN(alb) ? (caUnit === "conv" ? alb * 10 : alb) : NaN;
+      const agCorr = !isNaN(albGL) ? (ag + 0.25 * (40 - albGL)) : null;
+      const agRef = agCorr !== null ? agCorr : ag;
+      const agBadge = agRef > 12 ? `<span class="badge badge-danger">Tăng AG (&gt; 12)</span>` : `<span class="badge badge-ok">AG bình thường (8–12)</span>`;
+      parts.push(`
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="color:#0b2545;">Anion Gap: ${ag.toFixed(1)} mEq/L${agCorr !== null ? ` • Hiệu chỉnh Albumin: ${agCorr.toFixed(1)} mEq/L` : ""}</strong>
+          ${agBadge}
+        </div>
+      `);
+    } else {
+      parts.push(`<div class="muted" style="font-size:12.5px;">• Anion Gap: Nhập <b>Na+</b> (ở mục 1), <b>Cl-</b> và <b>HCO3-</b> để tính.</div>`);
+    }
+
+    if (!isNaN(na) && !isNaN(gluRaw) && !isNaN(ureRaw)) {
+      const gluMmol = gluUnit === "mmol" ? gluRaw : (gluRaw / 18.0);
+      const ureMmol = ureUnit === "urea_mmol" ? ureRaw : (ureRaw / 2.8);
+      const calcOsm = 2 * na + gluMmol + ureMmol;
+      const osmBadge = calcOsm > 295 ? `<span class="badge badge-danger">Tăng thẩm thấu (&gt; 295)</span>` : (calcOsm < 275 ? `<span class="badge badge-warn">Giảm thẩm thấu (&lt; 275)</span>` : `<span class="badge badge-ok">Bình thường (275–295)</span>`);
+      let gapHtml = "";
+      if (!isNaN(measOsm)) {
+        const osmGap = measOsm - calcOsm;
+        gapHtml = `<div class="muted" style="font-size:12px; margin-top:2px;">Khoảng trống thẩm thấu (Osmolar Gap): <b>${osmGap.toFixed(1)} mOsm/kg</b> ${osmGap >= 10 ? "— <b style='color:#b91c1c;'>Tăng (≥ 10, nghi ngộ độc rượu/chất thẩm thấu)</b>" : "(Bình thường &lt; 10)"}</div>`;
+      }
+      parts.push(`
+        <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #bfdbfe;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong style="color:#0b2545;">ALTT máu ước tính: ${calcOsm.toFixed(1)} mOsm/kg</strong>
+            ${osmBadge}
+          </div>
+          ${gapHtml}
+        </div>
+      `);
+    } else {
+      parts.push(`<div class="muted" style="font-size:12.5px; margin-top:4px;">• ALTT máu: Nhập <b>Na+</b>, <b>Glucose</b> (mục 1) và <b>Ure/BUN</b> để tính.</div>`);
+    }
+    agOsmOut.innerHTML = parts.join("");
+  }
+}
+
+function recalcSodiumRxPanel() {
+  const sNa = numValOrNaN("amSerumNa");
+  const wt = numValOrNaN("amWeight");
+  const factor = Number(document.getElementById("amTbwFactor")?.value || 0.6);
+  const infNa = Number(document.getElementById("amInfusateNa")?.value || 154);
+  const infK = numValOrNaN("amInfusateK");
+  const kAdd = (!isNaN(infK) && infK >= 0) ? infK : 0;
+  const targetDelta = numValOrNaN("amTargetDelta");
+  const out = document.getElementById("amCalcOutput");
+  if (!out) return;
+
+  if (isNaN(sNa) || isNaN(wt) || wt <= 0) {
+    out.innerHTML = `<div class="muted">Nhập <b>Na+ máu hiện tại</b> và <b>Cân nặng</b> để tính công thức Adrogue–Madias.</div>`;
+    return;
+  }
+
+  const tbw = wt * factor;
+  const deltaPerLiter = (infNa + kAdd - sNa) / (tbw + 1);
+  const deltaSafe = (!isNaN(targetDelta) && targetDelta > 0) ? targetDelta : 6;
+
+  let planHtml = "";
+  if (Math.abs(deltaPerLiter) < 0.01) {
+    planHtml = `<div class="muted">Dịch truyền gần đẳng trương với Na+ máu hiện tại (ΔNa ≈ 0 mmol/L mỗi lít).</div>`;
+  } else {
+    const volLiters = deltaSafe / Math.abs(deltaPerLiter);
+    const volMl = volLiters * 1000;
+    const rateMlHr = volMl / 24;
+    const direction = deltaPerLiter > 0 ? "tăng" : "giảm";
+    planHtml = `
+      <div>• Để ${direction} Na+ <b>${deltaSafe} mmol/L trong 24h</b>: cần khoảng <b>${volMl.toFixed(0)} mL</b> dịch đã chọn (tốc độ trung bình <b>${rateMlHr.toFixed(1)} mL/giờ</b>).</div>
+    `;
+  }
+
+  let fwdHtml = "";
+  if (sNa > 145) {
+    const fwd = tbw * (sNa / 140 - 1);
+    fwdHtml = `
+      <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #bfdbfe;">
+        <strong style="color:#0b2545;">Thiếu hụt nước tự do (Free Water Deficit): ${fwd.toFixed(2)} Lít</strong>
+        <div class="muted" style="font-size:12px;">Công thức: TBW × (Na/140 − 1). Bù từ từ trong 48–72 giờ (giảm Na+ ≤ 8–10 mmol/L/24h).</div>
+      </div>
+    `;
+  }
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+      <strong style="font-size:15px; color:#0b2545;">ΔNa+ / 1 Lít dịch: ${deltaPerLiter >= 0 ? "+" : ""}${deltaPerLiter.toFixed(2)} mmol/L</strong>
+      <span class="badge badge-info">TBW = ${tbw.toFixed(1)} L</span>
+    </div>
+    ${planHtml}
+    ${fwdHtml}
+    <div class="muted" style="margin-top:6px; font-size:12px;">
+      ⚠️ <b>An toàn:</b> Không chỉnh Na+ quá <b>6–8 mmol/L trong 24 giờ</b> (nguy cơ hủy myelin cầu não ODS hoặc phù não). Kiểm tra lại điện giải đồ mỗi 2–4 giờ khi truyền NaCl 3%.
+    </div>
+  `;
+}
+
+function recalcQtcAndMap() {
+  const qt = numValOrNaN("qtcQtMs");
+  const hr = numValOrNaN("qtcHr");
+  const sex = document.getElementById("qtcSex")?.value || "Nam";
+  const qtcOut = document.getElementById("qtcCalcOutput");
+  if (qtcOut) {
+    if (isNaN(qt) || qt <= 0 || isNaN(hr) || hr <= 0) {
+      qtcOut.innerHTML = `<div class="muted">Nhập <b>Khoảng QT (ms)</b> và <b>Nhịp tim</b> để tính QTc.</div>`;
+    } else {
+      const rr = 60 / hr;
+      const qtcBazett = qt / Math.sqrt(rr);
+      const qtcFrid = qt / Math.cbrt(rr);
+      const qtcFram = qt + 154 * (1 - rr);
+      const upper = sex === "Nữ" ? 460 : 450;
+      const refVal = (hr < 60 || hr > 100) ? qtcFrid : qtcBazett;
+      let badge = `<span class="badge badge-ok">Bình thường (&lt; ${upper} ms)</span>`;
+      if (refVal >= 500) badge = `<span class="badge badge-danger">Nguy cơ cao Xoắn đỉnh (≥ 500 ms)</span>`;
+      else if (refVal >= upper) badge = `<span class="badge badge-warn">QTc kéo dài (≥ ${upper} ms)</span>`;
+      qtcOut.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+          <span class="muted" style="font-size:12px;">RR = ${rr.toFixed(3)} giây • ${(hr < 60 || hr > 100) ? "Ưu tiên Fridericia do nhịp ngoài 60–100" : "Đánh giá theo Bazett"}</span>
+          ${badge}
+        </div>
+        <div><strong style="color:#0b2545;">• Bazett: ${qtcBazett.toFixed(0)} ms</strong></div>
+        <div><strong style="color:#0b2545;">• Fridericia: ${qtcFrid.toFixed(0)} ms</strong></div>
+        <div class="muted" style="font-size:12.5px;">• Framingham: <b>${qtcFram.toFixed(0)} ms</b></div>
+      `;
+    }
+  }
+
+  const sbp = numValOrNaN("mapSbp");
+  const dbp = numValOrNaN("mapDbp");
+  const mapOut = document.getElementById("mapCalcOutput");
+  if (mapOut) {
+    if (isNaN(sbp) || sbp <= 0 || isNaN(dbp) || dbp <= 0) {
+      mapOut.innerHTML = `<div class="muted">Nhập <b>HATT</b> và <b>HATTr</b> để tính Huyết áp trung bình (MAP).</div>`;
+    } else {
+      const mapVal = (sbp + 2 * dbp) / 3;
+      const badge = mapVal < 65
+        ? `<span class="badge badge-danger">Thấp (&lt; 65 mmHg — Giảm tưới máu tạng)</span>`
+        : (mapVal > 105 ? `<span class="badge badge-warn">Cao (&gt; 105 mmHg)</span>` : `<span class="badge badge-ok">Đạt mục tiêu (≥ 65 mmHg)</span>`);
+      mapOut.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:15px; color:#0b2545;">MAP (HATB): ${mapVal.toFixed(1)} mmHg</strong>
+          ${badge}
+        </div>
+      `;
+    }
+  }
+}
+
+function recalcBodyMetrics() {
+  const sex = document.getElementById("bodySex")?.value || "Nam";
+  const ht = numValOrNaN("bodyHeight");
+  const wt = numValOrNaN("bodyWeight");
+  const out = document.getElementById("bodyCalcOutput");
+  if (!out) return;
+
+  if (isNaN(ht) || ht <= 0) {
+    out.innerHTML = `<div class="muted">Nhập <b>Chiều cao (cm)</b> (và Cân nặng nếu có) để tính BMI, IBW và AdjBW.</div>`;
+    return;
+  }
+
+  const htInches = ht / 2.54;
+  const ibw = (sex === "Nữ" ? 45.5 : 50.0) + 2.3 * (htInches - 60);
+  const vt6 = ibw * 6;
+  const vt8 = ibw * 8;
+
+  let bmiHtml = `<div class="muted" style="font-size:13px;">• Nhập thêm <b>Cân nặng thực tế</b> để tính BMI &amp; Cân nặng hiệu chỉnh (AdjBW).</div>`;
+  if (!isNaN(wt) && wt > 0) {
+    const htM = ht / 100;
+    const bmi = wt / (htM * htM);
+    const adjBw = ibw + 0.4 * (wt - ibw);
+    let asiaClass = "Bình thường (18.5–22.9)";
+    let badge = "badge-ok";
+    if (bmi < 18.5) { asiaClass = "Gầy (< 18.5)"; badge = "badge-warn"; }
+    else if (bmi >= 30) { asiaClass = "Béo phì độ II (≥ 30)"; badge = "badge-danger"; }
+    else if (bmi >= 25) { asiaClass = "Béo phì độ I (25–29.9)"; badge = "badge-danger"; }
+    else if (bmi >= 23) { asiaClass = "Thừa cân (23–24.9)"; badge = "badge-warn"; }
+
+    bmiHtml = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+        <strong style="font-size:15px; color:#0b2545;">BMI: ${bmi.toFixed(1)} kg/m²</strong>
+        <span class="badge ${badge}">Châu Á: ${asiaClass}</span>
+      </div>
+      <div><strong style="color:#0b2545;">• Cân nặng hiệu chỉnh (AdjBW): ${adjBw.toFixed(1)} kg</strong> ${wt > ibw * 1.2 ? `<span class="badge badge-info">Ưu tiên tính liều thuốc/dinh dưỡng (Thực tế &gt; 120% IBW)</span>` : ""}</div>
+    `;
+  }
+
+  out.innerHTML = `
+    ${bmiHtml}
+    <div style="margin-top:6px; padding-top:6px; border-top:1px dashed #bfdbfe;">
+      <div><strong style="color:#0b2545;">• Cân nặng lý tưởng (IBW — Devine 1974): ${ibw.toFixed(1)} kg</strong></div>
+      <div class="muted" style="font-size:12.5px; margin-top:2px;">
+        Thể tích khí lưu thông mục tiêu (Vt 6–8 mL/kg IBW): <b>${vt6.toFixed(0)} – ${vt8.toFixed(0)} mL</b>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- GRACE ACS MODAL ---------------- */
 function openGraceEvaluatorModal() {
   const isScratchpad = !!uiState.isStandaloneToolsMode;
   const pt = isScratchpad ? null : getCurrentPatient();
   const latestV = pt && pt.vitals_history && pt.vitals_history[0];
-  const labMap = pt ? getLatestLabMap(pt) : {};
-  const crLab = labMap["CR"] ? parseFloat(String(labMap["CR"].value).replace(",", ".")) : NaN;
+  const crLab = pt ? getPtLabVal(pt, "CR") : NaN;
 
-  const defAge = pt && pt.age ? Number(pt.age) : 60;
-  const defCr = !isNaN(crLab) && crLab > 0 ? crLab : 90;
-  const defHr = latestV && latestV.hr ? Number(latestV.hr) : 80;
-  const defSbp = latestV && latestV.sbp ? Number(latestV.sbp) : 120;
+  const defAge = pt && pt.age ? Number(pt.age) : "";
+  const defCr = !isNaN(crLab) && crLab > 0 ? crLab : "";
+  const defHr = latestV && latestV.hr ? Number(latestV.hr) : "";
+  const defSbp = latestV && latestV.sbp ? Number(latestV.sbp) : "";
 
   const modal = document.getElementById("modalContent");
   if (!modal) return;
@@ -700,20 +1409,20 @@ function openGraceEvaluatorModal() {
     <div class="grid-2">
       <div>
         <label>Tuổi (năm)</label>
-        <input type="number" id="graceAge" value="${defAge}" min="18" max="120" oninput="recalcGraceAcs()" />
+        <input type="number" id="graceAge" value="${defAge}" min="18" max="120" placeholder="VD: 65" oninput="recalcGraceAcs()" />
       </div>
       <div>
         <label>Nhịp tim (lần/phút)</label>
-        <input type="number" id="graceHr" value="${defHr}" min="20" max="250" oninput="recalcGraceAcs()" />
+        <input type="number" id="graceHr" value="${defHr}" min="20" max="250" placeholder="VD: 88" oninput="recalcGraceAcs()" />
       </div>
       <div>
         <label>Huyết áp tâm thu (mmHg)</label>
-        <input type="number" id="graceSbp" value="${defSbp}" min="40" max="280" oninput="recalcGraceAcs()" />
+        <input type="number" id="graceSbp" value="${defSbp}" min="40" max="280" placeholder="VD: 120" oninput="recalcGraceAcs()" />
       </div>
       <div>
         <label>Creatinin huyết thanh</label>
         <div style="display:flex; gap:6px;">
-          <input type="number" step="0.01" id="graceCr" value="${defCr}" style="flex:1;" oninput="recalcGraceAcs()" />
+          <input type="number" step="0.01" id="graceCr" value="${defCr}" placeholder="VD: 90" style="flex:1;" oninput="recalcGraceAcs()" />
           <select id="graceCrUnit" style="width:110px; flex-shrink:0;" onchange="recalcGraceAcs()">
             <option value="umol" selected>µmol/L</option>
             <option value="mg">mg/dL</option>
@@ -762,113 +1471,12 @@ function openGraceEvaluatorModal() {
   enhanceAllInputsWithClearAndSuggest(modal);
 }
 
-function recalcRenalFunctions() {
-  const age = Math.max(1, Number(document.getElementById("renalAge")?.value || 0));
-  const sex = document.getElementById("renalSex")?.value || "Nam";
-  const wt = Math.max(1, Number(document.getElementById("renalWeight")?.value || 0));
-  const htRaw = parseFloat(String(document.getElementById("renalHeight")?.value || "").replace(",", "."));
-  const ht = (!isNaN(htRaw) && htRaw > 0) ? htRaw : 0;
-  const crRaw = Math.max(0.01, Number(document.getElementById("renalCr")?.value || 0));
-  const unit = document.getElementById("renalCrUnit")?.value || "umol";
-  const cysRaw = parseFloat(String(document.getElementById("renalCysC")?.value || "").replace(",", "."));
-  const cysC = (!isNaN(cysRaw) && cysRaw > 0) ? cysRaw : 0;
-  const out = document.getElementById("renalCalcOutput");
-  if (!out) return;
-
-  const crMg = unit === "umol" ? (crRaw / 88.4) : crRaw;
-  const isFemale = sex === "Nữ";
-  const kappa = isFemale ? 0.7 : 0.9;
-
-  // 1. CKD-EPI 2021 Creatinine (race-free)
-  const alphaCr = isFemale ? -0.241 : -0.302;
-  const sexFactorEpi = isFemale ? 1.012 : 1.0;
-  const ratioCr = crMg / kappa;
-  const egfrCr = 142 * Math.pow(Math.min(ratioCr, 1), alphaCr) * Math.pow(Math.max(ratioCr, 1), -1.2) * Math.pow(0.9938, age) * sexFactorEpi;
-
-  // 2. EKFC Creatinine (Pottel 2021 / KDIGO 2024)
-  const ekfcAge = Math.max(2, age);
-  let qVal = isFemale ? 0.70 : 0.90;
-  if (ekfcAge <= 25) {
-    const lnQ = isFemale
-      ? (3.080 + 0.177 * ekfcAge - 0.223 * Math.log(ekfcAge) - 0.00596 * ekfcAge * ekfcAge + 0.0000686 * Math.pow(ekfcAge, 3))
-      : (3.200 + 0.259 * ekfcAge - 0.543 * Math.log(ekfcAge) - 0.00763 * ekfcAge * ekfcAge + 0.0000790 * Math.pow(ekfcAge, 3));
-    qVal = Math.exp(lnQ) / 88.4;
-  }
-  const ratioEkfc = crMg / qVal;
-  const alphaEkfc = ratioEkfc < 1 ? -0.322 : -1.132;
-  const ageFactorEkfc = ekfcAge > 40 ? Math.pow(0.990, ekfcAge - 40) : 1.0;
-  const egfrEkfc = 107.3 * Math.pow(ratioEkfc, alphaEkfc) * ageFactorEkfc;
-
-  // 3. CKD-EPI 2021 Creatinine-Cystatin C (race-free, if Cystatin C provided)
-  let egfrCrCys = null;
-  if (cysC > 0) {
-    const alphaCrCys = isFemale ? -0.219 : -0.144;
-    const sexFactorCrCys = isFemale ? 0.963 : 1.0;
-    const ratioCys = cysC / 0.8;
-    egfrCrCys = 135
-      * Math.pow(Math.min(ratioCr, 1), alphaCrCys)
-      * Math.pow(Math.max(ratioCr, 1), -0.544)
-      * Math.pow(Math.min(ratioCys, 1), -0.323)
-      * Math.pow(Math.max(ratioCys, 1), -0.778)
-      * Math.pow(0.9961, age)
-      * sexFactorCrCys;
-  }
-
-  // 4. Actual BSA (Mosteller) & De-indexed eGFR (mL/min)
-  const bsa = (ht > 0 && wt > 0) ? Math.sqrt((ht * wt) / 3600) : 0;
-  const bsaFactor = bsa > 0 ? (bsa / 1.73) : 0;
-
-  // 5. Cockcroft-Gault CrCl
-  const sexFactorCg = isFemale ? 0.85 : 1.0;
-  const crcl = (((140 - age) * wt) / (72 * crMg)) * sexFactorCg;
-
-  const refEgfr = egfrCrCys !== null ? egfrCrCys : egfrCr;
-  let ckdStage = "G1 (≥ 90)";
-  let stageBadge = "badge-ok";
-  if (refEgfr < 15) { ckdStage = "G5 (< 15 — Suy thận giai đoạn cuối)"; stageBadge = "badge-danger"; }
-  else if (refEgfr < 30) { ckdStage = "G4 (15–29 — Giảm nặng)"; stageBadge = "badge-danger"; }
-  else if (refEgfr < 45) { ckdStage = "G3b (30–44 — Giảm vừa-nặng)"; stageBadge = "badge-warn"; }
-  else if (refEgfr < 60) { ckdStage = "G3a (45–59 — Giảm nhẹ-vừa)"; stageBadge = "badge-warn"; }
-  else if (refEgfr < 90) { ckdStage = "G2 (60–89 — Giảm nhẹ)"; stageBadge = "badge-ok"; }
-
-  const fmtBsa = (val) => bsaFactor > 0 ? ` <span class="muted">→ BSA thật: <b>${(val * bsaFactor).toFixed(1)} mL/phút</b></span>` : "";
-
-  out.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-      <span class="muted" style="font-size:12px;">Phân giai đoạn theo ${egfrCrCys !== null ? "eGFRcr-cys (ưu tiên KDIGO 2024)" : "CKD-EPI 2021 Cr"}</span>
-      <span class="badge ${stageBadge}">${ckdStage}</span>
-    </div>
-
-    <div style="display:flex; flex-direction:column; gap:5px;">
-      <div>
-        <strong style="font-size:14.5px; color:#0b2545;">• CKD-EPI 2021 (Cr): ${egfrCr.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrCr)}
-      </div>
-      <div>
-        <strong style="font-size:14.5px; color:#0b2545;">• EKFC (Cr): ${egfrEkfc.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrEkfc)}
-      </div>
-      <div>
-        ${egfrCrCys !== null
-          ? `<strong style="font-size:14.5px; color:#0b2545;">• CKD-EPI 2021 (Cr-CysC): ${egfrCrCys.toFixed(1)} mL/phút/1.73m²</strong>${fmtBsa(egfrCrCys)}`
-          : `<span class="muted" style="font-size:13px;">• CKD-EPI 2021 (Cr-CysC): <i>Nhập thêm Cystatin C (mg/L) để tính công thức phối hợp chuẩn KDIGO 2024</i></span>`
-        }
-      </div>
-    </div>
-
-    <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #bfdbfe;">
-      <strong style="font-size:14.5px; color:#0b2545;">CrCl (Cockcroft-Gault): ${crcl.toFixed(1)} mL/phút</strong>
-      <div class="muted" style="margin-top:3px; font-size:12.5px;">
-        Creatinin quy đổi: <b>${crMg.toFixed(2)} mg/dL</b> (${(crMg * 88.4).toFixed(0)} µmol/L) • Cân nặng: <b>${wt} kg</b>
-        ${bsa > 0 ? ` • BSA (Mosteller): <b>${bsa.toFixed(2)} m²</b>` : ` • <i>Nhập chiều cao (cm) để quy đổi eGFR theo BSA thật</i>`}
-      </div>
-    </div>
-  `;
-}
-
 function computeGraceAcsScore() {
-  const age = Number(document.getElementById("graceAge")?.value || 0);
-  const hr = Number(document.getElementById("graceHr")?.value || 0);
-  const sbp = Number(document.getElementById("graceSbp")?.value || 0);
-  const crRaw = Number(document.getElementById("graceCr")?.value || 0);
+  const age = numValOrNaN("graceAge");
+  const hr = numValOrNaN("graceHr");
+  const sbp = numValOrNaN("graceSbp");
+  const crRaw = numValOrNaN("graceCr");
+  const ready = !isNaN(age) && age > 0 && !isNaN(hr) && hr > 0 && !isNaN(sbp) && sbp > 0 && !isNaN(crRaw) && crRaw > 0;
   const crUnit = document.getElementById("graceCrUnit")?.value || "umol";
   const crMg = crUnit === "umol" ? (crRaw / 88.4) : crRaw;
 
@@ -911,13 +1519,17 @@ function computeGraceAcsScore() {
   else if (crMg >= 0.4) crPts = 4;
 
   const total = agePts + hrPts + sbpPts + crPts + killipPts + arrestPts + stPts + enzPts;
-  return { total, crMg, agePts, hrPts, sbpPts, crPts, killipPts, arrestPts, stPts, enzPts };
+  return { ready, total, crMg, agePts, hrPts, sbpPts, crPts, killipPts, arrestPts, stPts, enzPts };
 }
 
 function recalcGraceAcs() {
   const out = document.getElementById("graceCalcOutput");
   if (!out) return;
   const g = computeGraceAcsScore();
+  if (!g.ready) {
+    out.innerHTML = `<div class="muted">Nhập đầy đủ <b>Tuổi, Nhịp tim, HATT, Creatinin</b> để tính điểm GRACE ACS.</div>`;
+    return;
+  }
 
   let riskLabel = "Nguy cơ thấp (≤ 108)";
   let riskBadge = "badge-ok";
@@ -948,6 +1560,7 @@ function saveGraceAssessmentToPatient() {
   const pt = getCurrentPatient();
   if (!pt) return;
   const g = computeGraceAcsScore();
+  if (!g.ready) return alert("Vui lòng nhập đầy đủ Tuổi, Nhịp tim, HATT và Creatinin.");
   const isAbnormal = g.total > 108;
   const riskText = g.total > 140 ? "Nguy cơ cao (>140)" : (g.total >= 109 ? "Nguy cơ trung bình (109–140)" : "Nguy cơ thấp (≤108)");
   const now = new Date();
@@ -969,6 +1582,548 @@ function saveGraceAssessmentToPatient() {
   });
   saveDb(pt.id);
   showToast(`Đã lưu GRACE (${g.total} điểm) vào hồ sơ`);
+  closeModal();
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  if (uiState.activeSection === "tools") renderToolsSection(pt);
+}
+
+/* ---------------- WELLS DVT & WELLS PE MODALS ---------------- */
+const WELLS_DVT_ITEMS = [
+  { label: "Ung thư đang tiến triển (đang điều trị trong vòng 6 tháng hoặc chăm sóc giảm nhẹ)", pts: 1 },
+  { label: "Liệt, yếu chi dưới hoặc mới bó bột bất động chi dưới", pts: 1 },
+  { label: "Nằm bất động tại giường > 3 ngày hoặc đại phẫu trong vòng 12 tuần qua", pts: 1 },
+  { label: "Ấn đau khu trú dọc theo đường đi hệ tĩnh mạch sâu", pts: 1 },
+  { label: "Sưng phù toàn bộ một bên chân", pts: 1 },
+  { label: "Chu vi bắp chân sưng > 3 cm so với bên lành (đo dưới lồi củ chày 10 cm)", pts: 1 },
+  { label: "Phù ấn lõm khu trú ở chân có triệu chứng", pts: 1 },
+  { label: "Giãn tĩnh mạch nông tuần hoàn bàng hệ (không phải suy giãn tĩnh mạch mạn)", pts: 1 },
+  { label: "Tiền sử đã từng được chẩn đoán huyết khối tĩnh mạch sâu (DVT)", pts: 1 },
+  { label: "Có chẩn đoán khác có khả năng tương đương hoặc cao hơn DVT (-2 điểm)", pts: -2 }
+];
+
+function openWellsDvtModal() {
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
+  const prevAsm = pt ? getLatestAssessmentForTool(pt, "cv_wells_dvt_calc") : null;
+  const prevSet = new Set(prevAsm && Array.isArray(prevAsm.checkedIndices) ? prevAsm.checkedIndices : []);
+
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Thang điểm Wells DVT (Huyết khối tĩnh mạch sâu)</strong>
+        <div class="muted">${isScratchpad ? "Chế độ tính nháp" : "Phân tầng nguy cơ 2-tier & 3-tier"}</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div id="wellsDvtBox">
+      ${WELLS_DVT_ITEMS.map((it, idx) => `
+        <label class="check-item-row">
+          <input type="checkbox" class="wells-dvt-chk" data-idx="${idx}" data-pts="${it.pts}" ${prevSet.has(idx) ? "checked" : ""} onchange="recalcWellsDvt()" />
+          <span style="flex:1;">${it.label} <b>(${it.pts > 0 ? `+${it.pts}` : it.pts}đ)</b></span>
+        </label>
+      `).join("")}
+    </div>
+    <div id="wellsDvtOutput" class="calc-result-box"></div>
+    <div class="modal-footer-actions">
+      ${isScratchpad
+        ? `<button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>`
+        : (pt ? `<button type="button" class="btn-primary" style="flex:1;" onclick="saveWellsDvtToPatient()">Lưu Wells DVT vào hồ sơ</button>` : "")}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  recalcWellsDvt();
+}
+
+function recalcWellsDvt() {
+  const out = document.getElementById("wellsDvtOutput");
+  if (!out) return;
+  const chks = Array.from(document.querySelectorAll(".wells-dvt-chk"));
+  const score = chks.filter(c => c.checked).reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
+  const tier2 = score >= 2 ? "DVT có khả năng cao (≥ 2)" : "DVT ít khả năng (< 2)";
+  let tier3 = "Nguy cơ thấp (≤ 0)";
+  let badge = "badge-ok";
+  if (score >= 3) { tier3 = "Nguy cơ cao (≥ 3)"; badge = "badge-danger"; }
+  else if (score >= 1) { tier3 = "Nguy cơ trung bình (1–2)"; badge = "badge-warn"; }
+  const action = score >= 2
+    ? "Chỉ định siêu âm Doppler tĩnh mạch chi dưới ép tĩnh mạch ngay."
+    : "Định lượng D-dimer: nếu âm tính → loại trừ DVT; nếu dương tính → siêu âm Doppler.";
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong style="font-size:16px; color:#0b2545;">Điểm Wells DVT: ${score} điểm</strong>
+      <span class="badge ${badge}">${tier2} • ${tier3}</span>
+    </div>
+    <div style="margin-top:5px;">${action}</div>
+  `;
+}
+
+function saveWellsDvtToPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const chks = Array.from(document.querySelectorAll(".wells-dvt-chk"));
+  const checkedIndices = chks.filter(c => c.checked).map(c => Number(c.dataset.idx));
+  const score = chks.filter(c => c.checked).reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
+  const isAbnormal = score >= 2;
+  const now = new Date();
+  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "cv_wells_dvt_calc");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "cv_wells_dvt_calc",
+    toolName: "Wells DVT Score",
+    score,
+    maxScore: 9,
+    scoreText: `${score}đ`,
+    checkedIndices,
+    isAbnormal,
+    summary: `${score} điểm — ${score >= 2 ? "DVT có khả năng cao (≥2)" : "DVT ít khả năng (<2)"}`,
+    timestamp: ts
+  });
+  saveDb(pt.id);
+  showToast(`Đã lưu Wells DVT (${score}đ)`);
+  closeModal();
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  if (uiState.activeSection === "tools") renderToolsSection(pt);
+}
+
+const WELLS_PE_ITEMS = [
+  { label: "Dấu hiệu & triệu chứng lâm sàng của DVT (sưng đau bắp chân, ấn đau hệ TM sâu)", pts: 3 },
+  { label: "Thuyên tắc phổi (PE) là chẩn đoán khả dĩ nhất hoặc ít nhất tương đương các chẩn đoán khác", pts: 3 },
+  { label: "Nhịp tim > 100 lần/phút", pts: 1.5, autoKey: "hr100" },
+  { label: "Bất động ≥ 3 ngày hoặc phẫu thuật trong 4 tuần trước", pts: 1.5 },
+  { label: "Tiền sử đã được chẩn đoán PE hoặc DVT", pts: 1.5 },
+  { label: "Ho ra máu", pts: 1 },
+  { label: "Bệnh lý ác tính (đang điều trị trong 6 tháng qua hoặc chăm sóc giảm nhẹ)", pts: 1 }
+];
+
+function openWellsPeModal() {
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
+  const prevAsm = pt ? getLatestAssessmentForTool(pt, "cv_wells_pe_calc") : null;
+  const prevSet = new Set(prevAsm && Array.isArray(prevAsm.checkedIndices) ? prevAsm.checkedIndices : []);
+  const latestV = pt && pt.vitals_history && pt.vitals_history[0];
+  const autoHr100 = !!(pt && latestV && Number(latestV.hr || 0) > 100);
+
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Thang điểm Wells PE (Thuyên tắc phổi)</strong>
+        <div class="muted">${isScratchpad ? "Chế độ tính nháp" : "Phân tầng nguy cơ 2-tier & 3-tier"}</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div id="wellsPeBox">
+      ${WELLS_PE_ITEMS.map((it, idx) => {
+        const isChecked = prevSet.has(idx) || (it.autoKey === "hr100" && autoHr100);
+        return `
+          <label class="check-item-row">
+            <input type="checkbox" class="wells-pe-chk" data-idx="${idx}" data-pts="${it.pts}" ${isChecked ? "checked" : ""} onchange="recalcWellsPe()" />
+            <span style="flex:1;">${it.label} <b>(+${it.pts}đ)</b></span>
+          </label>
+        `;
+      }).join("")}
+    </div>
+    <div id="wellsPeOutput" class="calc-result-box"></div>
+    <div class="modal-footer-actions">
+      ${isScratchpad
+        ? `<button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>`
+        : (pt ? `<button type="button" class="btn-primary" style="flex:1;" onclick="saveWellsPeToPatient()">Lưu Wells PE vào hồ sơ</button>` : "")}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  recalcWellsPe();
+}
+
+function recalcWellsPe() {
+  const out = document.getElementById("wellsPeOutput");
+  if (!out) return;
+  const chks = Array.from(document.querySelectorAll(".wells-pe-chk"));
+  const score = chks.filter(c => c.checked).reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
+  const tier2 = score > 4 ? "PE có khả năng cao (> 4)" : "PE ít khả năng (≤ 4)";
+  let tier3 = "Nguy cơ thấp (< 2)";
+  let badge = "badge-ok";
+  if (score > 6) { tier3 = "Nguy cơ cao (> 6)"; badge = "badge-danger"; }
+  else if (score >= 2) { tier3 = "Nguy cơ trung bình (2–6)"; badge = "badge-warn"; }
+  const action = score > 4
+    ? "Chỉ định chụp CT mạch máu phổi (CTPA) xác định chẩn đoán."
+    : "Định lượng D-dimer (theo ngưỡng hiệu chỉnh tuổi nếu > 50 tuổi); nếu dương tính → CTPA.";
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong style="font-size:16px; color:#0b2545;">Điểm Wells PE: ${score} điểm</strong>
+      <span class="badge ${badge}">${tier2} • ${tier3}</span>
+    </div>
+    <div style="margin-top:5px;">${action}</div>
+  `;
+}
+
+function saveWellsPeToPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const chks = Array.from(document.querySelectorAll(".wells-pe-chk"));
+  const checkedIndices = chks.filter(c => c.checked).map(c => Number(c.dataset.idx));
+  const score = chks.filter(c => c.checked).reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
+  const isAbnormal = score > 4;
+  const now = new Date();
+  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "cv_wells_pe_calc");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "cv_wells_pe_calc",
+    toolName: "Wells PE Score",
+    score,
+    maxScore: 12.5,
+    scoreText: `${score}đ`,
+    checkedIndices,
+    isAbnormal,
+    summary: `${score} điểm — ${score > 4 ? "PE có khả năng cao (>4)" : "PE ít khả năng (≤4)"}`,
+    timestamp: ts
+  });
+  saveDb(pt.id);
+  showToast(`Đã lưu Wells PE (${score}đ)`);
+  closeModal();
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  if (uiState.activeSection === "tools") renderToolsSection(pt);
+}
+
+/* ---------------- MELD-Na MODAL ---------------- */
+function openMeldNaModal() {
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
+
+  const crLab = pt ? getPtLabVal(pt, "CR") : NaN;
+  const bilLab = pt ? getPtLabVal(pt, "BIL_T") : NaN;
+  const inrLab = pt ? getPtLabVal(pt, "INR") : NaN;
+  const naLab = pt ? getPtLabVal(pt, "NA") : NaN;
+
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Thang điểm MELD-Na (UNOS/OPTN 2016)</strong>
+        <div class="muted">${isScratchpad ? "Chế độ tính nháp" : "Tiên lượng tử vong 90 ngày ở bệnh nhân xơ gan"}</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Creatinin huyết thanh</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" step="0.01" id="meldCr" value="${!isNaN(crLab) ? crLab : ""}" placeholder="VD: 110" style="flex:1;" oninput="recalcMeldNa()" />
+          <select id="meldCrUnit" style="width:105px; flex-shrink:0;" onchange="recalcMeldNa()">
+            <option value="umol" selected>µmol/L</option>
+            <option value="mg">mg/dL</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label>Bilirubin toàn phần</label>
+        <div style="display:flex; gap:6px;">
+          <input type="number" step="0.01" id="meldBil" value="${!isNaN(bilLab) ? bilLab : ""}" placeholder="VD: 45" style="flex:1;" oninput="recalcMeldNa()" />
+          <select id="meldBilUnit" style="width:105px; flex-shrink:0;" onchange="recalcMeldNa()">
+            <option value="umol" selected>µmol/L</option>
+            <option value="mg">mg/dL</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label>INR</label>
+        <input type="number" step="0.01" id="meldInr" value="${!isNaN(inrLab) ? inrLab : ""}" placeholder="VD: 1.5" oninput="recalcMeldNa()" />
+      </div>
+      <div>
+        <label>Na+ máu (mmol/L)</label>
+        <input type="number" step="0.1" id="meldNa" value="${!isNaN(naLab) ? naLab : ""}" placeholder="VD: 132" oninput="recalcMeldNa()" />
+      </div>
+    </div>
+
+    <label class="check-item-row" style="margin-top:8px;">
+      <input type="checkbox" id="meldDialysis" onchange="recalcMeldNa()" />
+      <span>Đang lọc máu ≥ 2 lần/tuần hoặc lọc máu liên tục (CVVHD) 24h trong tuần qua (Creatinin mặc định 4.0 mg/dL)</span>
+    </label>
+
+    <div id="meldCalcOutput" class="calc-result-box"></div>
+
+    <div class="modal-footer-actions">
+      ${isScratchpad
+        ? `<button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>`
+        : (pt ? `<button type="button" class="btn-primary" style="flex:1;" onclick="saveMeldNaToPatient()">Lưu MELD-Na vào hồ sơ</button>` : "")}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  recalcMeldNa();
+  enhanceAllInputsWithClearAndSuggest(modal);
+}
+
+function computeMeldNaScore() {
+  const crRaw = numValOrNaN("meldCr");
+  const bilRaw = numValOrNaN("meldBil");
+  const inrRaw = numValOrNaN("meldInr");
+  const naRaw = numValOrNaN("meldNa");
+  const dialysis = !!document.getElementById("meldDialysis")?.checked;
+  const ready = !isNaN(crRaw) && crRaw > 0 && !isNaN(bilRaw) && bilRaw > 0 && !isNaN(inrRaw) && inrRaw > 0 && !isNaN(naRaw) && naRaw > 0;
+  if (!ready) return { ready: false };
+
+  const crUnit = document.getElementById("meldCrUnit")?.value || "umol";
+  const bilUnit = document.getElementById("meldBilUnit")?.value || "umol";
+  let cr = crUnit === "umol" ? (crRaw / 88.4) : crRaw;
+  let bil = bilUnit === "umol" ? (bilRaw / 17.1) : bilRaw;
+  let inr = inrRaw;
+
+  if (cr < 1.0) cr = 1.0;
+  if (bil < 1.0) bil = 1.0;
+  if (inr < 1.0) inr = 1.0;
+  if (dialysis || cr > 4.0) cr = 4.0;
+
+  const meldI = Math.round(10 * (0.957 * Math.log(cr) + 0.378 * Math.log(bil) + 1.120 * Math.log(inr) + 0.643));
+  let meldNa = meldI;
+  if (meldI > 11) {
+    const naClamped = Math.min(137, Math.max(125, naRaw));
+    meldNa = Math.round(meldI + 1.32 * (137 - naClamped) - 0.033 * meldI * (137 - naClamped));
+  }
+  meldNa = Math.min(40, Math.max(6, meldNa));
+  return { ready: true, meldI, meldNa, cr, bil, inr };
+}
+
+function recalcMeldNa() {
+  const out = document.getElementById("meldCalcOutput");
+  if (!out) return;
+  const m = computeMeldNaScore();
+  if (!m.ready) {
+    out.innerHTML = `<div class="muted">Nhập đủ <b>Creatinin, Bilirubin, INR, Na+</b> để tính điểm MELD-Na.</div>`;
+    return;
+  }
+
+  let mort = "~1.9%";
+  let badge = "badge-ok";
+  if (m.meldNa >= 40) { mort = "~71.3%"; badge = "badge-danger"; }
+  else if (m.meldNa >= 30) { mort = "~52.6%"; badge = "badge-danger"; }
+  else if (m.meldNa >= 20) { mort = "~19.6%"; badge = "badge-warn"; }
+  else if (m.meldNa >= 10) { mort = "~6.0%"; badge = "badge-warn"; }
+
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong style="font-size:16px; color:#0b2545;">MELD-Na: ${m.meldNa} điểm (MELD gốc: ${m.meldI})</strong>
+      <span class="badge ${badge}">Tử vong 90 ngày ước tính: ${mort}</span>
+    </div>
+    <div class="muted" style="margin-top:4px; font-size:12px;">
+      Giá trị chuẩn hóa: Cr ${m.cr.toFixed(2)} mg/dL • Bil ${m.bil.toFixed(2)} mg/dL • INR ${m.inr.toFixed(2)}.
+    </div>
+  `;
+}
+
+function saveMeldNaToPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const m = computeMeldNaScore();
+  if (!m.ready) return alert("Vui lòng nhập đầy đủ Creatinin, Bilirubin, INR và Na+.");
+  const isAbnormal = m.meldNa >= 15;
+  const now = new Date();
+  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "gi_meld_na_calc");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "gi_meld_na_calc",
+    toolName: "MELD-Na Score",
+    score: m.meldNa,
+    maxScore: 40,
+    scoreText: `${m.meldNa}đ`,
+    checkedIndices: [],
+    isAbnormal,
+    summary: `MELD-Na ${m.meldNa} điểm (MELD gốc ${m.meldI})`,
+    timestamp: ts
+  });
+  saveDb(pt.id);
+  showToast(`Đã lưu MELD-Na (${m.meldNa} điểm)`);
+  closeModal();
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  if (uiState.activeSection === "tools") renderToolsSection(pt);
+}
+
+/* ---------------- SOFA SCORE (SEPSIS-3) MODAL ---------------- */
+function openSofaModal() {
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
+  const latestV = pt && pt.vitals_history && pt.vitals_history[0];
+
+  const pltLab = pt ? getPtLabVal(pt, "PLT") : NaN;
+  const bilLab = pt ? getPtLabVal(pt, "BIL_T") : NaN;
+  const crLab = pt ? getPtLabVal(pt, "CR") : NaN;
+  const sbpVal = latestV && latestV.sbp ? Number(latestV.sbp) : NaN;
+  const dbpVal = latestV && latestV.dbp ? Number(latestV.dbp) : NaN;
+  const mapAuto = (!isNaN(sbpVal) && !isNaN(dbpVal) && sbpVal > 0 && dbpVal > 0) ? ((sbpVal + 2 * dbpVal) / 3) : NaN;
+
+  let defCv = "0";
+  if (!isNaN(mapAuto) && mapAuto < 70) defCv = "1";
+
+  let defPlt = "";
+  if (!isNaN(pltLab)) {
+    if (pltLab < 20) defPlt = "4";
+    else if (pltLab < 50) defPlt = "3";
+    else if (pltLab < 100) defPlt = "2";
+    else if (pltLab < 150) defPlt = "1";
+    else defPlt = "0";
+  }
+
+  let defBil = "";
+  if (!isNaN(bilLab)) {
+    if (bilLab > 204) defBil = "4";
+    else if (bilLab >= 102) defBil = "3";
+    else if (bilLab >= 33) defBil = "2";
+    else if (bilLab >= 20) defBil = "1";
+    else defBil = "0";
+  }
+
+  let defCr = "";
+  if (!isNaN(crLab)) {
+    if (crLab > 440) defCr = "4";
+    else if (crLab >= 300) defCr = "3";
+    else if (crLab >= 171) defCr = "2";
+    else if (crLab >= 110) defCr = "1";
+    else defCr = "0";
+  }
+
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Thang điểm SOFA (Sepsis-3)</strong>
+        <div class="muted">${isScratchpad ? "Chế độ tính nháp" : "Đánh giá suy đa tạng & tiêu chuẩn Nhiễm khuẩn huyết"}</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div>
+        <label>1. Hô hấp (PaO2/FiO2, mmHg)</label>
+        <select id="sofaResp" onchange="recalcSofa()">
+          <option value="0">≥ 400 (0đ)</option>
+          <option value="1">&lt; 400 (1đ)</option>
+          <option value="2">&lt; 300 (2đ)</option>
+          <option value="3">&lt; 200 kèm hỗ trợ hô hấp (3đ)</option>
+          <option value="4">&lt; 100 kèm hỗ trợ hô hấp (4đ)</option>
+        </select>
+      </div>
+      <div>
+        <label>2. Đông máu — Tiểu cầu (×10³/µL hoặc G/L) ${!isNaN(pltLab) ? `• HS: ${pltLab}` : ""}</label>
+        <select id="sofaCoag" onchange="recalcSofa()">
+          <option value="0" ${defPlt === "0" ? "selected" : ""}>≥ 150 (0đ)</option>
+          <option value="1" ${defPlt === "1" ? "selected" : ""}>&lt; 150 (1đ)</option>
+          <option value="2" ${defPlt === "2" ? "selected" : ""}>&lt; 100 (2đ)</option>
+          <option value="3" ${defPlt === "3" ? "selected" : ""}>&lt; 50 (3đ)</option>
+          <option value="4" ${defPlt === "4" ? "selected" : ""}>&lt; 20 (4đ)</option>
+        </select>
+      </div>
+      <div>
+        <label>3. Gan — Bilirubin toàn phần (µmol/L | mg/dL) ${!isNaN(bilLab) ? `• HS: ${bilLab}` : ""}</label>
+        <select id="sofaLiver" onchange="recalcSofa()">
+          <option value="0" ${defBil === "0" ? "selected" : ""}>&lt; 20 µmol/L (&lt; 1.2 mg/dL) (0đ)</option>
+          <option value="1" ${defBil === "1" ? "selected" : ""}>20–32 µmol/L (1.2–1.9 mg/dL) (1đ)</option>
+          <option value="2" ${defBil === "2" ? "selected" : ""}>33–101 µmol/L (2.0–5.9 mg/dL) (2đ)</option>
+          <option value="3" ${defBil === "3" ? "selected" : ""}>102–204 µmol/L (6.0–11.9 mg/dL) (3đ)</option>
+          <option value="4" ${defBil === "4" ? "selected" : ""}>&gt; 204 µmol/L (≥ 12.0 mg/dL) (4đ)</option>
+        </select>
+      </div>
+      <div>
+        <label>4. Tim mạch (MAP &amp; Vận mạch µg/kg/phút) ${!isNaN(mapAuto) ? `• MAP HS: ${mapAuto.toFixed(0)} mmHg` : ""}</label>
+        <select id="sofaCv" onchange="recalcSofa()">
+          <option value="0" ${defCv === "0" ? "selected" : ""}>MAP ≥ 70 mmHg (0đ)</option>
+          <option value="1" ${defCv === "1" ? "selected" : ""}>MAP &lt; 70 mmHg (1đ)</option>
+          <option value="2">Dopamine ≤ 5 hoặc Dobutamine bất kỳ liều (2đ)</option>
+          <option value="3">Dopamine 5.1–15 hoặc Epinephrine ≤ 0.1 hoặc Norepinephrine ≤ 0.1 (3đ)</option>
+          <option value="4">Dopamine &gt; 15 hoặc Epinephrine &gt; 0.1 hoặc Norepinephrine &gt; 0.1 (4đ)</option>
+        </select>
+      </div>
+      <div>
+        <label>5. Thần kinh — Thang điểm Glasgow (GCS)</label>
+        <select id="sofaCns" onchange="recalcSofa()">
+          <option value="0">15 điểm (0đ)</option>
+          <option value="1">13–14 điểm (1đ)</option>
+          <option value="2">10–12 điểm (2đ)</option>
+          <option value="3">6–9 điểm (3đ)</option>
+          <option value="4">&lt; 6 điểm (4đ)</option>
+        </select>
+      </div>
+      <div>
+        <label>6. Thận — Creatinin (µmol/L | mg/dL) hoặc Nước tiểu ${!isNaN(crLab) ? `• HS: ${crLab}` : ""}</label>
+        <select id="sofaRenal" onchange="recalcSofa()">
+          <option value="0" ${defCr === "0" ? "selected" : ""}>&lt; 110 µmol/L (&lt; 1.2 mg/dL) (0đ)</option>
+          <option value="1" ${defCr === "1" ? "selected" : ""}>110–170 µmol/L (1.2–1.9 mg/dL) (1đ)</option>
+          <option value="2" ${defCr === "2" ? "selected" : ""}>171–299 µmol/L (2.0–3.4 mg/dL) (2đ)</option>
+          <option value="3" ${defCr === "3" ? "selected" : ""}>300–440 µmol/L (3.5–4.9) hoặc Nước tiểu &lt; 500 mL/24h (3đ)</option>
+          <option value="4" ${defCr === "4" ? "selected" : ""}>&gt; 440 µmol/L (≥ 5.0) hoặc Nước tiểu &lt; 200 mL/24h (4đ)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="sofaCalcOutput" class="calc-result-box"></div>
+
+    <div class="modal-footer-actions">
+      ${isScratchpad
+        ? `<button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>`
+        : (pt ? `<button type="button" class="btn-primary" style="flex:1;" onclick="saveSofaToPatient()">Lưu SOFA vào hồ sơ</button>` : "")}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  recalcSofa();
+}
+
+function getSofaTotal() {
+  const ids = ["sofaResp", "sofaCoag", "sofaLiver", "sofaCv", "sofaCns", "sofaRenal"];
+  return ids.reduce((s, id) => s + Number(document.getElementById(id)?.value || 0), 0);
+}
+
+function recalcSofa() {
+  const out = document.getElementById("sofaCalcOutput");
+  if (!out) return;
+  const total = getSofaTotal();
+  const badge = total >= 2
+    ? `<span class="badge badge-danger">SOFA ≥ 2 — Đủ tiêu chuẩn rối loạn tạng (Sepsis-3)</span>`
+    : `<span class="badge badge-ok">SOFA &lt; 2</span>`;
+  out.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <strong style="font-size:16px; color:#0b2545;">Tổng điểm SOFA: ${total} / 24 điểm</strong>
+      ${badge}
+    </div>
+  `;
+}
+
+function saveSofaToPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const total = getSofaTotal();
+  const isAbnormal = total >= 2;
+  const now = new Date();
+  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "icu_sofa_calc");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "icu_sofa_calc",
+    toolName: "SOFA Score (Sepsis-3)",
+    score: total,
+    maxScore: 24,
+    scoreText: `${total}đ`,
+    checkedIndices: [],
+    isAbnormal,
+    summary: `SOFA ${total}/24 điểm — ${isAbnormal ? "Rối loạn chức năng cơ quan (≥2)" : "Dưới ngưỡng Sepsis-3"}`,
+    timestamp: ts
+  });
+  saveDb(pt.id);
+  showToast(`Đã lưu SOFA (${total} điểm)`);
   closeModal();
   if (uiState.activeSection === "overview") renderOverviewSection(pt);
   if (uiState.activeSection === "tools") renderToolsSection(pt);
