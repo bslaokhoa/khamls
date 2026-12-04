@@ -1278,6 +1278,14 @@ function handleOrderInputKeydown(e, field) {
   e.stopPropagation();
   document.querySelectorAll(".ac-menu.open").forEach(m => m.classList.remove("open"));
 
+  const drugVal = (document.getElementById("rxDrugName")?.value || "").trim();
+  const doseVal = (document.getElementById("rxDoseInput")?.value || "").trim();
+
+  if (field === "dose" || (drugVal && doseVal)) {
+    addMedicationOrder();
+    return;
+  }
+
   if (field === "drug") {
     const routeEl = document.getElementById("rxRoute");
     if (routeEl) {
@@ -1287,8 +1295,6 @@ function handleOrderInputKeydown(e, field) {
   } else if (field === "route") {
     const doseEl = document.getElementById("rxDoseInput");
     if (doseEl) doseEl.focus();
-  } else if (field === "dose") {
-    addMedicationOrder();
   }
 }
 

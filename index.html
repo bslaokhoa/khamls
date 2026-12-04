@@ -36,8 +36,8 @@
     <!-- WARD LIST / ARCHIVE -->
     <aside class="ward-pane">
       <div class="tab-bar tab-bar-3">
-        <button id="tabActiveWard" class="active" onclick="switchWardTab('active')">Đang điều trị (<span id="activeCount">0</span>)</button>
-        <button id="tabArchiveWard" onclick="switchWardTab('archived')">Lưu trữ (<span id="archiveCount">0</span>)</button>
+        <button id="tabActiveWard" class="active" onclick="switchWardTab('active')"><span>Đang điều trị</span><span class="ward-tab-count">(<span id="activeCount">0</span>)</span></button>
+        <button id="tabArchiveWard" onclick="switchWardTab('archived')"><span>Lưu trữ</span><span class="ward-tab-count">(<span id="archiveCount">0</span>)</span></button>
         <button id="tabToolsWard" type="button" onclick="openStandaloneToolsModal()">🛠 Công cụ</button>
       </div>
 
@@ -382,7 +382,7 @@
                 placeholder="Tìm nhanh tên xét nghiệm, nhóm (sinh hóa, huyết học, khí máu...), trị số hoặc 'bất thường'..."
                 oninput="uiState.labSearchQuery = this.value; renderLabsByDateList(getCurrentPatient(), document.getElementById('labDateFilterSelect')?.value || 'all');" />
             </div>
-            <div class="muted" style="margin-bottom:8px;">Chạm hoặc nhấn giữ vào từng chỉ số để xem biểu đồ diễn tiến. Bấm ✎ để sửa, × để xóa.</div>
+            <div class="muted" style="margin-bottom:8px;">Chạm hoặc nhấn giữ vào từng chỉ số để xem biểu đồ diễn tiến. Chạm 2 lần (double tap/click) để sửa hoặc xóa.</div>
             <div id="labsByDateContainer"></div>
           </div>
         </section>
@@ -423,7 +423,7 @@
                   </div>
                 </div>
                 <div>
-                  <label>3. Liều dùng (Enter để thêm)</label>
+                  <label>3. Liều dùng (Enter để lưu)</label>
                   <div class="ac-wrap">
                     <input type="text" id="rxDoseInput" data-sug-ctx="rx_dose" enterkeyhint="done"
                       placeholder="VD: 1 viên x 2 lần/ngày..."
@@ -432,6 +432,10 @@
                       onkeydown="handleOrderInputKeydown(event, 'dose')" />
                   </div>
                 </div>
+              </div>
+
+              <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+                <button type="button" class="btn-primary" style="width:100%;" onclick="addMedicationOrder()">+ Thêm thuốc vào đơn</button>
               </div>
             </div>
 

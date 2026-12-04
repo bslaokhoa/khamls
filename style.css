@@ -1347,9 +1347,15 @@
       word-break: break-word;
       overflow-wrap: anywhere;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
+      gap: 2px 4px;
       text-align: center;
+    }
+    .ward-tab-count {
+      white-space: nowrap;
+      display: inline-block;
     }
 
     .hist-item-list {
@@ -1404,4 +1410,29 @@
       -webkit-touch-callout: none;
       cursor: pointer;
       transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    /* Mobile keyboard push-up & autocomplete visibility */
+    .ac-wrap input,
+    .ac-wrap textarea {
+      scroll-margin-top: 76px;
+    }
+    .ac-menu.ac-flip-up {
+      top: auto !important;
+      bottom: calc(100% + 4px) !important;
+    }
+    @media (max-width: 899px) {
+      #sec-orders,
+      #sec-intake,
+      #sec-round {
+        padding-bottom: 220px;
+      }
+    }
+
+    /* Hide inline '+ Lưu' suggestion button inside Đơn thuốc inputs */
+    #sec-orders .field-save-sug-btn {
+      display: none !important;
+    }
+    #sec-orders .clearable-field-wrap.has-inline-save > input {
+      padding-right: 34px !important;
     }

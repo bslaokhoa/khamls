@@ -1182,10 +1182,8 @@ function renderLabsByDateList(pt, filterDate) {
       return `<td>` + dayItems.map(item => {
         const abn = isLabAbnormal(item);
         return `
-          <div class="cls-cell-item ${abn ? "abnormal" : ""}" data-longpress-key="${item.code}" data-allow-tap="true" style="display:inline-flex; align-items:center; gap:3px; padding:2px 5px; border-radius:6px; margin:1px; background:${abn ? "#fef2f2" : "#f1f5f9"}; border:1px solid ${abn ? "#fca5a5" : "#cbd5e1"}; cursor:pointer;" title="Nhấn giữ để xem biểu đồ">
+          <div class="cls-cell-item ${abn ? "abnormal" : ""}" data-lab-id="${item.id}" data-longpress-key="${item.code}" data-allow-tap="true" style="display:inline-flex; align-items:center; gap:3px; padding:3px 7px; border-radius:6px; margin:1px; background:${abn ? "#fef2f2" : "#f1f5f9"}; border:1px solid ${abn ? "#fca5a5" : "#cbd5e1"}; cursor:pointer; user-select:none; -webkit-user-select:none;" title="Nhấn giữ để xem biểu đồ • Chạm 2 lần để sửa hoặc xóa">
             <strong style="color:${abn ? "#dc2626" : "#0f172a"};">${escapeHtml(item.value)}</strong>
-            <button type="button" class="btn-xs" style="min-height:20px; padding:0 4px; font-size:10px;" onclick="event.stopPropagation(); openEditLabModal('${item.id}')" title="Sửa">✎</button>
-            <button type="button" class="btn-xs" style="min-height:20px; padding:0 4px; font-size:10px;" onclick="event.stopPropagation(); deleteLabEntry('${item.id}')" title="Xóa">×</button>
           </div>
         `;
       }).join("") + `</td>`;
@@ -1216,6 +1214,39 @@ function renderLabsByDateList(pt, filterDate) {
   `;
 
   bindLongPressHandlers(container, openSingleLabTrendModal);
+  bindLabCellDoubleTapHandlers(container);
+}
+
+function bindLabCellDoubleTapHandlers(container) {
+  if (!container) return;
+  let lastTapTime = 0;
+  let lastTapId = null;
+
+  container.querySelectorAll(".cls-cell-item").forEach(cell => {
+    const labId = cell.dataset.labId;
+    if (!labId) return;
+
+    cell.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditLabModal(labId);
+    });
+
+    cell.addEventListener("pointerup", (e) => {
+      if (e.pointerType === "mouse") return;
+      const now = Date.now();
+      if (lastTapId === labId && (now - lastTapTime) < 340) {
+        e.preventDefault();
+        e.stopPropagation();
+        lastTapTime = 0;
+        lastTapId = null;
+        openEditLabModal(labId);
+      } else {
+        lastTapTime = now;
+        lastTapId = labId;
+      }
+    });
+  });
 }
 
 /* ==========================================================================
@@ -1714,3 +1745,137 @@ renderWardList();
 renderPatientWorkspace();
 enhanceAllInputsWithClearAndSuggest();
 startRealtimeTwoWaySyncLoop();
+
+/* ==========================================================================
+   21. MOBILE KEYBOARD VIEWPORT PUSH & GLOBAL ENTER-TO-SAVE (BỆNH ÁN / ĐI BUỒNG)
+   ========================================================================== */
+function adjustAcMenuAboveKeyboard(targetEl) {
+  if (!targetEl || !targetEl.closest) return;
+  const wrap = targetEl.closest(".ac-wrap");
+  if (!wrap) return;
+  const menu = wrap.querySelector(".ac-menu.open");
+  if (!menu) return;
+
+  const vv = window.visualViewport;
+  const vpHeight = vv ? vv.height : window.innerHeight;
+  const vpTop = vv ? vv.offsetTop : 0;
+  const rect = targetEl.getBoundingClientRect();
+
+  const spaceBelow = (vpTop + vpHeight) - rect.bottom - 12;
+  const spaceAbove = rect.top - vpTop - 72;
+
+  menu.classList.remove("ac-flip-up");
+  const listEl = menu.querySelector(".ac-scroll-list");
+
+  if (spaceBelow < 150 && spaceAbove > spaceBelow) {
+    menu.classList.add("ac-flip-up");
+    const maxH = Math.max(120, Math.min(250, spaceAbove));
+    menu.style.maxHeight = maxH + "px";
+    if (listEl) listEl.style.maxHeight = Math.max(84, maxH - 36) + "px";
+  } else {
+    const maxH = Math.max(120, Math.min(260, spaceBelow));
+    menu.style.maxHeight = maxH + "px";
+    if (listEl) listEl.style.maxHeight = Math.max(84, maxH - 36) + "px";
+  }
+}
+
+function pushFocusedInputForMobileKeyboard(el) {
+  if (!el || window.innerWidth >= 900) return;
+  setTimeout(() => {
+    try {
+      const vv = window.visualViewport;
+      const vpHeight = vv ? vv.height : window.innerHeight;
+      const rect = el.getBoundingClientRect();
+      const topbarH = 68;
+      // Đẩy ô đang nhập lên gần phía trên vùng nhìn thấy để chừa chỗ cho danh sách gợi ý bên dưới
+      if (rect.top < topbarH || rect.bottom > vpHeight - 170) {
+        const delta = rect.top - topbarH - 8;
+        window.scrollBy({ top: delta, behavior: "smooth" });
+      }
+      setTimeout(() => adjustAcMenuAboveKeyboard(el), 160);
+    } catch (_) {}
+  }, 240);
+}
+
+function initMobileKeyboardViewportPush() {
+  if (window.__mobileKbPushBound) return;
+  window.__mobileKbPushBound = true;
+
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (!el || !el.matches("input, textarea, select")) return;
+    pushFocusedInputForMobileKeyboard(el);
+    setTimeout(() => adjustAcMenuAboveKeyboard(el), 60);
+  });
+
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el && el.closest && el.closest(".ac-wrap")) {
+      setTimeout(() => adjustAcMenuAboveKeyboard(el), 30);
+    }
+  });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => {
+      const active = document.activeElement;
+      if (active && active.matches && active.matches("input, textarea")) {
+        pushFocusedInputForMobileKeyboard(active);
+      }
+    });
+  }
+}
+
+function initGlobalSectionEnterSave() {
+  if (window.__globalSectionEnterBound) return;
+  window.__globalSectionEnterBound = true;
+
+  const specializedIds = new Set([
+    "historyQuickDxInput",
+    "intakeSingleDxInput",
+    "roundSingleDxInput",
+    "rndAdmSymInput",
+    "rndAdmSymDetailInput"
+  ]);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.keyCode !== 13) return;
+    const el = e.target;
+    if (!el || !el.matches("input, textarea")) return;
+    if (el.tagName === "TEXTAREA" && e.shiftKey) return;
+
+    const inIntake = Boolean(el.closest("#sec-intake"));
+    const inRound = Boolean(el.closest("#sec-round"));
+    if (!inIntake && !inRound) return;
+
+    // Bỏ qua các ô đã có handler Enter chuyên biệt (thêm chẩn đoán, thêm triệu chứng, thêm tiền sử, sửa chi tiết...)
+    if (specializedIds.has(el.id)) return;
+    if (
+      el.id.startsWith("organQuick_") ||
+      el.id.startsWith("rndOrganQuick_") ||
+      el.id.startsWith("histEditName_") ||
+      el.id.startsWith("histEditExtra_") ||
+      el.id.startsWith("rndSymInlineDetail_") ||
+      el.className.includes("hist-edit-field-")
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+    document.querySelectorAll(".ac-menu.open").forEach(m => m.classList.remove("open"));
+
+    const sugCtx = el.dataset.sugCtx || "";
+    if (inIntake) {
+      if (el.id && el.id.startsWith("func") && typeof saveSingleIntakeFunctionalField === "function") {
+        saveSingleIntakeFunctionalField(el, sugCtx);
+      } else {
+        saveAllIntakeExamSilently(el, sugCtx);
+      }
+    } else if (inRound) {
+      saveRoundInlineFieldOnEnter(el, sugCtx);
+    }
+  });
+}
+
+initMobileKeyboardViewportPush();
+initGlobalSectionEnterSave();
