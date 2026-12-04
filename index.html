@@ -1,687 +1,688 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
- <meta charset="UTF-8" />
- <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
- <meta name="theme-color" content="#0b2545" />
- <meta name="apple-mobile-web-app-capable" content="yes" />
- <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
- <title>Khám Lâm Sàng Bs Phước — Version 10.4</title>
- <link rel="manifest" href="manifest.json" />
- <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2545" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Khám Lâm Sàng Bs Phước — Version 10.4</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 <!-- TOP BAR WITH UNDO / REDO -->
- <header class="topbar">
- <div class="brand-title">Khám Lâm Sàng Bs Phước</div>
- <div class="top-actions" id="topActionsBar">
- <button id="btnToggleWardPane" class="btn-ghost-light btn-sm desktop-ward-toggle" onclick="toggleWardPane()" title="Ẩn/Hiện danh sách bệnh nhân">☰ Ẩn DS</button>
- <button class="btn-primary btn-sm" onclick="openNewPatientModal()">+ Tiếp nhận</button>
- <button id="btnAuthLogin" class="btn-ghost-light btn-sm" onclick="openFirebaseAuthModal()" title="Đăng nhập tài khoản Firebase">🔐 Đăng nhập</button>
- <span id="authUserBadge" class="auth-user-pill" style="display:none; cursor:pointer;" onclick="openFirebaseAuthModal()" title=""></span>
- <button id="btnUndo" class="btn-ghost-light btn-sm" onclick="performUndo()" disabled title="Hoàn tác (Undo)">↶ Undo</button>
- <button id="btnRedo" class="btn-ghost-light btn-sm" onclick="performRedo()" disabled title="Làm lại (Redo)">↷ Redo</button>
- <button class="btn-ghost-light btn-sm" onclick="openSyncModal()">
- <span id="syncDot" class="sync-dot"></span>
- <span id="syncLabel">Offline</span>
- </button>
- <button class="btn-ghost-light btn-sm" onclick="exportBackupJson()" title="Tải toàn bộ bệnh án xuống (JSON)">⬇ Tải bệnh án</button>
- <button class="btn-ghost-light btn-sm" onclick="downloadCurrentRulePack()" title="Tải toàn bộ dữ liệu nền gợi ý xuống (JSON)">⬇ Dữ liệu nền</button>
- <button class="btn-ghost-light btn-sm" onclick="openRuleImportModal()">Nạp JSON</button>
- </div>
- </header>
+  <header class="topbar">
+    <div class="brand-title">Khám Lâm Sàng Bs Phước</div>
+    <div class="top-actions" id="topActionsBar">
+      <button id="btnToggleWardPane" class="btn-ghost-light btn-sm desktop-ward-toggle" onclick="toggleWardPane()" title="Ẩn/Hiện danh sách bệnh nhân">☰ Ẩn DS</button>
+      <button class="btn-primary btn-sm" onclick="openNewPatientModal()">+ Tiếp nhận</button>
+      <button id="btnAuthLogin" class="btn-ghost-light btn-sm" onclick="openFirebaseAuthModal()" title="Đăng nhập tài khoản Firebase">🔐 Đăng nhập</button>
+      <span id="authUserBadge" class="auth-user-pill" style="display:none; cursor:pointer;" onclick="openFirebaseAuthModal()" title=""></span>
+      <button id="btnUndo" class="btn-ghost-light btn-sm" onclick="performUndo()" disabled title="Hoàn tác (Undo)">↶ Undo</button>
+      <button id="btnRedo" class="btn-ghost-light btn-sm" onclick="performRedo()" disabled title="Làm lại (Redo)">↷ Redo</button>
+      <button class="btn-ghost-light btn-sm" onclick="openSyncModal()">
+        <span id="syncDot" class="sync-dot"></span>
+        <span id="syncLabel">Offline</span>
+      </button>
+      <button class="btn-ghost-light btn-sm" onclick="exportBackupJson()" title="Tải toàn bộ bệnh án xuống (JSON)">⬇ Tải bệnh án</button>
+      <button class="btn-ghost-light btn-sm" onclick="downloadCurrentRulePack()" title="Tải toàn bộ dữ liệu nền gợi ý xuống (JSON)">⬇ Dữ liệu nền</button>
+      <button class="btn-ghost-light btn-sm" onclick="openRuleImportModal()">Nạp JSON</button>
+    </div>
+  </header>
 
- <!-- MAIN SHELL -->
- <div id="appShell" class="app-shell">
- <!-- WARD LIST / ARCHIVE -->
- <aside class="ward-pane">
- <div class="tab-bar tab-bar-3">
- <button id="tabActiveWard" class="active" onclick="switchWardTab('active')">Đang điều trị (<span id="activeCount">0</span>)</button>
- <button id="tabArchiveWard" onclick="switchWardTab('archived')">Lưu trữ (<span id="archiveCount">0</span>)</button>
- <button id="tabToolsWard" type="button" onclick="openStandaloneToolsModal()">🛠 Công cụ</button>
- </div>
+  <!-- MAIN SHELL -->
+  <div id="appShell" class="app-shell">
+    <!-- WARD LIST / ARCHIVE -->
+    <aside class="ward-pane">
+      <div class="tab-bar tab-bar-3">
+        <button id="tabActiveWard" class="active" onclick="switchWardTab('active')">Đang điều trị (<span id="activeCount">0</span>)</button>
+        <button id="tabArchiveWard" onclick="switchWardTab('archived')">Lưu trữ (<span id="archiveCount">0</span>)</button>
+        <button id="tabToolsWard" type="button" onclick="openStandaloneToolsModal()">🛠 Công cụ</button>
+      </div>
 
- <input type="text" id="searchInput" placeholder="Tìm buồng, giường, tên, chẩn đoán..." oninput="renderWardList()" />
+      <input type="text" id="searchInput" placeholder="Tìm buồng, giường, tên, chẩn đoán..." oninput="renderWardList()" />
 
- <div id="wardFilterChips" class="filter-chips">
- <span class="chip active" data-filter="all" onclick="setWardFilter('all', this)">Tất cả</span>
- <span class="chip" data-filter="high" onclick="setWardFilter('high', this)">Theo dõi sát</span>
- <span class="chip" data-filter="pending_sync" onclick="setWardFilter('pending_sync', this)">Chờ đồng bộ</span>
- </div>
+      <div id="wardFilterChips" class="filter-chips">
+        <span class="chip active" data-filter="all" onclick="setWardFilter('all', this)">Tất cả</span>
+        <span class="chip" data-filter="high" onclick="setWardFilter('high', this)">Theo dõi sát</span>
+        <span class="chip" data-filter="pending_sync" onclick="setWardFilter('pending_sync', this)">Chờ đồng bộ</span>
+      </div>
 
- <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
- <span class="muted" style="font-size:12px;">Chạm hồ sơ để mở bệnh án</span>
- <button class="btn-xs btn-danger" onclick="deleteAllPatientsWithConfirm()" title="Xóa toàn bộ hồ sơ bệnh nhân">Xóa toàn bộ hồ sơ</button>
- </div>
- <div id="wardListContainer"></div>
- </aside>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span class="muted" style="font-size:12px;">Chạm hồ sơ để mở bệnh án</span>
+        <button class="btn-xs btn-danger" onclick="deleteAllPatientsWithConfirm()" title="Xóa toàn bộ hồ sơ bệnh nhân">Xóa toàn bộ hồ sơ</button>
+      </div>
+      <div id="wardListContainer"></div>
+    </aside>
 
- <!-- PATIENT WORKSPACE -->
- <main id="detailPane" class="detail-pane">
- <div id="emptyDetailState" class="card" style="text-align:center; padding:32px 16px;">
- <h3 style="margin:0 0 6px;">Chọn bệnh nhân từ danh sách buồng</h3>
- <p class="muted" style="margin:0 0 14px;">Hoặc bấm <b>+ Tiếp nhận</b> để tạo hồ sơ nội trú mới, hoặc mở <b>Kho gợi ý</b> để quản lý danh mục gợi ý.</p>
- <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
- <button class="btn-primary" onclick="openNewPatientModal()">+ Tiếp nhận bệnh nhân</button>
- <button onclick="openStandaloneRepositoryModal()">📦 Mở Kho gợi ý</button>
- </div>
- </div>
+    <!-- PATIENT WORKSPACE -->
+    <main id="detailPane" class="detail-pane">
+      <div id="emptyDetailState" class="card" style="text-align:center; padding:32px 16px;">
+        <h3 style="margin:0 0 6px;">Chọn bệnh nhân từ danh sách buồng</h3>
+        <p class="muted" style="margin:0 0 14px;">Hoặc bấm <b>+ Tiếp nhận</b> để tạo hồ sơ nội trú mới, hoặc mở <b>Kho gợi ý</b> để quản lý danh mục gợi ý.</p>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="openNewPatientModal()">+ Tiếp nhận bệnh nhân</button>
+          <button onclick="openStandaloneRepositoryModal()">📦 Mở Kho gợi ý</button>
+        </div>
+      </div>
 
- <div id="patientWorkspace" style="display:none;">
- <!-- Patient Header -->
- <div class="pt-header-card">
- <div class="pt-header-top">
- <div style="flex:1; min-width:0;">
- <button class="btn-sm mobile-back-btn" style="margin-bottom:8px; width:100%; justify-content:flex-start;" onclick="closeMobileDetail()">← Quay lại danh sách buồng</button>
- <button type="button" class="btn-xs desktop-show-ward-btn" style="margin-bottom:6px;" onclick="toggleWardPane(false)">☰ Hiện danh sách bệnh nhân</button>
- <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
- <span id="ptRoomBadge" class="badge badge-primary"></span>
- <strong id="ptTitleName" style="font-size:17px;"></strong>
- <span id="ptAcuityBadge" class="badge"></span>
- </div>
+      <div id="patientWorkspace" style="display:none;">
+        <!-- Patient Header -->
+        <div class="pt-header-card">
+          <div class="pt-header-top">
+            <div style="flex:1; min-width:0;">
+              <button class="btn-sm mobile-back-btn" style="margin-bottom:8px; width:100%; justify-content:flex-start;" onclick="closeMobileDetail()">← Quay lại danh sách buồng</button>
+              <button type="button" class="btn-xs desktop-show-ward-btn" style="margin-bottom:6px;" onclick="toggleWardPane(false)">☰ Hiện danh sách bệnh nhân</button>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span id="ptRoomBadge" class="badge badge-primary"></span>
+                <strong id="ptTitleName" style="font-size:17px;"></strong>
+                <span id="ptAcuityBadge" class="badge"></span>
+              </div>
 
- <div id="ptAllergyBanner" style="margin-top:6px;"></div>
- </div>
- <div class="header-quick-btns" id="overviewOnlyHeaderActions" style="gap:4px;">
- <button class="btn-xs" style="min-height:26px; padding:2px 8px; font-size:12px;" onclick="exportSinglePatientJson()" title="Tải riêng bệnh án này xuống (JSON)">⬇ Tải bệnh án</button>
- <button class="btn-xs" style="min-height:26px; padding:2px 8px; font-size:12px;" id="btnArchivePatient" onclick="openArchiveModal()">Kết hồ sơ</button>
- <button class="btn-danger btn-xs" style="min-height:26px; padding:2px 8px; font-size:12px;" onclick="deleteCurrentPatientWithConfirm()">Xóa hồ sơ</button>
- </div>
- </div>
+              <div id="ptAllergyBanner" style="margin-top:6px;"></div>
+            </div>
+            <div class="header-quick-btns" id="overviewOnlyHeaderActions" style="gap:4px;">
+              <button class="btn-xs" style="min-height:26px; padding:2px 8px; font-size:12px;" onclick="exportSinglePatientJson()" title="Tải riêng bệnh án này xuống (JSON)">⬇ Tải bệnh án</button>
+              <button class="btn-xs" style="min-height:26px; padding:2px 8px; font-size:12px;" id="btnArchivePatient" onclick="openArchiveModal()">Kết hồ sơ</button>
+              <button class="btn-danger btn-xs" style="min-height:26px; padding:2px 8px; font-size:12px;" onclick="deleteCurrentPatientWithConfirm()">Xóa hồ sơ</button>
+            </div>
+          </div>
 
- <!-- Desktop Subnav (7 Tabs) -->
- <div class="desktop-subnav">
- <button class="active" data-sec="overview" onclick="switchDetailSection('overview')">Tổng quan</button>
- <button data-sec="intake" onclick="switchDetailSection('intake')">Bệnh án</button>
- <button data-sec="labs" onclick="switchDetailSection('labs')">Cận lâm sàng</button>
- <button data-sec="orders" onclick="switchDetailSection('orders')">Đơn thuốc</button>
- <button data-sec="tools" onclick="switchDetailSection('tools')">Công cụ</button>
- <button data-sec="round" onclick="switchDetailSection('round')">Đi buồng</button>
- <button data-sec="repository" onclick="switchDetailSection('repository')">Kho</button>
- </div>
- </div>
+          <!-- Desktop Subnav (7 Tabs) -->
+          <div class="desktop-subnav">
+            <button class="active" data-sec="overview" onclick="switchDetailSection('overview')">Tổng quan</button>
+            <button data-sec="intake" onclick="switchDetailSection('intake')">Bệnh án</button>
+            <button data-sec="labs" onclick="switchDetailSection('labs')">Cận lâm sàng</button>
+            <button data-sec="orders" onclick="switchDetailSection('orders')">Đơn thuốc</button>
+            <button data-sec="tools" onclick="switchDetailSection('tools')">Công cụ</button>
+            <button data-sec="round" onclick="switchDetailSection('round')">Đi buồng</button>
+            <button data-sec="repository" onclick="switchDetailSection('repository')">Kho</button>
+          </div>
+        </div>
 
- <!-- ===============================================================
- SECTION 1: OVERVIEW
- =============================================================== -->
- <section id="sec-overview" class="detail-section">
- <div class="card overview-dx-card">
- <div class="card-title" style="margin-bottom:6px;">
- <span style="color:#1d4ed8;">★ Chẩn đoán hiện tại <span class="muted" style="font-weight:400;">(Ấn giữ &amp; kéo để đổi thứ tự)</span></span>
- <button class="btn-xs btn-primary" onclick="switchDetailSection('round')">+ Cập nhật chẩn đoán</button>
- </div>
- <div id="overviewDiagnosisBox"></div>
- </div>
+        <!-- ===============================================================
+             SECTION 1: OVERVIEW
+             =============================================================== -->
+        <section id="sec-overview" class="detail-section">
+          <div class="card overview-dx-card">
+            <div class="card-title" style="margin-bottom:6px;">
+              <span style="color:#1d4ed8;">★ Chẩn đoán hiện tại <span class="muted" style="font-weight:400;">(Ấn giữ &amp; kéo để đổi thứ tự)</span></span>
+              <button class="btn-xs btn-primary" onclick="switchDetailSection('round')">+ Cập nhật chẩn đoán</button>
+            </div>
+            <div id="overviewDiagnosisBox"></div>
+          </div>
 
- <div class="card">
- <div class="card-title">
- <span>Sinh hiệu &amp; Cân bằng dịch <span class="muted" style="font-weight:400;">(Nhấn giữ từng ô để xem biểu đồ)</span></span>
- <button class="btn-sm btn-primary" onclick="openVitalsModal()">+ Cập nhật</button>
- </div>
- <div id="overviewVitalsGrid" class="vitals-grid"></div>
- <div id="overviewLabsStrip" style="margin-top:10px;"></div>
- </div>
+          <div class="card">
+            <div class="card-title">
+              <span>Sinh hiệu &amp; Cân bằng dịch <span class="muted" style="font-weight:400;">(Nhấn giữ từng ô để xem biểu đồ)</span></span>
+              <button class="btn-sm btn-primary" onclick="openVitalsModal()">+ Cập nhật</button>
+            </div>
+            <div id="overviewVitalsGrid" class="vitals-grid"></div>
+            <div id="overviewLabsStrip" style="margin-top:10px;"></div>
+          </div>
 
- <div class="card">
- <div class="card-title">
- <span>Kết quả bất thường từ Bộ công cụ</span>
- <button class="btn-xs" onclick="switchDetailSection('tools')">Mở Bộ công cụ</button>
- </div>
- <div id="overviewAbnormalToolsBox"></div>
- </div>
+          <div class="card">
+            <div class="card-title">
+              <span>Kết quả bất thường từ Bộ công cụ</span>
+              <button class="btn-xs" onclick="switchDetailSection('tools')">Mở Bộ công cụ</button>
+            </div>
+            <div id="overviewAbnormalToolsBox"></div>
+          </div>
 
- <div class="card">
- <div class="card-title">
- <span>Tổng quan các vấn đề</span>
- <button class="btn-sm" onclick="openAddProblemModal()">+ Vấn đề</button>
- </div>
- <div id="overviewProblemsTable"></div>
- </div>
+          <div class="card">
+            <div class="card-title">
+              <span>Tổng quan các vấn đề</span>
+              <button class="btn-sm" onclick="openAddProblemModal()">+ Vấn đề</button>
+            </div>
+            <div id="overviewProblemsTable"></div>
+          </div>
 
- <div class="card">
- <div class="card-title">
- <span>Bàn giao ca &amp; Mục tiêu</span>
- <button class="btn-sm" onclick="editHandoverNote()">Sửa</button>
- </div>
- <div id="overviewHandoverBox" class="alert-box alert-info" style="margin-bottom:0;"></div>
- </div>
- </section>
+          <div class="card">
+            <div class="card-title">
+              <span>Bàn giao ca &amp; Mục tiêu</span>
+              <button class="btn-sm" onclick="editHandoverNote()">Sửa</button>
+            </div>
+            <div id="overviewHandoverBox" class="alert-box alert-info" style="margin-bottom:0;"></div>
+          </div>
+        </section>
 
- <!-- ===============================================================
- SECTION 2: FULL MEDICAL RECORD
- =============================================================== -->
- <section id="sec-intake" class="detail-section" style="display:none;">
- <div class="mr-mode-bar">
+        <!-- ===============================================================
+             SECTION 2: FULL MEDICAL RECORD
+             =============================================================== -->
+        <section id="sec-intake" class="detail-section" style="display:none;">
+          <div class="mr-mode-bar">
 
- <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
- <button type="button" class="btn-sm" id="btnCopyMrSummary" onclick="copyMedicalRecordSummary()">Chép tóm tắt BA</button>
- <button type="button" class="btn-sm btn-primary" id="btnQuickSwitchToEdit" onclick="setMedicalRecordMode('edit')">Sửa BA</button>
- <button type="button" class="btn-sm btn-success" id="btnQuickSwitchToView" style="display:none;" onclick="setMedicalRecordMode('view')">✓ Hoàn tất</button>
- <button type="button" class="btn-sm btn-danger" id="btnDeleteCurrentMr" onclick="deleteCurrentPatientWithConfirm()">🗑 Xóa bệnh án</button>
- </div>
- </div>
+           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn-sm" id="btnCopyMrSummary" onclick="copyMedicalRecordSummary()">Chép tóm tắt BA</button>
+              <button type="button" class="btn-sm btn-primary" id="btnQuickSwitchToEdit" onclick="setMedicalRecordMode('edit')">Sửa BA</button>
+              <button type="button" class="btn-sm btn-success" id="btnQuickSwitchToView" style="display:none;" onclick="setMedicalRecordMode('view')">✓ Hoàn tất</button>
+              <button type="button" class="btn-sm btn-danger" id="btnDeleteCurrentMr" onclick="deleteCurrentPatientWithConfirm()">🗑 Xóa bệnh án</button>
+            </div>
+          </div>
 
- <div id="intakeViewModeContainer"></div>
+          <div id="intakeViewModeContainer"></div>
 
- <div id="intakeEditModeContainer" style="display:none;">
- <!-- 1. Lý do vào viện & Bệnh sử -->
- <div class="card">
- <div class="card-title">
- <span>1. Lý do vào viện &amp; Bệnh sử</span>
- </div>
+          <div id="intakeEditModeContainer" style="display:none;">
+            <!-- 1. Lý do vào viện & Bệnh sử -->
+            <div class="card">
+              <div class="card-title">
+                <span>1. Lý do vào viện &amp; Bệnh sử</span>
+              </div>
 
- <label>Lý do vào viện (chạm để chọn gợi ý hoặc nhập tự do và ấn <b>Enter</b> để lưu)</label>
- <div class="ac-wrap" style="margin-bottom:10px;">
- <input type="text" id="txtCustomChiefComplaint" data-sug-ctx="cc" placeholder="Chạm để chọn gợi ý hoặc gõ trực tiếp lý do vào viện..."
- onfocus="openFocusAc('txtCustomChiefComplaint', 'cc')"
- oninput="openFocusAc('txtCustomChiefComplaint', 'cc')" />
- </div>
+              <label>Lý do vào viện (chạm để chọn gợi ý hoặc nhập tự do và ấn <b>Enter</b> để lưu)</label>
+              <div class="ac-wrap" style="margin-bottom:10px;">
+                <input type="text" id="txtCustomChiefComplaint" data-sug-ctx="cc" placeholder="Chạm để chọn gợi ý hoặc gõ trực tiếp lý do vào viện..."
+                  onfocus="openFocusAc('txtCustomChiefComplaint', 'cc')"
+                  oninput="openFocusAc('txtCustomChiefComplaint', 'cc')" />
+              </div>
 
- <label style="margin-top:6px;">7 thuộc tính triệu chứng chính (chạm vào từng ô để chọn nhanh gợi ý):</label>
- <div class="grid-2">
- <div>
- <label>1. Vị trí</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrLoc" data-sug-ctx="attr_loc" placeholder="VD: Sau xương ức / Thượng vị..."
- onfocus="openFocusAc('ccAttrLoc', 'attr_loc')"
- oninput="openFocusAc('ccAttrLoc', 'attr_loc')" />
- </div>
- </div>
- <div>
- <label>2. Hướng lan</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrRad" data-sug-ctx="attr_rad" placeholder="VD: Không lan / Lan vai trái..."
- onfocus="openFocusAc('ccAttrRad', 'attr_rad')"
- oninput="openFocusAc('ccAttrRad', 'attr_rad')" />
- </div>
- </div>
- <div>
- <label>3. Tính chất &amp; Mức độ</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrChar" data-sug-ctx="attr_char" placeholder="VD: Đè nặng, âm ỉ, khó thở phải ngồi..."
- onfocus="openFocusAc('ccAttrChar', 'attr_char')"
- oninput="openFocusAc('ccAttrChar', 'attr_char')" />
- </div>
- </div>
- <div>
- <label>4. Hoàn cảnh khởi phát</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrOnset" data-sug-ctx="attr_onset" placeholder="VD: Đột ngột khi nghỉ / Từ từ..."
- onfocus="openFocusAc('ccAttrOnset', 'attr_onset')"
- oninput="openFocusAc('ccAttrOnset', 'attr_onset')" />
- </div>
- </div>
- <div>
- <label>5. Thời gian &amp; Tần suất</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrDur" data-sug-ctx="attr_dur" placeholder="VD: Khởi phát 3 ngày nay..."
- onfocus="openFocusAc('ccAttrDur', 'attr_dur')"
- oninput="openFocusAc('ccAttrDur', 'attr_dur')" />
- </div>
- </div>
- <div>
- <label>6. Yếu tố tăng / giảm</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrAgg" data-sug-ctx="attr_agg" placeholder="VD: Tăng khi nằm, đỡ khi ngồi..."
- onfocus="openFocusAc('ccAttrAgg', 'attr_agg')"
- oninput="openFocusAc('ccAttrAgg', 'attr_agg')" />
- </div>
- </div>
- <div style="grid-column:1/-1;">
- <label>7. Triệu chứng kèm theo</label>
- <div class="ac-wrap">
- <input type="text" id="ccAttrAssoc" data-sug-ctx="attr_assoc" placeholder="VD: Phù 2 chân, tiểu ít, sốt, buồn nôn..."
- onfocus="openFocusAc('ccAttrAssoc', 'attr_assoc')"
- oninput="openFocusAc('ccAttrAssoc', 'attr_assoc')" />
- </div>
- </div>
- </div>
+              <label style="margin-top:6px;">7 thuộc tính triệu chứng chính (chạm vào từng ô để chọn nhanh gợi ý):</label>
+              <div class="grid-2">
+                <div>
+                  <label>1. Vị trí</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrLoc" data-sug-ctx="attr_loc" placeholder="VD: Sau xương ức / Thượng vị..."
+                      onfocus="openFocusAc('ccAttrLoc', 'attr_loc')"
+                      oninput="openFocusAc('ccAttrLoc', 'attr_loc')" />
+                  </div>
+                </div>
+                <div>
+                  <label>2. Hướng lan</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrRad" data-sug-ctx="attr_rad" placeholder="VD: Không lan / Lan vai trái..."
+                      onfocus="openFocusAc('ccAttrRad', 'attr_rad')"
+                      oninput="openFocusAc('ccAttrRad', 'attr_rad')" />
+                  </div>
+                </div>
+                <div>
+                  <label>3. Tính chất &amp; Mức độ</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrChar" data-sug-ctx="attr_char" placeholder="VD: Đè nặng, âm ỉ, khó thở phải ngồi..."
+                      onfocus="openFocusAc('ccAttrChar', 'attr_char')"
+                      oninput="openFocusAc('ccAttrChar', 'attr_char')" />
+                  </div>
+                </div>
+                <div>
+                  <label>4. Hoàn cảnh khởi phát</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrOnset" data-sug-ctx="attr_onset" placeholder="VD: Đột ngột khi nghỉ / Từ từ..."
+                      onfocus="openFocusAc('ccAttrOnset', 'attr_onset')"
+                      oninput="openFocusAc('ccAttrOnset', 'attr_onset')" />
+                  </div>
+                </div>
+                <div>
+                  <label>5. Thời gian &amp; Tần suất</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrDur" data-sug-ctx="attr_dur" placeholder="VD: Khởi phát 3 ngày nay..."
+                      onfocus="openFocusAc('ccAttrDur', 'attr_dur')"
+                      oninput="openFocusAc('ccAttrDur', 'attr_dur')" />
+                  </div>
+                </div>
+                <div>
+                  <label>6. Yếu tố tăng / giảm</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrAgg" data-sug-ctx="attr_agg" placeholder="VD: Tăng khi nằm, đỡ khi ngồi..."
+                      onfocus="openFocusAc('ccAttrAgg', 'attr_agg')"
+                      oninput="openFocusAc('ccAttrAgg', 'attr_agg')" />
+                  </div>
+                </div>
+                <div style="grid-column:1/-1;">
+                  <label>7. Triệu chứng kèm theo</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="ccAttrAssoc" data-sug-ctx="attr_assoc" placeholder="VD: Phù 2 chân, tiểu ít, sốt, buồn nôn..."
+                      onfocus="openFocusAc('ccAttrAssoc', 'attr_assoc')"
+                      oninput="openFocusAc('ccAttrAssoc', 'attr_assoc')" />
+                  </div>
+                </div>
+              </div>
 
- <div style="margin-top:10px;">
- <label>Bệnh sử chi tiết</label>
- <textarea id="txtDetailedHpi" style="min-height:84px;" placeholder="Ghi chi tiết diễn tiến bệnh sử từ lúc khởi phát đến khi nhập viện..."></textarea>
- </div>
- </div>
+              <div style="margin-top:10px;">
+                <label>Bệnh sử chi tiết</label>
+                <textarea id="txtDetailedHpi" style="min-height:84px;" placeholder="Ghi chi tiết diễn tiến bệnh sử từ lúc khởi phát đến khi nhập viện..."></textarea>
+              </div>
+            </div>
 
- <!-- 2. Triệu chứng phụ -->
- <div class="card">
- <div class="card-title">
- <span>2. Triệu chứng phụ</span>
- <button type="button" class="btn-sm btn-primary" onclick="openSymptom7Modal(false)">+ Thêm triệu chứng phụ</button>
- </div>
- <div id="symptoms7List"></div>
- </div>
+            <!-- 2. Triệu chứng phụ -->
+            <div class="card">
+              <div class="card-title">
+                <span>2. Triệu chứng phụ</span>
+                <button type="button" class="btn-sm btn-primary" onclick="openSymptom7Modal(false)">+ Thêm triệu chứng phụ</button>
+              </div>
+              <div id="symptoms7List"></div>
+            </div>
 
- <!-- 3. Sinh hoạt -->
- <div class="card">
- <div class="card-title">
- <span>3. Sinh hoạt (Chạm ô nhập để chọn gợi ý nhanh)</span>
- </div>
- <div id="functionalItemsContainer"></div>
- </div>
+            <!-- 3. Sinh hoạt -->
+            <div class="card">
+              <div class="card-title">
+                <span>3. Sinh hoạt (Chạm ô nhập để chọn gợi ý nhanh)</span>
+              </div>
+              <div id="functionalItemsContainer"></div>
+            </div>
 
- <!-- 4. Tiền sử bệnh & Điều trị đã thực hiện -->
- <div class="card">
- <div class="card-title">
- <span>4. Tiền sử bệnh &amp; Điều trị đã thực hiện</span>
- </div>
- <div class="grid-2">
- <div>
- <label>Thêm bệnh tiền sử có gợi ý (VD: CKD, Tăng huyết áp, ĐTĐ...) — ấn <b>Enter</b> hoặc <b>+ Thêm</b></label>
- <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
- <div class="ac-wrap" style="flex:1;">
- <input type="text" id="historyQuickDxInput" data-sug-ctx="history_schema" placeholder="Chạm để chọn bệnh nền (CKD, THA, ĐTĐ...) hoặc nhập tự do..."
- onfocus="openFocusAc('historyQuickDxInput', 'history_schema')"
- oninput="openFocusAc('historyQuickDxInput', 'history_schema')"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmHistorySchemaEntry();}" />
- </div>
- <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="confirmHistorySchemaEntry()">+ Thêm</button>
- </div>
- <div id="historyDynamicFieldsBox"></div>
+            <!-- 4. Tiền sử bệnh & Điều trị đã thực hiện -->
+            <div class="card">
+              <div class="card-title">
+                <span>4. Tiền sử bệnh &amp; Điều trị đã thực hiện</span>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label>Thêm bệnh tiền sử có gợi ý (VD: CKD, Tăng huyết áp, ĐTĐ...) — ấn <b>Enter</b> hoặc <b>+ Thêm</b></label>
+                  <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
+                    <div class="ac-wrap" style="flex:1;">
+                      <input type="text" id="historyQuickDxInput" data-sug-ctx="history_schema" placeholder="Chạm để chọn bệnh nền (CKD, THA, ĐTĐ...) hoặc nhập tự do..."
+                        onfocus="openFocusAc('historyQuickDxInput', 'history_schema')"
+                        oninput="openFocusAc('historyQuickDxInput', 'history_schema')"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmHistorySchemaEntry();}" />
+                    </div>
+                    <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="confirmHistorySchemaEntry()">+ Thêm</button>
+                  </div>
+                  <div id="historyDynamicFieldsBox"></div>
 
- <label style="margin-top:6px;">Danh sách tiền sử từng bệnh <span class="muted" style="font-weight:400;">(Chạm vào từng bệnh để mở trường bổ sung thông tin)</span>:</label>
- <div id="historyItemsList" class="hist-item-list"></div>
+                  <label style="margin-top:6px;">Danh sách tiền sử từng bệnh <span class="muted" style="font-weight:400;">(Chạm vào từng bệnh để mở trường bổ sung thông tin)</span>:</label>
+                  <div id="historyItemsList" class="hist-item-list"></div>
 
- <details class="hist-raw-details" style="margin-top:8px;">
- <summary class="muted" style="cursor:pointer; font-size:12.5px; user-select:none;">Sửa nhanh dạng văn bản thô (mỗi bệnh 1 dòng)</summary>
- <textarea id="txtOtherHistory" style="min-height:96px; line-height:1.55; margin-top:6px;"
- oninput="onRawHistoryTextareaInput()"
- placeholder="VD:&#10;- Tăng huyết áp phát hiện 10 năm&#10;- Đái tháo đường típ 2 (8 năm, HbA1c 7.6%)&#10;- Bệnh thận mạn (Thời gian: 5 năm, Creatinin nền: 145 µmol/L, Giai đoạn: G3b)"></textarea>
- </details>
- </div>
- <div>
- <label>Các điều trị / Thủ thuật / Thuốc đã thực hiện trước đó</label>
- <div class="ac-wrap" style="margin-bottom:8px;">
- <input type="text" id="txtQuickPriorTxPick" data-sug-ctx="prior_tx" placeholder="Chạm để chọn gợi ý điều trị trước nhập viện..."
- onfocus="openFocusAc('txtQuickPriorTxPick', 'prior_tx')"
- oninput="openFocusAc('txtQuickPriorTxPick', 'prior_tx')" />
- </div>
- <textarea id="txtPriorTreatments" style="min-height:110px;" placeholder="VD: Đã tiêm Furosemide 20mg TMC tại Cấp cứu, đặt stent LAD 2023..."></textarea>
- </div>
- </div>
- </div>
+                  <details class="hist-raw-details" style="margin-top:8px;">
+                    <summary class="muted" style="cursor:pointer; font-size:12.5px; user-select:none;">Sửa nhanh dạng văn bản thô (mỗi bệnh 1 dòng)</summary>
+                    <textarea id="txtOtherHistory" style="min-height:96px; line-height:1.55; margin-top:6px;"
+                      oninput="onRawHistoryTextareaInput()"
+                      placeholder="VD:&#10;- Tăng huyết áp phát hiện 10 năm&#10;- Đái tháo đường típ 2 (8 năm, HbA1c 7.6%)&#10;- Bệnh thận mạn (Thời gian: 5 năm, Creatinin nền: 145 µmol/L, Giai đoạn: G3b)"></textarea>
+                  </details>
+                </div>
+                <div>
+                  <label>Các điều trị / Thủ thuật / Thuốc đã thực hiện trước đó</label>
+                  <div class="ac-wrap" style="margin-bottom:8px;">
+                    <input type="text" id="txtQuickPriorTxPick" data-sug-ctx="prior_tx" placeholder="Chạm để chọn gợi ý điều trị trước nhập viện..."
+                      onfocus="openFocusAc('txtQuickPriorTxPick', 'prior_tx')"
+                      oninput="openFocusAc('txtQuickPriorTxPick', 'prior_tx')" />
+                  </div>
+                  <textarea id="txtPriorTreatments" style="min-height:110px;" placeholder="VD: Đã tiêm Furosemide 20mg TMC tại Cấp cứu, đặt stent LAD 2023..."></textarea>
+                </div>
+              </div>
+            </div>
 
- <!-- 5. Khám lâm sàng từng cơ quan (Bao gồm Cơ xương khớp) -->
- <div class="card">
- <div class="card-title">
- <span>5. Khám lâm sàng từng cơ quan</span>
- </div>
- <div id="organExamContainer"></div>
+            <!-- 5. Khám lâm sàng từng cơ quan (Bao gồm Cơ xương khớp) -->
+            <div class="card">
+              <div class="card-title">
+                <span>5. Khám lâm sàng từng cơ quan</span>
+              </div>
+              <div id="organExamContainer"></div>
 
- <div class="divider"></div>
- <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px;">
- <div class="prob-top">
- <label class="chk-row" style="margin:0; font-weight:700;">
- <input type="checkbox" id="chkHasPressureUlcer" onchange="onTogglePressureUlcerFlag(this.checked)" />
- <span>Có tổn thương tì đè</span>
- </label>
- <div id="puHeaderActions" style="display:none; gap:6px; flex-wrap:wrap;">
- <button type="button" class="btn-xs btn-primary" onclick="addPressureUlcerSite()">+ Thêm vị trí khác</button>
- <button type="button" class="btn-xs btn-success" onclick="savePressureUlcerAssessment(true)">Lưu &amp; cập nhật đi buồng</button>
- </div>
- </div>
- <div id="pressureUlcerAssessmentPanel" style="display:none; margin-top:8px;"></div>
- </div>
- </div>
+              <div class="divider"></div>
+              <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px;">
+                <div class="prob-top">
+                  <label class="chk-row" style="margin:0; font-weight:700;">
+                    <input type="checkbox" id="chkHasPressureUlcer" onchange="onTogglePressureUlcerFlag(this.checked)" />
+                    <span>Có tổn thương tì đè</span>
+                  </label>
+                  <div id="puHeaderActions" style="display:none; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn-xs btn-primary" onclick="addPressureUlcerSite()">+ Thêm vị trí khác</button>
+                    <button type="button" class="btn-xs btn-success" onclick="savePressureUlcerAssessment(true)">Lưu &amp; cập nhật đi buồng</button>
+                  </div>
+                </div>
+                <div id="pressureUlcerAssessmentPanel" style="display:none; margin-top:8px;"></div>
+              </div>
+            </div>
 
- <!-- 6. Chẩn đoán lúc nhập viện -->
- <div class="card">
- <div class="card-title">
- <span>6. Chẩn đoán lúc nhập viện <span class="muted" style="font-weight:400;">(Ấn giữ &amp; kéo để đổi thứ tự)</span></span>
- </div>
+            <!-- 6. Chẩn đoán lúc nhập viện -->
+            <div class="card">
+              <div class="card-title">
+                <span>6. Chẩn đoán lúc nhập viện <span class="muted" style="font-weight:400;">(Ấn giữ &amp; kéo để đổi thứ tự)</span></span>
+              </div>
 
- <label>Nhập chẩn đoán (chạm để chọn gợi ý hoặc nhập tự do — ấn <b>Enter</b> để lưu vào Kho &amp; bệnh án):</label>
- <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
- <div class="ac-wrap" style="flex:1;">
- <input type="text" id="intakeSingleDxInput" data-sug-ctx="dx_intake" placeholder="Chạm để chọn chẩn đoán gợi ý (VD: CKD, Suy tim cấp, ĐTĐ típ 2)..."
- onfocus="openFocusAc('intakeSingleDxInput', 'dx_intake')"
- oninput="onDxInputTextChanged('intake')"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); addIntakeSingleDiagnosis();}" />
- </div>
- <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="addIntakeSingleDiagnosis()">+ Thêm</button>
- </div>
+              <label>Nhập chẩn đoán (chạm để chọn gợi ý hoặc nhập tự do — ấn <b>Enter</b> để lưu vào Kho &amp; bệnh án):</label>
+              <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
+                <div class="ac-wrap" style="flex:1;">
+                  <input type="text" id="intakeSingleDxInput" data-sug-ctx="dx_intake" placeholder="Chạm để chọn chẩn đoán gợi ý (VD: CKD, Suy tim cấp, ĐTĐ típ 2)..."
+                    onfocus="openFocusAc('intakeSingleDxInput', 'dx_intake')"
+                    oninput="onDxInputTextChanged('intake')"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault(); addIntakeSingleDiagnosis();}" />
+                </div>
+                <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="addIntakeSingleDiagnosis()">+ Thêm</button>
+              </div>
 
- <div id="intakeDxDynamicFieldsBox"></div>
+              <div id="intakeDxDynamicFieldsBox"></div>
 
- <div id="selectedDxContainer"></div>
- </div>
- </div>
- </section>
+              <div id="selectedDxContainer"></div>
+            </div>
+          </div>
+        </section>
 
- <!-- ===============================================================
- SECTION 3: CẬN LÂM SÀNG (CLS)
- =============================================================== -->
- <section id="sec-labs" class="detail-section" style="display:none;">
- <div class="card">
- <div class="card-title" style="margin-bottom:0;">
- <span>Cận lâm sàng</span>
- <div style="display:flex; gap:6px; flex-wrap:wrap;">
- <button type="button" class="btn-sm" onclick="openAddCustomLabCatalogModal()">+ Loại XN mới</button>
- <button type="button" class="btn-sm btn-primary" onclick="openAddLabEntryModal()">+ Thêm kết quả CLS</button>
- </div>
- </div>
- </div>
+        <!-- ===============================================================
+             SECTION 3: CẬN LÂM SÀNG (CLS)
+             =============================================================== -->
+        <section id="sec-labs" class="detail-section" style="display:none;">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:0;">
+              <span>Cận lâm sàng</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-sm" onclick="openAddCustomLabCatalogModal()">+ Loại XN mới</button>
+                <button type="button" class="btn-sm btn-primary" onclick="openAddLabEntryModal()">+ Thêm kết quả CLS</button>
+              </div>
+            </div>
+          </div>
 
- <div class="card">
- <div class="card-title">
- <span>Biểu đồ diễn tiến &amp; Bảng dữ liệu CLS</span>
- </div>
- <div class="muted">Chạm hoặc nhấn giữ để xem biểu đồ • Chạm đúp (double click) để sửa hoặc xóa.</div>
- <div id="labMultiSelectPool" style="display:none;"></div>
- </div>
+          <div class="card">
+            <div class="card-title">
+              <span>Biểu đồ diễn tiến &amp; Bảng dữ liệu CLS</span>
+            </div>
+            <div class="muted">Chạm hoặc nhấn giữ để xem biểu đồ • Chạm đúp (double click) để sửa hoặc xóa.</div>
+            <div id="labMultiSelectPool" style="display:none;"></div>
+          </div>
 
- <div class="card">
- <div class="card-title">
- <span>Kết quả CLS theo ngày đã thực hiện</span>
- <select id="labDateFilterSelect" style="width:auto; min-height:36px; font-size:14px;" onchange="renderLabsSection(getCurrentPatient())">
- <option value="all">Tất cả các ngày</option>
- </select>
- </div>
- <div style="margin-bottom:8px;">
- <input type="text" id="labSearchInput"
- placeholder="Tìm nhanh tên xét nghiệm, nhóm (sinh hóa, huyết học, khí máu...), trị số hoặc 'bất thường'..."
- oninput="uiState.labSearchQuery = this.value; renderLabsByDateList(getCurrentPatient(), document.getElementById('labDateFilterSelect')?.value || 'all');" />
- </div>
- <div class="muted" style="margin-bottom:8px;">Chạm hoặc nhấn giữ vào từng chỉ số để xem biểu đồ diễn tiến. Bấm ✎ để sửa, × để xóa.</div>
- <div id="labsByDateContainer"></div>
- </div>
- </section>
+          <div class="card">
+            <div class="card-title">
+              <span>Kết quả CLS theo ngày đã thực hiện</span>
+              <select id="labDateFilterSelect" style="width:auto; min-height:36px; font-size:14px;" onchange="renderLabsSection(getCurrentPatient())">
+                <option value="all">Tất cả các ngày</option>
+              </select>
+            </div>
+            <div style="margin-bottom:8px;">
+              <input type="text" id="labSearchInput"
+                placeholder="Tìm nhanh tên xét nghiệm, nhóm (sinh hóa, huyết học, khí máu...), trị số hoặc 'bất thường'..."
+                oninput="uiState.labSearchQuery = this.value; renderLabsByDateList(getCurrentPatient(), document.getElementById('labDateFilterSelect')?.value || 'all');" />
+            </div>
+            <div class="muted" style="margin-bottom:8px;">Chạm hoặc nhấn giữ vào từng chỉ số để xem biểu đồ diễn tiến. Bấm ✎ để sửa, × để xóa.</div>
+            <div id="labsByDateContainer"></div>
+          </div>
+        </section>
 
- <!-- ===============================================================
- SECTION 4: ĐƠN THUỐC
- =============================================================== -->
- <section id="sec-orders" class="detail-section" style="display:none;">
- <div class="card">
- <div class="card-title">
- <span>Đơn thuốc</span>
- <div style="display:flex; gap:6px; flex-wrap:wrap;">
- <button type="button" class="btn-sm btn-success" onclick="saveCurrentPrescriptionSnapshot()">Lưu đơn thuốc</button>
- <button type="button" class="btn-sm" onclick="openSavedPrescriptionsModal()">📋 Xem đơn theo ngày (<span id="savedRxCountBadge">0</span>)</button>
- </div>
- </div>
+        <!-- ===============================================================
+             SECTION 4: ĐƠN THUỐC
+             =============================================================== -->
+        <section id="sec-orders" class="detail-section" style="display:none;">
+          <div class="card">
+            <div class="card-title">
+              <span>Đơn thuốc</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-sm btn-success" onclick="saveCurrentPrescriptionSnapshot()">Lưu đơn thuốc</button>
+                <button type="button" class="btn-sm" onclick="openSavedPrescriptionsModal()">📋 Xem đơn theo ngày (<span id="savedRxCountBadge">0</span>)</button>
+              </div>
+            </div>
 
- <div style="background:var(--surface-2); padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
- <div class="grid-3">
- <div>
- <label>1. Tên thuốc <span class="muted" style="font-weight:400;">(Enter → Cách dùng)</span></label>
- <div class="ac-wrap">
- <input type="text" id="rxDrugName" data-sug-ctx="rx_drug" enterkeyhint="next" placeholder="Chạm để chọn hoặc nhập tên thuốc..."
- onfocus="openFocusAc('rxDrugName', 'rx_drug')"
- oninput="openFocusAc('rxDrugName', 'rx_drug')" />
- </div>
- </div>
- <div>
- <label>2. Cách dùng <span class="muted" style="font-weight:400;">(Enter → Liều dùng)</span></label>
- <div class="ac-wrap">
- <input type="text" id="rxRoute" data-sug-ctx="rx_route" value="PO" enterkeyhint="next" placeholder="TTM, IV, IM, SC, PO, KD..."
- onfocus="openFocusAc('rxRoute', 'rx_route')"
- oninput="openFocusAc('rxRoute', 'rx_route')" />
- </div>
- </div>
- <div>
- <label>3. Liều dùng <span class="muted" style="font-weight:400;">(Enter → Tự thêm vào đơn)</span></label>
- <div class="ac-wrap">
- <input type="text" id="rxDoseInput" data-sug-ctx="rx_dose" enterkeyhint="done" placeholder="VD: 1 viên x 2 lần/ngày..."
- onfocus="openFocusAc('rxDoseInput', 'rx_dose')"
- oninput="openFocusAc('rxDoseInput', 'rx_dose')" />
- </div>
- </div>
- </div>
- <div class="muted" style="margin-top:8px; font-size:12px;">
- Tự động sắp xếp theo chuẩn đơn thuốc VN (Đường dùng → Dạng bào chế → Nhóm dược lý). <b>Ấn giữ</b> vào thuốc để Sửa hoặc Ngừng.
- </div>
- </div>
+            <div style="background:var(--surface-2); padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+              <div class="grid-3">
+                <div>
+                  <label>1. Tên thuốc</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rxDrugName" data-sug-ctx="rx_drug" placeholder="Chạm để chọn hoặc nhập tên thuốc..."
+                      onfocus="openFocusAc('rxDrugName', 'rx_drug')"
+                      oninput="openFocusAc('rxDrugName', 'rx_drug')" />
+                  </div>
+                </div>
+                <div>
+                  <label>2. Cách dùng (PO, IV...)</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rxRoute" data-sug-ctx="rx_route" value="PO" placeholder="PO, IV, SC, IM, KD..."
+                      onfocus="openFocusAc('rxRoute', 'rx_route')"
+                      oninput="openFocusAc('rxRoute', 'rx_route')" />
+                  </div>
+                </div>
+                <div>
+                  <label>3. Liều dùng (chạm để xem gợi ý lần trước)</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rxDoseInput" data-sug-ctx="rx_dose" placeholder="VD: 1 viên x 2 lần/ngày..."
+                      onfocus="openFocusAc('rxDoseInput', 'rx_dose')"
+                      oninput="openFocusAc('rxDoseInput', 'rx_dose')" />
+                  </div>
+                </div>
+              </div>
 
- <div id="ordersListContainer"></div>
- </div>
- </section>
+              <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+                <button class="btn-primary" style="width:100%;" onclick="addMedicationOrder()">+ Thêm thuốc vào đơn</button>
+              </div>
+            </div>
 
- <!-- ===============================================================
- SECTION 5: CLINICAL TOOLS
- =============================================================== -->
- <section id="sec-tools" class="detail-section" style="display:none;">
- <div class="card">
- <div class="card-title">
- <span>Bộ công cụ lâm sàng, Vận mạch &amp; Lợi tiểu</span>
- <div style="display:flex; gap:6px; flex-wrap:wrap;">
- <button type="button" class="btn-sm" onclick="openRuleImportModal()">⬆ Nạp JSON</button>
- <button type="button" class="btn-sm btn-primary" onclick="openCreateToolModal()">+ Thêm công cụ</button>
- </div>
- </div>
- <div id="toolsWorkspaceContainer"></div>
- </div>
- </section>
+            <div id="ordersListContainer"></div>
+          </div>
+        </section>
 
- <!-- ===============================================================
- SECTION 6: WARD ROUND (SPLIT SYMPTOMS + SYNCED FUNCTIONAL + ORGANS WITH MSK)
- =============================================================== -->
- <section id="sec-round" class="detail-section" style="display:none;">
- <div class="card" id="roundEntryFormCard">
- <div class="card-title">
- <span>Đi buồng &amp; Theo dõi diễn tiến</span>
- <span class="badge badge-primary" id="roundDateLabel"></span>
- </div>
- <div id="roundEditingBanner" class="alert-box alert-warn" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
- <div>
- <strong>✎ Đang chỉnh sửa phiếu đi buồng:</strong> <span id="roundEditingBannerTime"></span>
- </div>
- <div style="display:flex; gap:6px; flex-wrap:wrap;">
- <button type="button" class="btn-xs btn-danger" onclick="deleteCurrentlyEditingRound()">🗑 Xóa phiếu</button>
- <button type="button" class="btn-xs" onclick="cancelEditingRoundMode()">Hủy sửa / Tạo mới</button>
- </div>
- </div>
+        <!-- ===============================================================
+             SECTION 5: CLINICAL TOOLS
+             =============================================================== -->
+        <section id="sec-tools" class="detail-section" style="display:none;">
+          <div class="card">
+            <div class="card-title">
+              <span>Bộ công cụ lâm sàng, Vận mạch &amp; Lợi tiểu</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-sm" onclick="openRuleImportModal()">⬆ Nạp JSON</button>
+                <button type="button" class="btn-sm btn-primary" onclick="openCreateToolModal()">+ Thêm công cụ</button>
+              </div>
+            </div>
+            <div id="toolsWorkspaceContainer"></div>
+          </div>
+        </section>
 
- <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; flex-wrap:wrap;">
- <h4 style="margin:0;">A. Đánh giá các vấn đề của bệnh nhân <span class="muted" style="font-weight:400;">(Ấn giữ để sửa/xóa)</span></h4>
- </div>
- <div id="roundProblemsContainer"></div>
- <div style="margin-top:8px;">
- <button type="button" class="btn-sm btn-primary" onclick="openAddProblemModal()">+ Thêm vấn đề</button>
- </div>
+        <!-- ===============================================================
+             SECTION 6: WARD ROUND (SPLIT SYMPTOMS + SYNCED FUNCTIONAL + ORGANS WITH MSK)
+             =============================================================== -->
+        <section id="sec-round" class="detail-section" style="display:none;">
+          <div class="card" id="roundEntryFormCard">
+            <div class="card-title">
+              <span>Đi buồng &amp; Theo dõi diễn tiến</span>
+              <span class="badge badge-primary" id="roundDateLabel"></span>
+            </div>
+            <div id="roundEditingBanner" class="alert-box alert-warn" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <strong>✎ Đang chỉnh sửa phiếu đi buồng:</strong> <span id="roundEditingBannerTime"></span>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-xs btn-danger" onclick="deleteCurrentlyEditingRound()">🗑 Xóa phiếu</button>
+                <button type="button" class="btn-xs" onclick="cancelEditingRoundMode()">Hủy sửa / Tạo mới</button>
+              </div>
+            </div>
 
- <div class="divider"></div>
- <h4 style="margin:0 0 8px;">B. Diễn tiến triệu chứng, Sinh hoạt &amp; Khám thực thể hôm nay</h4>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; flex-wrap:wrap;">
+              <h4 style="margin:0;">A. Đánh giá các vấn đề của bệnh nhân <span class="muted" style="font-weight:400;">(Ấn giữ để sửa/xóa)</span></h4>
+            </div>
+            <div id="roundProblemsContainer"></div>
+            <div style="margin-top:8px;">
+              <button type="button" class="btn-sm btn-primary" onclick="openAddProblemModal()">+ Thêm vấn đề</button>
+            </div>
 
- <!-- Unified Symptom Progression Box (Existing symptoms first, then composer with Thêm button) -->
- <div class="round-sym-subbox" style="margin-bottom:10px;">
- <div class="prob-top" style="margin-bottom:6px;">
- <strong style="font-size:13.5px; color:#0b2545;">Diễn tiến triệu chứng <span class="muted" style="font-weight:400;">(Ấn giữ triệu chứng để sửa/xóa • Enter hoặc Thêm để thêm)</span></strong>
- </div>
- <div id="rndAdmissionSymptomsList" class="round-sym-chip-list"></div>
- <div id="rndNewSymptomsList" class="round-sym-chip-list" style="margin-bottom:8px;"></div>
- <div id="rndUnifiedComposerBox" style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:8px;">
- <div style="display:flex; gap:6px; margin-bottom:6px;">
- <div class="ac-wrap" style="flex:1;">
- <input type="text" id="rndAdmSymInput" data-sug-ctx="rnd_symptom" placeholder="Tên triệu chứng..."
- onfocus="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
- oninput="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
- </div>
- <button type="button" class="btn-xs btn-primary" onclick="addRoundSymptomItem('admission')">Thêm</button>
- </div>
- <div class="ac-wrap">
- <input type="text" id="rndAdmSymDetailInput" placeholder="Đánh giá chi tiết phía dưới..."
- onfocus="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
- oninput="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
- </div>
- </div>
- </div>
+            <div class="divider"></div>
+            <h4 style="margin:0 0 8px;">B. Diễn tiến triệu chứng, Sinh hoạt &amp; Khám thực thể hôm nay</h4>
 
- <!-- Functional status copied from admission & updated over rounds -->
- <div class="round-sym-subbox" style="margin-bottom:10px;">
- <div class="prob-top" style="margin-bottom:8px;">
- <strong style="font-size:13.5px; color:#0b2545;">Tình trạng sinh hoạt (kế thừa từ lúc nhập viện &amp; cập nhật đi buồng)</strong>
- <button type="button" class="btn-xs" onclick="copyFunctionalFromIntakeToRound()">↻ Đồng bộ lại từ BA nhập viện</button>
- </div>
- <div class="grid-2">
- <div>
- <label>Ăn uống &amp; Nuốt</label>
- <div class="ac-wrap">
- <input type="text" id="rndFuncAppetite" data-sug-ctx="func_appetite" placeholder="Ăn uống, nuốt..."
- onfocus="openFocusAc('rndFuncAppetite', 'func_appetite')"
- oninput="openFocusAc('rndFuncAppetite', 'func_appetite')" />
- </div>
- </div>
- <div>
- <label>Đại tiện &amp; Trung tiện</label>
- <div class="ac-wrap">
- <input type="text" id="rndFuncStool" data-sug-ctx="func_stool" placeholder="Đại tiện, trung tiện..."
- onfocus="openFocusAc('rndFuncStool', 'func_stool')"
- oninput="openFocusAc('rndFuncStool', 'func_stool')" />
- </div>
- </div>
- <div>
- <label>Tiểu tiện</label>
- <div class="ac-wrap">
- <input type="text" id="rndFuncUrine" data-sug-ctx="func_urine" placeholder="Tiểu tiện..."
- onfocus="openFocusAc('rndFuncUrine', 'func_urine')"
- oninput="openFocusAc('rndFuncUrine', 'func_urine')" />
- </div>
- </div>
- <div>
- <label>Giấc ngủ &amp; Vận động</label>
- <div class="ac-wrap">
- <input type="text" id="rndFuncSleep" data-sug-ctx="func_sleep" placeholder="Giấc ngủ, vận động..."
- onfocus="openFocusAc('rndFuncSleep', 'func_sleep')"
- oninput="openFocusAc('rndFuncSleep', 'func_sleep')" />
- </div>
- </div>
- </div>
- </div>
+            <!-- Unified Symptom Progression Box (Existing symptoms first, then composer with Thêm button) -->
+            <div class="round-sym-subbox" style="margin-bottom:10px;">
+              <div class="prob-top" style="margin-bottom:6px;">
+                <strong style="font-size:13.5px; color:#0b2545;">Diễn tiến triệu chứng <span class="muted" style="font-weight:400;">(Ấn giữ triệu chứng để sửa/xóa • Enter hoặc Thêm để thêm)</span></strong>
+              </div>
+              <div id="rndAdmissionSymptomsList" class="round-sym-chip-list"></div>
+              <div id="rndNewSymptomsList" class="round-sym-chip-list" style="margin-bottom:8px;"></div>
+              <div id="rndUnifiedComposerBox" style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:8px;">
+                <div style="display:flex; gap:6px; margin-bottom:6px;">
+                  <div class="ac-wrap" style="flex:1;">
+                    <input type="text" id="rndAdmSymInput" data-sug-ctx="rnd_symptom" placeholder="Tên triệu chứng..."
+                      onfocus="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
+                      oninput="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
+                      onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
+                  </div>
+                  <button type="button" class="btn-xs btn-primary" onclick="addRoundSymptomItem('admission')">Thêm</button>
+                </div>
+                <div class="ac-wrap">
+                  <input type="text" id="rndAdmSymDetailInput" placeholder="Đánh giá chi tiết phía dưới..."
+                    onfocus="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
+                    oninput="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
+                </div>
+              </div>
+            </div>
 
- <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
- <strong style="font-size:13.5px; display:block; margin-bottom:8px;">Khám thực thể từng cơ quan hôm nay (chạm ô để chọn gợi ý nhanh)</strong>
- <div id="roundOrganExamContainer"></div>
- </div>
+            <!-- Functional status copied from admission & updated over rounds -->
+            <div class="round-sym-subbox" style="margin-bottom:10px;">
+              <div class="prob-top" style="margin-bottom:8px;">
+                <strong style="font-size:13.5px; color:#0b2545;">Tình trạng sinh hoạt (kế thừa từ lúc nhập viện &amp; cập nhật đi buồng)</strong>
+                <button type="button" class="btn-xs" onclick="copyFunctionalFromIntakeToRound()">↻ Đồng bộ lại từ BA nhập viện</button>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label>Ăn uống &amp; Nuốt</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rndFuncAppetite" data-sug-ctx="func_appetite" placeholder="Ăn uống, nuốt..."
+                      onfocus="openFocusAc('rndFuncAppetite', 'func_appetite')"
+                      oninput="openFocusAc('rndFuncAppetite', 'func_appetite')" />
+                  </div>
+                </div>
+                <div>
+                  <label>Đại tiện &amp; Trung tiện</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rndFuncStool" data-sug-ctx="func_stool" placeholder="Đại tiện, trung tiện..."
+                      onfocus="openFocusAc('rndFuncStool', 'func_stool')"
+                      oninput="openFocusAc('rndFuncStool', 'func_stool')" />
+                  </div>
+                </div>
+                <div>
+                  <label>Tiểu tiện</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rndFuncUrine" data-sug-ctx="func_urine" placeholder="Tiểu tiện..."
+                      onfocus="openFocusAc('rndFuncUrine', 'func_urine')"
+                      oninput="openFocusAc('rndFuncUrine', 'func_urine')" />
+                  </div>
+                </div>
+                <div>
+                  <label>Giấc ngủ &amp; Vận động</label>
+                  <div class="ac-wrap">
+                    <input type="text" id="rndFuncSleep" data-sug-ctx="func_sleep" placeholder="Giấc ngủ, vận động..."
+                      onfocus="openFocusAc('rndFuncSleep', 'func_sleep')"
+                      oninput="openFocusAc('rndFuncSleep', 'func_sleep')" />
+                  </div>
+                </div>
+              </div>
+            </div>
 
- <div class="divider"></div>
- <h4 style="margin:0 0 6px;">C. Chẩn đoán hiện tại <span class="muted" style="font-weight:400;">(Chạm ô nhập để hiện gợi ý &amp; trường thông số chi tiết)</span></h4>
- <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
- <div class="ac-wrap" style="flex:1;">
- <input type="text" id="roundSingleDxInput" data-sug-ctx="dx_round" placeholder="Chạm để chọn chẩn đoán gợi ý hoặc nhập trực tiếp..."
- onfocus="openFocusAc('roundSingleDxInput', 'dx_round')"
- oninput="onDxInputTextChanged('round')"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSingleDiagnosis();}" />
- </div>
- <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="addRoundSingleDiagnosis()">+ Thêm</button>
- </div>
- <div id="roundDxDynamicFieldsBox"></div>
- <div id="roundDiagnosesContainer"></div>
+            <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+              <strong style="font-size:13.5px; display:block; margin-bottom:8px;">Khám thực thể từng cơ quan hôm nay (chạm ô để chọn gợi ý nhanh)</strong>
+              <div id="roundOrganExamContainer"></div>
+            </div>
 
- <div class="divider"></div>
- <h4 style="margin:0 0 6px;">D. Kết quả CLS mới trả về &amp; Đề nghị CLS tiếp theo</h4>
- <div class="grid-2">
- <div>
- <label>Nhập kết quả CLS mới trả về (dùng công cụ chuẩn như tab Cận lâm sàng)</label>
- <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
- <button type="button" class="btn-primary" style="flex:1;" onclick="openAddLabEntryModal()">+ Thêm kết quả CLS</button>
- <button type="button" class="btn-sm" onclick="openAddCustomLabCatalogModal()">+ Loại XN mới</button>
- </div>
- <div id="roundTodayLabsPreview" style="margin-top:8px;"></div>
- </div>
- <div>
- <label>Đề nghị CLS tiếp theo (chạm ô để chọn gợi ý CLS)</label>
- <div class="ac-wrap">
- <input type="text" id="rndNextLabsCustom" data-sug-ctx="rnd_next_labs" placeholder="Chạm để chọn đề nghị CLS hoặc nhập tự do..."
- onfocus="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
- oninput="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')" />
- </div>
- </div>
- </div>
+            <div class="divider"></div>
+            <h4 style="margin:0 0 6px;">C. Chẩn đoán hiện tại <span class="muted" style="font-weight:400;">(Chạm ô nhập để hiện gợi ý &amp; trường thông số chi tiết)</span></h4>
+            <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
+              <div class="ac-wrap" style="flex:1;">
+                <input type="text" id="roundSingleDxInput" data-sug-ctx="dx_round" placeholder="Chạm để chọn chẩn đoán gợi ý hoặc nhập trực tiếp..."
+                  onfocus="openFocusAc('roundSingleDxInput', 'dx_round')"
+                  oninput="onDxInputTextChanged('round')"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSingleDiagnosis();}" />
+              </div>
+              <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="addRoundSingleDiagnosis()">+ Thêm</button>
+            </div>
+            <div id="roundDxDynamicFieldsBox"></div>
+            <div id="roundDiagnosesContainer"></div>
 
- <div class="divider"></div>
- <label>Kế hoạch điều chỉnh &amp; Bàn giao ca sau</label>
- <textarea id="rndHandoverInput" placeholder="Tóm tắt xử trí hôm nay và điểm cần theo dõi..."></textarea>
+            <div class="divider"></div>
+            <h4 style="margin:0 0 6px;">D. Kết quả CLS mới trả về &amp; Đề nghị CLS tiếp theo</h4>
+            <div class="grid-2">
+              <div>
+                <label>Nhập kết quả CLS mới trả về (dùng công cụ chuẩn như tab Cận lâm sàng)</label>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" class="btn-primary" style="flex:1;" onclick="openAddLabEntryModal()">+ Thêm kết quả CLS</button>
+                  <button type="button" class="btn-sm" onclick="openAddCustomLabCatalogModal()">+ Loại XN mới</button>
+                </div>
+                <div id="roundTodayLabsPreview" style="margin-top:8px;"></div>
+              </div>
+              <div>
+                <label>Đề nghị CLS tiếp theo (chạm ô để chọn gợi ý CLS)</label>
+                <div class="ac-wrap">
+                  <input type="text" id="rndNextLabsCustom" data-sug-ctx="rnd_next_labs" placeholder="Chạm để chọn đề nghị CLS hoặc nhập tự do..."
+                    onfocus="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
+                    oninput="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')" />
+                </div>
+              </div>
+            </div>
 
- <div id="roundPressureUlcerSummaryBox" style="margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--surface-2);"></div>
+            <div class="divider"></div>
+            <label>Kế hoạch điều chỉnh &amp; Bàn giao ca sau</label>
+            <textarea id="rndHandoverInput" placeholder="Tóm tắt xử trí hôm nay và điểm cần theo dõi..."></textarea>
 
- <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
- <button id="btnSaveWardRoundMain" class="btn-success btn-save-round-highlight" style="flex:2;" onclick="saveWardRound()">Lưu phiếu đi buồng &amp; Cập nhật Tổng quan</button>
- <button id="btnDeleteEditingRoundBottom" type="button" class="btn-danger" style="flex:1; display:none;" onclick="deleteCurrentlyEditingRound()">🗑 Xóa phiếu</button>
- <button id="btnCancelEditingRoundBottom" type="button" class="btn-sm" style="display:none;" onclick="cancelEditingRoundMode()">Hủy sửa</button>
- </div>
- </div>
+            <div id="roundPressureUlcerSummaryBox" style="margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--surface-2);"></div>
 
- <div class="card">
- <div class="card-title">Lịch sử đi buồng</div>
- <div id="roundHistoryList"></div>
- </div>
- </section>
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnSaveWardRoundMain" class="btn-success btn-save-round-highlight" style="flex:2;" onclick="saveWardRound()">Lưu phiếu đi buồng &amp; Cập nhật Tổng quan</button>
+              <button id="btnDeleteEditingRoundBottom" type="button" class="btn-danger" style="flex:1; display:none;" onclick="deleteCurrentlyEditingRound()">🗑 Xóa phiếu</button>
+              <button id="btnCancelEditingRoundBottom" type="button" class="btn-sm" style="display:none;" onclick="cancelEditingRoundMode()">Hủy sửa</button>
+            </div>
+          </div>
 
- <!-- ===============================================================
- SECTION 7: TAB KHO
- =============================================================== -->
- <section id="sec-repository" class="detail-section" style="display:none;">
- <div id="repositoryWorkspaceContainer"></div>
- </section>
+          <div class="card">
+            <div class="card-title">Lịch sử đi buồng</div>
+            <div id="roundHistoryList"></div>
+          </div>
+        </section>
 
- <!-- MOBILE BOTTOM NAVIGATION (7 TABS) -->
- <nav class="mobile-bottom-nav" id="mobileBottomNav">
- <button class="active" data-sec="overview" onclick="switchDetailSection('overview')">Tổng quan</button>
- <button data-sec="intake" onclick="switchDetailSection('intake')">Bệnh án</button>
- <button data-sec="labs" onclick="switchDetailSection('labs')">CLS</button>
- <button data-sec="orders" onclick="switchDetailSection('orders')">Đơn thuốc</button>
- <button data-sec="tools" onclick="switchDetailSection('tools')">Công cụ</button>
- <button data-sec="round" onclick="switchDetailSection('round')">Đi buồng</button>
- <button data-sec="repository" onclick="switchDetailSection('repository')">Kho</button>
- </nav>
- </div>
- </main>
- </div>
+        <!-- ===============================================================
+             SECTION 7: TAB KHO
+             =============================================================== -->
+        <section id="sec-repository" class="detail-section" style="display:none;">
+          <div id="repositoryWorkspaceContainer"></div>
+        </section>
 
- <!-- MODAL CONTAINER -->
- <div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
- <div class="modal" id="modalContent"></div>
- </div>
+        <!-- MOBILE BOTTOM NAVIGATION (7 TABS) -->
+        <nav class="mobile-bottom-nav" id="mobileBottomNav">
+          <button class="active" data-sec="overview" onclick="switchDetailSection('overview')">Tổng quan</button>
+          <button data-sec="intake" onclick="switchDetailSection('intake')">Bệnh án</button>
+          <button data-sec="labs" onclick="switchDetailSection('labs')">CLS</button>
+          <button data-sec="orders" onclick="switchDetailSection('orders')">Đơn thuốc</button>
+          <button data-sec="tools" onclick="switchDetailSection('tools')">Công cụ</button>
+          <button data-sec="round" onclick="switchDetailSection('round')">Đi buồng</button>
+          <button data-sec="repository" onclick="switchDetailSection('repository')">Kho</button>
+        </nav>
+      </div>
+    </main>
+  </div>
 
- <!-- CONFIRMATION DIALOG OVERLAY -->
- <div id="confirmBackdrop" class="confirm-backdrop">
- <div class="confirm-box">
- <h3 id="confirmTitle" style="margin:0 0 8px; font-size:17px;">Xác nhận thao tác</h3>
- <p id="confirmMessage" style="margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.5;"></p>
- <div style="display:flex; justify-content:flex-end; gap:8px;">
- <button id="btnConfirmCancel" class="btn-sm">Hủy bỏ</button>
- <button id="btnConfirmOk" class="btn-sm btn-primary">Xác nhận</button>
- </div>
- </div>
- </div>
- <script src="data.js"></script>
- <script src="core.js"></script>
- <script src="medical-record.js"></script>
- <script src="round-tools.js"></script>
- <script src="sync-init.js"></script>
- <script>
- function applyWardPaneCollapsedState(collapsed) {
- var val = collapsed ? "1" : "0";
- document.documentElement.setAttribute("data-ward-collapsed", val);
- var shell = document.getElementById("appShell");
- var btn = document.getElementById("btnToggleWardPane");
- if (shell) shell.classList.toggle("ward-collapsed", !!collapsed);
- if (btn) {
- btn.textContent = collapsed ? "☰ Hiện DS" : "☰ Ẩn DS";
- btn.title = collapsed ? "Hiện danh sách bệnh nhân" : "Ẩn danh sách bệnh nhân";
- }
- }
- function toggleWardPane(forceState) {
- var cur = document.documentElement.getAttribute("data-ward-collapsed") === "1" ||
- (document.getElementById("appShell") && document.getElementById("appShell").classList.contains("ward-collapsed"));
- var next = typeof forceState === "boolean" ? forceState : !cur;
- applyWardPaneCollapsedState(next);
- try { localStorage.setItem("ward_pane_collapsed", next ? "1" : "0"); } catch (_) {}
- }
- try {
- if (localStorage.getItem("ward_pane_collapsed") === "1") {
- applyWardPaneCollapsedState(true);
- }
- } catch (_) {}
- </script>
- <script>
- if ("serviceWorker" in navigator) {
- window.addEventListener("load", () => {
- navigator.serviceWorker.register("./sw.js").catch(() => {});
- });
- }
- </script>
+  <!-- MODAL CONTAINER -->
+  <div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <!-- CONFIRMATION DIALOG OVERLAY -->
+  <div id="confirmBackdrop" class="confirm-backdrop">
+    <div class="confirm-box">
+      <h3 id="confirmTitle" style="margin:0 0 8px; font-size:17px;">Xác nhận thao tác</h3>
+      <p id="confirmMessage" style="margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.5;"></p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button id="btnConfirmCancel" class="btn-sm">Hủy bỏ</button>
+        <button id="btnConfirmOk" class="btn-sm btn-primary">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+  <script src="data.js"></script>
+  <script src="core.js"></script>
+  <script src="medical-record.js"></script>
+  <script src="round-tools.js"></script>
+  <script src="sync-init.js"></script>
+  <script>
+    function applyWardPaneCollapsedState(collapsed) {
+      var val = collapsed ? "1" : "0";
+      document.documentElement.setAttribute("data-ward-collapsed", val);
+      var shell = document.getElementById("appShell");
+      var btn = document.getElementById("btnToggleWardPane");
+      if (shell) shell.classList.toggle("ward-collapsed", !!collapsed);
+      if (btn) {
+        btn.textContent = collapsed ? "☰ Hiện DS" : "☰ Ẩn DS";
+        btn.title = collapsed ? "Hiện danh sách bệnh nhân" : "Ẩn danh sách bệnh nhân";
+      }
+    }
+    function toggleWardPane(forceState) {
+      var cur = document.documentElement.getAttribute("data-ward-collapsed") === "1" ||
+        (document.getElementById("appShell") && document.getElementById("appShell").classList.contains("ward-collapsed"));
+      var next = typeof forceState === "boolean" ? forceState : !cur;
+      applyWardPaneCollapsedState(next);
+      try { localStorage.setItem("ward_pane_collapsed", next ? "1" : "0"); } catch (_) {}
+    }
+    try {
+      if (localStorage.getItem("ward_pane_collapsed") === "1") {
+        applyWardPaneCollapsedState(true);
+      }
+    } catch (_) {}
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

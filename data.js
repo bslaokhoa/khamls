@@ -1,718 +1,718 @@
 /* ==========================================================================
- 1. PRESET LAB CATALOG & CLINICAL KNOWLEDGE / SUGGESTION BASE
- ========================================================================== */
+   1. PRESET LAB CATALOG & CLINICAL KNOWLEDGE / SUGGESTION BASE
+   ========================================================================== */
 const DEFAULT_LAB_CATALOG = [
- { code: "K", name: "Kali máu (K+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 3.5, high: 5.0, isNumeric: true },
- { code: "NA", name: "Natri máu (Na+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 135, high: 145, isNumeric: true },
- { code: "CL", name: "Clo máu (Cl-)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 98, high: 107, isNumeric: true },
- { code: "CR", name: "Creatinin máu", unit: "µmol/L", group: "Chức năng thận", low: 53, high: 115, isNumeric: true },
- { code: "URE", name: "Ure máu", unit: "mmol/L", group: "Chức năng thận", low: 2.5, high: 7.5, isNumeric: true },
- { code: "EGFR", name: "eGFR (CKD-EPI)", unit: "ml/ph/1.73m²", group: "Chức năng thận", low: 60, high: 999, isNumeric: true },
- { code: "GLU", name: "Glucose máu", unit: "mmol/L", group: "Chuyển hóa", low: 3.9, high: 7.8, isNumeric: true },
- { code: "HBA1C", name: "HbA1c", unit: "%", group: "Chuyển hóa", low: 4.0, high: 6.5, isNumeric: true },
- { code: "WBC", name: "Bạch cầu (WBC)", unit: "G/L", group: "Huyết học", low: 4.0, high: 10.0, isNumeric: true },
- { code: "HGB", name: "Hemoglobin (Hb)", unit: "g/L", group: "Huyết học", low: 120, high: 160, isNumeric: true },
- { code: "PLT", name: "Tiểu cầu (PLT)", unit: "G/L", group: "Huyết học", low: 150, high: 450, isNumeric: true },
- { code: "CRP", name: "CRP định lượng", unit: "mg/L", group: "Viêm - Nhiễm trùng", low: 0, high: 5.0, isNumeric: true },
- { code: "PCT", name: "Procalcitonin", unit: "ng/mL", group: "Viêm - Nhiễm trùng", low: 0, high: 0.05, isNumeric: true },
- { code: "AST", name: "AST (GOT)", unit: "U/L", group: "Men gan", low: 0, high: 40, isNumeric: true },
- { code: "ALT", name: "ALT (GPT)", unit: "U/L", group: "Men gan", low: 0, high: 40, isNumeric: true },
- { code: "BIL_T", name: "Bilirubin toàn phần", unit: "µmol/L", group: "Gan mật", low: 0, high: 17.1, isNumeric: true },
- { code: "ALB", name: "Albumin máu", unit: "g/L", group: "Gan mật", low: 35, high: 52, isNumeric: true },
- { code: "AMYLASE", name: "Amylase máu", unit: "U/L", group: "Tụy - Tiêu hóa", low: 28, high: 100, isNumeric: true },
- { code: "LIPASE", name: "Lipase máu", unit: "U/L", group: "Tụy - Tiêu hóa", low: 13, high: 60, isNumeric: true },
- { code: "LACTATE", name: "Lactate máu", unit: "mmol/L", group: "ICU - Hồi sức", low: 0.5, high: 2.0, isNumeric: true },
- { code: "NTPROBNP", name: "NT-proBNP", unit: "pg/mL", group: "Tim mạch", low: 0, high: 125, isNumeric: true },
- { code: "TROPONIN", name: "Troponin I/T hs", unit: "ng/L", group: "Tim mạch", low: 0, high: 14, isNumeric: true },
- { code: "INR", name: "INR (Đông máu)", unit: "chỉ số", group: "Đông máu", low: 0.8, high: 1.2, isNumeric: true },
- { code: "ECG", name: "Điện tâm đồ (ECG)", unit: "mô tả", group: "Thăm dò chức năng", isNumeric: false },
- { code: "CXR", name: "X-quang ngực thẳng", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false },
- { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false }
+  { code: "K", name: "Kali máu (K+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 3.5, high: 5.0, isNumeric: true },
+  { code: "NA", name: "Natri máu (Na+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 135, high: 145, isNumeric: true },
+  { code: "CL", name: "Clo máu (Cl-)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 98, high: 107, isNumeric: true },
+  { code: "CR", name: "Creatinin máu", unit: "µmol/L", group: "Chức năng thận", low: 53, high: 115, isNumeric: true },
+  { code: "URE", name: "Ure máu", unit: "mmol/L", group: "Chức năng thận", low: 2.5, high: 7.5, isNumeric: true },
+  { code: "EGFR", name: "eGFR (CKD-EPI)", unit: "ml/ph/1.73m²", group: "Chức năng thận", low: 60, high: 999, isNumeric: true },
+  { code: "GLU", name: "Glucose máu", unit: "mmol/L", group: "Chuyển hóa", low: 3.9, high: 7.8, isNumeric: true },
+  { code: "HBA1C", name: "HbA1c", unit: "%", group: "Chuyển hóa", low: 4.0, high: 6.5, isNumeric: true },
+  { code: "WBC", name: "Bạch cầu (WBC)", unit: "G/L", group: "Huyết học", low: 4.0, high: 10.0, isNumeric: true },
+  { code: "HGB", name: "Hemoglobin (Hb)", unit: "g/L", group: "Huyết học", low: 120, high: 160, isNumeric: true },
+  { code: "PLT", name: "Tiểu cầu (PLT)", unit: "G/L", group: "Huyết học", low: 150, high: 450, isNumeric: true },
+  { code: "CRP", name: "CRP định lượng", unit: "mg/L", group: "Viêm - Nhiễm trùng", low: 0, high: 5.0, isNumeric: true },
+  { code: "PCT", name: "Procalcitonin", unit: "ng/mL", group: "Viêm - Nhiễm trùng", low: 0, high: 0.05, isNumeric: true },
+  { code: "AST", name: "AST (GOT)", unit: "U/L", group: "Men gan", low: 0, high: 40, isNumeric: true },
+  { code: "ALT", name: "ALT (GPT)", unit: "U/L", group: "Men gan", low: 0, high: 40, isNumeric: true },
+  { code: "BIL_T", name: "Bilirubin toàn phần", unit: "µmol/L", group: "Gan mật", low: 0, high: 17.1, isNumeric: true },
+  { code: "ALB", name: "Albumin máu", unit: "g/L", group: "Gan mật", low: 35, high: 52, isNumeric: true },
+  { code: "AMYLASE", name: "Amylase máu", unit: "U/L", group: "Tụy - Tiêu hóa", low: 28, high: 100, isNumeric: true },
+  { code: "LIPASE", name: "Lipase máu", unit: "U/L", group: "Tụy - Tiêu hóa", low: 13, high: 60, isNumeric: true },
+  { code: "LACTATE", name: "Lactate máu", unit: "mmol/L", group: "ICU - Hồi sức", low: 0.5, high: 2.0, isNumeric: true },
+  { code: "NTPROBNP", name: "NT-proBNP", unit: "pg/mL", group: "Tim mạch", low: 0, high: 125, isNumeric: true },
+  { code: "TROPONIN", name: "Troponin I/T hs", unit: "ng/L", group: "Tim mạch", low: 0, high: 14, isNumeric: true },
+  { code: "INR", name: "INR (Đông máu)", unit: "chỉ số", group: "Đông máu", low: 0.8, high: 1.2, isNumeric: true },
+  { code: "ECG", name: "Điện tâm đồ (ECG)", unit: "mô tả", group: "Thăm dò chức năng", isNumeric: false },
+  { code: "CXR", name: "X-quang ngực thẳng", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false },
+  { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false }
 ];
 
 const DEFAULT_CLINICAL_TOOLS = [
- {
- id: "mand_admission_triage",
- name: "Checklist Tiếp nhận & An toàn Nội trú",
- diseaseTag: "Tất cả bệnh nhân nội trú",
- priorityRank: 1,
- type: "checklist_panel",
- checklistItems: [
- { label: "Khai thác đầy đủ lý do vào viện, 7 thuộc tính triệu chứng & bệnh sử", points: 1 },
- { label: "Xác nhận tiền sử dị ứng thuốc / thức ăn & ghi rõ trên đầu hồ sơ", points: 1 },
- { label: "Đo sinh hiệu đầy đủ (Mạch, HA, Nhịp thở, SpO2, Nhiệt độ, Cân nặng)", points: 1 },
- { label: "Lập danh sách vấn đề lâm sàng & mục tiêu điều trị ban đầu", points: 1 },
- { label: "Kiểm tra tương tác thuốc – CLS – bệnh kèm trước khi ký y lệnh", points: 1 }
- ],
- thresholdHigh: 1,
- highText: "Còn hạng mục cần bổ sung trước khi hoàn thiện hồ sơ.",
- lowText: "Đã hoàn tất checklist ban đầu."
- },
- {
- id: "mand_hf_acute_bundle",
- name: "Đánh giá Suy tim cấp / Phù phổi cấp (ESC)",
- diseaseTag: "Suy tim cấp / Phù phổi cấp",
- priorityRank: 2,
- type: "checklist_panel",
- checklistItems: [
- { label: "Đánh giá kiểu lâm sàng suy tim cấp (Ấm/Lạnh × Ướt/Khô) & tình trạng tưới máu mô", points: 1 },
- { label: "Đo NT-proBNP / BNP, Ion đồ (Na+, K+), Ure, Creatinin/eGFR, Troponin, ECG 12 chuyển đạo, X-quang ngực", points: 1 },
- { label: "Theo dõi cân nặng hằng ngày, dịch vào/ra 24h & thể tích nước tiểu (ml/giờ)", points: 1 },
- { label: "Đánh giá đáp ứng lợi tiểu (Natri niệu 2h & lượng nước tiểu 6h) & điều chỉnh liều lợi tiểu", points: 1 },
- { label: "Rà soát tứ trụ GDMT (ARNI/ACEi, Chẹn beta, MRA, SGLT2i) & dự phòng huyết khối tĩnh mạch", points: 1 }
- ],
- thresholdHigh: 1,
- highText: "Chưa đủ gói đánh giá Suy tim cấp/Phù phổi (ESC).",
- lowText: "Đã hoàn tất đánh giá Suy tim cấp/Phù phổi."
- },
- {
- id: "mand_cirrhosis_bundle",
- name: "Đánh giá Xơ gan & Biến chứng (AASLD / EASL)",
- diseaseTag: "Xơ gan / Cổ trướng / Bệnh não gan",
- priorityRank: 3,
- type: "checklist_panel",
- checklistItems: [
- { label: "Tính điểm Child-Pugh & MELD-Na đánh giá mức độ suy chức năng gan", points: 1 },
- { label: "Xét nghiệm Bilirubin TP/TT, Albumin, INR, CTM (tiểu cầu), Creatinin, Na+, AST/ALT", points: 1 },
- { label: "Siêu âm bụng tầm soát cổ trướng & chọc dò dịch báng chẩn đoán nếu mới xuất hiện/sốt/đau bụng", points: 1 },
- { label: "Đánh giá bệnh não gan (West Haven) & tìm yếu tố thúc đẩy", points: 1 },
- { label: "Dự phòng xuất huyết giãn TMTQ & tránh thuốc độc gan / NSAID", points: 1 }
- ],
- thresholdHigh: 1,
- highText: "Chưa đủ gói đánh giá Xơ gan.",
- lowText: "Đã hoàn tất gói đánh giá Xơ gan."
- },
- {
- id: "mand_pancreatitis_bundle",
- name: "Đánh giá Viêm tụy cấp (ACG / Atlanta)",
- diseaseTag: "Viêm tụy cấp",
- priorityRank: 4,
- type: "checklist_panel",
- checklistItems: [
- { label: "Xác nhận tiêu chuẩn chẩn đoán (≥ 2/3: đau bụng kiểu tụy, Lipase/Amylase ≥ 3× ULN, hình ảnh học)", points: 1 },
- { label: "Phân tầng mức độ nặng & tiên lượng (BISAP, SIRS, suy tạng theo Marshall hiệu chỉnh)", points: 1 },
- { label: "Xét nghiệm Lipase/Amylase, CTM (Hct), CRP, Glucose, Canxi, Triglyceride, Ure/Creatinin", points: 1 },
- { label: "Hồi sức dịch tinh thể có kiểm soát (ưu tiên Ringer Lactate), giảm đau & theo dõi nước tiểu", points: 1 },
- { label: "Tìm nguyên nhân (siêu âm gan mật tìm sỏi, rượu, tăng Triglyceride) & nuôi dưỡng sớm", points: 1 }
- ],
- thresholdHigh: 1,
- highText: "Chưa đủ gói đánh giá Viêm tụy cấp.",
- lowText: "Đã hoàn tất gói đánh giá Viêm tụy cấp."
- },
- {
- id: "mand_gi_bleed_bundle",
- name: "Đánh giá Xuất huyết tiêu hóa (ESGE / ACG)",
- diseaseTag: "Xuất huyết tiêu hóa trên / dưới",
- priorityRank: 5,
- type: "checklist_panel",
- checklistItems: [
- { label: "Đánh giá huyết động (Mạch, HA, hạ HA tư thế, dấu sốc) & đặt ≥ 2 đường truyền TM lớn", points: 1 },
- { label: "Xét nghiệm CTM (Hb, Hct, tiểu cầu), nhóm máu/dự trù hồng cầu lắng, đông máu, Ure/Creatinin", points: 1 },
- { label: "Tính điểm Glasgow-Blatchford (GBS) / Rockall hoặc Oakland", points: 1 },
- { label: "Chiến lược truyền máu hạn chế (ngưỡng Hb < 70 g/L; hoặc < 80 g/L nếu bệnh tim mạch)", points: 1 },
- { label: "Khởi trị PPI liều cao / thuốc co mạch tạng (nếu nghi vỡ giãn TMTQ) & nội soi kịp thời", points: 1 }
- ],
- thresholdHigh: 1,
- highText: "Chưa đủ gói đánh giá Xuất huyết tiêu hóa.",
- lowText: "Đã hoàn tất gói đánh giá XHTH."
- },
- {
- id: "mand_dm_foot_exam",
- name: "Khám Bàn Chân Đái Tháo Đường (ADA / IWGDF)",
- diseaseTag: "Đái tháo đường",
- priorityRank: 6,
- type: "checklist_panel",
- checklistItems: [
- { label: "Kiểm tra da bàn chân, kẽ ngón, vết chai, vết loét hoặc dấu hiệu nhiễm trùng", points: 1 },
- { label: "Đánh giá biến dạng bàn chân / ngón chân búa / nghi ngờ bàn chân Charcot", points: 1 },
- { label: "Bắt mạch mu chân và mạch chày sau 2 bên", points: 1 },
- { label: "Kiểm tra cảm giác bảo vệ bàn chân (monofilament 10g / âm thoa 128Hz)", points: 1 }
- ],
- thresholdHigh: 1,
- highText: "Phát hiện nguy cơ bàn chân ĐTĐ → Đưa vào theo dõi & chăm sóc bàn chân.",
- lowText: "Bàn chân ĐTĐ chưa ghi nhận bất thường rõ."
- },
- {
- id: "cv_cha2ds2_va_esc2024",
- name: "Thang điểm CHA₂DS₂-VA Đột quỵ Rung nhĩ (ESC 2024)",
- diseaseTag: "Rung nhĩ",
- priorityRank: 7,
- type: "af_cha2ds2_va",
- checklistItems: [
- { label: "C — Suy tim sung huyết / Rối loạn chức năng thất trái (+1 điểm)", points: 1 },
- { label: "H — Tăng huyết áp (+1 điểm)", points: 1 },
- { label: "A₂ — Tuổi ≥ 75 tuổi (+2 điểm)", points: 2 },
- { label: "D — Đái tháo đường (+1 điểm)", points: 1 },
- { label: "S₂ — Tiền sử Đột quỵ / TIA / Thuyên tắc hệ thống (+2 điểm)", points: 2 },
- { label: "V — Bệnh mạch máu (NMCT cũ, bệnh ĐM ngoại biên, mảng xơ vữa ĐMC chủ) (+1 điểm)", points: 1 },
- { label: "A — Tuổi 65–74 tuổi (+1 điểm; không cộng dồn nếu đã chọn ≥ 75 tuổi)", points: 1 }
- ],
- thresholdHigh: 2,
- highText: "CHA₂DS₂-VA ≥ 2 điểm: Khuyến cáo dùng thuốc chống đông đường uống (OAC, ưu tiên DOAC) nếu không chống chỉ định.",
- lowText: "CHA₂DS₂-VA 0–1 điểm: Đánh giá chỉ định OAC cá thể hóa."
- },
- {
- id: "cv_has_bled_score",
- name: "Thang điểm HAS-BLED Nguy cơ Chảy máu (ESC 2024)",
- diseaseTag: "Rung nhĩ / Chống đông",
- priorityRank: 8,
- type: "af_has_bled",
- checklistItems: [
- { label: "H — Tăng huyết áp không kiểm soát (HA tâm thu > 160 mmHg) (+1 điểm)", points: 1 },
- { label: "A (thận) — Rối loạn chức năng thận (lọc máu, ghép thận, Creatinin > 200 µmol/L) (+1 điểm)", points: 1 },
- { label: "A (gan) — Rối loạn chức năng gan (xơ gan hoặc Bilirubin > 2× kèm AST/ALT/ALP > 3×) (+1 điểm)", points: 1 },
- { label: "S — Tiền sử đột quỵ (+1 điểm)", points: 1 },
- { label: "B — Tiền sử xuất huyết nặng hoặc cơ địa dễ chảy máu / thiếu máu (+1 điểm)", points: 1 },
- { label: "L — INR dao động / không ổn định hoặc TTR < 60% (+1 điểm)", points: 1 },
- { label: "E (tuổi) — Tuổi > 65 tuổi (+1 điểm)", points: 1 },
- { label: "D (thuốc) — Dùng đồng thời thuốc chống kết tập tiểu cầu hoặc NSAID (+1 điểm)", points: 1 },
- { label: "D (rượu) — Uống rượu bia ≥ 8 đơn vị/tuần (+1 điểm)", points: 1 }
- ],
- thresholdHigh: 3,
- highText: "HAS-BLED ≥ 3 điểm: Nguy cơ chảy máu CAO → Kiểm soát chặt yếu tố chỉnh sửa được & theo dõi sát.",
- lowText: "HAS-BLED 0–2 điểm: Nguy cơ chảy máu thấp/trung bình."
- },
- {
- id: "gi_child_pugh_score",
- name: "Thang điểm Xơ gan Child-Pugh (EASL / AASLD)",
- diseaseTag: "Xơ gan",
- priorityRank: 9,
- type: "cirrhosis_child_pugh",
- checklistItems: [
- { label: "Bilirubin toàn phần 34–50 µmol/L (2–3 mg/dL) (+1đ cộng thêm)", points: 1 },
- { label: "Bilirubin toàn phần > 50 µmol/L (> 3 mg/dL) (+2đ cộng thêm)", points: 2 },
- { label: "Albumin máu 28–35 g/L (+1đ cộng thêm)", points: 1 },
- { label: "Albumin máu < 28 g/L (+2đ cộng thêm)", points: 2 },
- { label: "INR 1.7–2.3 (+1đ) HOẶC INR > 2.3 (+2đ)", points: 1 },
- { label: "Báng bụng nhẹ (+1đ) HOẶC báng bụng trung bình–nhiều (+2đ)", points: 1 },
- { label: "Bệnh não gan độ I–II (+1đ) HOẶC độ III–IV (+2đ)", points: 1 }
- ],
- thresholdHigh: 2,
- highText: "Child-Pugh B hoặc C: Xơ gan mất bù → Nguy cơ biến chứng cao.",
- lowText: "Child-Pugh A: Xơ gan còn bù."
- },
- {
- id: "gi_bisap_pancreatitis",
- name: "Thang điểm BISAP Tiên lượng Viêm tụy cấp (ACG)",
- diseaseTag: "Viêm tụy cấp",
- priorityRank: 10,
- type: "pancreatitis_bisap",
- checklistItems: [
- { label: "B — BUN > 25 mg/dL (Ure máu > 8.9 mmol/L) (+1 điểm)", points: 1 },
- { label: "I — Suy giảm tri giác / Rối loạn tâm thần (GCS < 15) (+1 điểm)", points: 1 },
- { label: "S — Có ≥ 2 tiêu chuẩn SIRS (+1 điểm)", points: 1 },
- { label: "A — Tuổi > 60 tuổi (+1 điểm)", points: 1 },
- { label: "P — Tràn dịch màng phổi trên X-quang ngực hoặc CT (+1 điểm)", points: 1 }
- ],
- thresholdHigh: 3,
- highText: "BISAP ≥ 3 điểm: Viêm tụy cấp NẶNG → Theo dõi sát hồi sức.",
- lowText: "BISAP 0–2 điểm: Nguy cơ thấp hơn trong 24h đầu."
- },
- {
- id: "gi_gbs_upper_bleed",
- name: "Thang điểm Glasgow-Blatchford (GBS) XHTH trên (ESGE)",
- diseaseTag: "Xuất huyết tiêu hóa trên",
- priorityRank: 11,
- type: "gi_bleed_gbs",
- checklistItems: [
- { label: "Ure máu tăng: 6.5–7.9 (+2đ) | 8.0–9.9 (+3đ) | 10.0–24.9 (+4đ) | ≥ 25.0 (+6đ)", points: 2 },
- { label: "Hemoglobin (Nam): 120–129 g/L (+1đ) | 100–119 (+3đ) | < 100 (+6đ)", points: 3 },
- { label: "Hemoglobin (Nữ): 100–119 g/L (+1đ) | < 100 (+6đ)", points: 1 },
- { label: "Huyết áp tâm thu: 100–109 (+1đ) | 90–99 (+2đ) | < 90 (+3đ)", points: 1 },
- { label: "Mạch ≥ 100 ck/ph (+1đ) | Đi cầu phân đen (+1đ) | Ngất (+2đ)", points: 1 },
- { label: "Bệnh gan (+2đ) | Suy tim (+2đ)", points: 2 }
- ],
- thresholdHigh: 2,
- highText: "GBS ≥ 2 điểm: Nguy cơ cần truyền máu / can thiệp cầm máu nội soi cao.",
- lowText: "GBS 0–1 điểm: Nguy cơ rất thấp."
- },
- {
- id: "resp_curb65_dyspnea",
- name: "Thang điểm CURB-65 Viêm phổi Cộng đồng (BTS / ATS)",
- diseaseTag: "Viêm phổi cộng đồng",
- priorityRank: 12,
- type: "resp_curb65_mmrc",
- checklistItems: [
- { label: "C — Lú lẫn cấp tính mới xuất hiện (+1 điểm)", points: 1 },
- { label: "U — Ure máu > 7 mmol/L (BUN > 19 mg/dL) (+1 điểm)", points: 1 },
- { label: "R — Nhịp thở ≥ 30 lần/phút (+1 điểm)", points: 1 },
- { label: "B — Huyết áp tâm thu < 90 mmHg hoặc tâm trương ≤ 60 mmHg (+1 điểm)", points: 1 },
- { label: "65 — Tuổi ≥ 65 tuổi (+1 điểm)", points: 1 }
- ],
- thresholdHigh: 2,
- highText: "CURB-65 ≥ 2 điểm: Viêm phổi mức độ trung bình–nặng → Điều trị nội trú.",
- lowText: "CURB-65 0–1 điểm: Nguy cơ thấp theo CURB-65."
- },
- {
- id: "icu_qsofa_sepsis",
- name: "Thang điểm qSOFA & Giờ đầu Nhiễm trùng huyết (Surviving Sepsis)",
- diseaseTag: "Nhiễm trùng huyết / Sốc nhiễm khuẩn",
- priorityRank: 13,
- type: "icu_qsofa",
- checklistItems: [
- { label: "qSOFA: Nhịp thở ≥ 22 lần/phút (+1 điểm)", points: 1 },
- { label: "qSOFA: Thay đổi tri giác / lơ mơ (GCS < 15) (+1 điểm)", points: 1 },
- { label: "qSOFA: Huyết áp tâm thu ≤ 100 mmHg (+1 điểm)", points: 1 },
- { label: "Hour-1 Bundle: Đo Lactate máu & Cấy máu trước kháng sinh", points: 1 },
- { label: "Hour-1 Bundle: Kháng sinh phổ rộng TM trong 1h đầu & truyền 30 ml/kg dịch tinh thể nếu tụt HA", points: 1 }
- ],
- thresholdHigh: 2,
- highText: "qSOFA ≥ 2 điểm → Kích hoạt gói Hour-1 Bundle, đánh giá SOFA & theo dõi sát.",
- lowText: "qSOFA < 2 điểm → Tiếp tục theo dõi sinh hiệu & ổ nhiễm trùng."
- },
- {
- id: "ger_jh_fall_risk_tug",
- name: "Nguy cơ Té ngã Lão khoa (Johns Hopkins FRAT + TUG)",
- diseaseTag: "Người cao tuổi / Nguy cơ té ngã",
- priorityRank: 14,
- type: "fall_risk_jh_tug",
- checklistItems: [
- { label: "Tiền sử té > 1 lần trong 6 tháng qua hoặc té trong đợt nằm viện này", points: 2 },
- { label: "Tuổi ≥ 70, rối loạn bài tiết tiểu gấp/tiểu đêm, dùng thuốc nguy cơ cao", points: 1 },
- { label: "Dụng cụ hỗ trợ đi lại, nhận thức/kích động, vận động yếu/thăng bằng kém", points: 1 },
- { label: "Test TUG ≥ 12 giây hoặc Test đứng lên ngồi xuống ghế 30 giây giảm", points: 1 }
- ],
- thresholdHigh: 2,
- highText: "Nguy cơ té ngã CAO → Kích hoạt gói phòng ngừa té ngã nội trú.",
- lowText: "Nguy cơ té ngã thấp/trung bình."
- },
- {
- id: "ger_cga_comprehensive",
- name: "Đánh giá Lão khoa Toàn diện (CGA)",
- diseaseTag: "Người cao tuổi (≥ 65T)",
- priorityRank: 15,
- type: "ger_cga_bundle",
- checklistItems: [
- { label: "Thị lực & Thính lực giảm ảnh hưởng giao tiếp/sinh hoạt", points: 1 },
- { label: "Nhận thức (MMSE / Mini-Cog bất thường) & Tâm lý (nghi trầm cảm)", points: 1 },
- { label: "Dinh dưỡng (MNA < 17: suy dinh dưỡng; 17–23.5: nguy cơ suy dinh dưỡng)", points: 1 },
- { label: "Chức năng sinh hoạt (Katz ADL, Lawton IADL, Barthel giảm phụ thuộc)", points: 1 },
- { label: "Thang suy yếu lâm sàng Rockwood CFS ≥ 5 & rà soát đa dược", points: 1 }
- ],
- thresholdHigh: 2,
- highText: "Phát hiện hội chứng lão khoa / suy yếu → Lập kế hoạch chăm sóc cá thể hóa.",
- lowText: "Các lĩnh vực CGA tương đối bảo tồn."
- },
- {
- id: "ger_katz_adl",
- name: "Thang điểm Katz ADL — Chức năng sinh hoạt cơ bản hằng ngày (0–6đ)",
- diseaseTag: "Lão khoa / Chức năng sinh hoạt cơ bản (ADL)",
- priorityRank: 16,
- type: "ger_katz_adl",
- scoreMode: "lower_abnormal",
- maxScore: 6,
- thresholdLow: 5,
- checklistItems: [
- { label: "1. Tắm rửa (Bathing): Tự tắm hoàn toàn hoặc chỉ cần trợ giúp rửa một bộ phận đơn lẻ (như lưng hoặc chi bị khiếm khuyết) (+1 điểm)", points: 1 },
- { label: "2. Mặc quần áo (Dressing): Tự lấy quần áo từ tủ/ngăn kéo và tự mặc/cài nút hoàn chỉnh (không tính thao tác buộc dây giày) (+1 điểm)", points: 1 },
- { label: "3. Đi vệ sinh (Toileting): Tự đi vào nhà vệ sinh, tự cởi/mặc quần áo và tự làm sạch vùng kín không cần người hỗ trợ (+1 điểm)", points: 1 },
- { label: "4. Di chuyển / Chuyển vị thế (Transferring): Tự nằm xuống, ngồi dậy, ra/vào giường hoặc ghế an toàn (cho phép dùng gậy/khung tập đi cơ học) (+1 điểm)", points: 1 },
- { label: "5. Kiểm soát đại tiểu tiện (Continence): Tự chủ hoàn toàn việc đi tiểu và đại tiện (không són tiểu/phân) (+1 điểm)", points: 1 },
- { label: "6. Ăn uống (Feeding): Tự đưa thức ăn từ đĩa vào miệng không cần giúp (không tính việc cắt thịt hoặc phết bơ) (+1 điểm)", points: 1 }
- ],
- highText: "Suy giảm chức năng ADL cơ bản (< 5/6 điểm: 3–4đ phụ thuộc mức độ vừa; ≤ 2đ phụ thuộc nặng) → Cần hỗ trợ chăm sóc điều dưỡng & phục hồi chức năng.",
- lowText: "Độc lập chức năng sinh hoạt cơ bản Katz ADL (5–6/6 điểm)."
- },
- {
- id: "ger_lawton_iadl",
- name: "Thang điểm Lawton-Brody IADL — Hoạt động sống có dụng cụ (0–8đ)",
- diseaseTag: "Lão khoa / Chức năng sinh hoạt có dụng cụ (IADL)",
- priorityRank: 17,
- type: "ger_lawton_iadl",
- scoreMode: "lower_abnormal",
- maxScore: 8,
- thresholdLow: 6,
- checklistItems: [
- { label: "1. Sử dụng điện thoại: Chủ động sử dụng điện thoại, tự tra danh bạ và quay số liên lạc (+1 điểm)", points: 1 },
- { label: "2. Mua sắm (Shopping): Tự đi mua sắm độc lập các nhu yếu phẩm cần thiết (+1 điểm)", points: 1 },
- { label: "3. Chuẩn bị bữa ăn (Food Preparation): Tự lên thực đơn, chuẩn bị nguyên liệu và nấu được bữa ăn đầy đủ (+1 điểm)", points: 1 },
- { label: "4. Dọn dẹp nhà cửa (Housekeeping): Tự duy trì việc nhà hoặc chỉ cần hỗ trợ các công việc nặng nhọc định kỳ (+1 điểm)", points: 1 },
- { label: "5. Giặt giũ (Laundry): Tự giặt toàn bộ quần áo cá nhân hoặc tự giặt được các đồ dùng nhỏ (+1 điểm)", points: 1 },
- { label: "6. Phương tiện đi lại (Transportation): Tự đi lại bằng phương tiện công cộng, tự lái xe hoặc tự gọi taxi (+1 điểm)", points: 1 },
- { label: "7. Tự quản lý dùng thuốc (Medication): Tự chịu trách nhiệm uống đúng thuốc, đúng liều lượng và đúng giờ quy định (+1 điểm)", points: 1 },
- { label: "8. Quản lý tài chính (Finances): Tự quản lý chi tiêu cá nhân, giao dịch ngân hàng và thanh toán hóa đơn (+1 điểm)", points: 1 }
- ],
- highText: "Suy giảm chức năng IADL (< 6/8 điểm) → Nguy cơ mất khả năng sống độc lập tại cộng đồng, cần tầm soát sa sút trí tuệ & bố trí người hỗ trợ.",
- lowText: "Bảo tồn tốt chức năng sống có dụng cụ Lawton IADL (6–8/8 điểm)."
- },
- {
- id: "ger_barthel_adl",
- name: "Chỉ số Barthel ADL — Mức độ độc lập sinh hoạt & Phục hồi chức năng (0–100đ)",
- diseaseTag: "Lão khoa / Đột quỵ / Phục hồi chức năng (ADL)",
- priorityRank: 18,
- type: "ger_barthel_adl",
- scoreMode: "lower_abnormal",
- maxScore: 100,
- thresholdLow: 80,
- checklistItems: [
- { label: "1. Ăn uống: Độc lập hoàn toàn tự xúc ăn (+10đ) [Nếu cần trợ giúp cắt thức ăn: chỉ đạt 5đ]", points: 10 },
- { label: "2. Tắm rửa: Tự tắm/lau người hoàn toàn không cần trợ giúp (+5đ)", points: 5 },
- { label: "3. Chải chuốt vệ sinh cá nhân: Tự rửa mặt, chải tóc, đánh răng, cạo râu (+5đ)", points: 5 },
- { label: "4. Mặc quần áo: Tự mặc/cởi quần áo, cài nút, buộc dây giày độc lập (+10đ)", points: 10 },
- { label: "5. Kiểm soát đại tiện: Tự chủ hoàn toàn, không són phân (+10đ)", points: 10 },
- { label: "6. Kiểm soát tiểu tiện: Tự chủ hoàn toàn cả ngày và đêm (+10đ)", points: 10 },
- { label: "7. Đi vệ sinh (Toileting): Tự vào/ra nhà vệ sinh, tự lau chùi và chỉnh trang quần áo (+10đ)", points: 10 },
- { label: "8. Di chuyển giường – ghế: Tự chuyển từ giường sang ghế và ngược lại an toàn (+15đ)", points: 15 },
- { label: "9. Đi lại trên mặt phẳng: Tự đi bộ ≥ 50m (có thể dùng gậy/nạng nhưng không cần người đỡ) (+15đ)", points: 15 },
- { label: "10. Lên xuống cầu thang: Tự lên xuống cầu thang an toàn không cần người đỡ (+10đ)", points: 10 }
- ],
- highText: "Giảm điểm Barthel (< 80/100đ: 60–79đ phụ thuộc nhẹ; 40–59đ phụ thuộc trung bình; 20–39đ phụ thuộc nặng; < 20đ phụ thuộc hoàn toàn) → Cần lập kế hoạch PHCN & chăm sóc hỗ trợ.",
- lowText: "Độc lập chức năng sinh hoạt theo chỉ số Barthel (80–100/100 điểm)."
- }
+  {
+    id: "mand_admission_triage",
+    name: "Checklist Tiếp nhận & An toàn Nội trú",
+    diseaseTag: "Tất cả bệnh nhân nội trú",
+    priorityRank: 1,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Khai thác đầy đủ lý do vào viện, 7 thuộc tính triệu chứng & bệnh sử", points: 1 },
+      { label: "Xác nhận tiền sử dị ứng thuốc / thức ăn & ghi rõ trên đầu hồ sơ", points: 1 },
+      { label: "Đo sinh hiệu đầy đủ (Mạch, HA, Nhịp thở, SpO2, Nhiệt độ, Cân nặng)", points: 1 },
+      { label: "Lập danh sách vấn đề lâm sàng & mục tiêu điều trị ban đầu", points: 1 },
+      { label: "Kiểm tra tương tác thuốc – CLS – bệnh kèm trước khi ký y lệnh", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "Còn hạng mục cần bổ sung trước khi hoàn thiện hồ sơ.",
+    lowText: "Đã hoàn tất checklist ban đầu."
+  },
+  {
+    id: "mand_hf_acute_bundle",
+    name: "Đánh giá Suy tim cấp / Phù phổi cấp (ESC)",
+    diseaseTag: "Suy tim cấp / Phù phổi cấp",
+    priorityRank: 2,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Đánh giá kiểu lâm sàng suy tim cấp (Ấm/Lạnh × Ướt/Khô) & tình trạng tưới máu mô", points: 1 },
+      { label: "Đo NT-proBNP / BNP, Ion đồ (Na+, K+), Ure, Creatinin/eGFR, Troponin, ECG 12 chuyển đạo, X-quang ngực", points: 1 },
+      { label: "Theo dõi cân nặng hằng ngày, dịch vào/ra 24h & thể tích nước tiểu (ml/giờ)", points: 1 },
+      { label: "Đánh giá đáp ứng lợi tiểu (Natri niệu 2h & lượng nước tiểu 6h) & điều chỉnh liều lợi tiểu", points: 1 },
+      { label: "Rà soát tứ trụ GDMT (ARNI/ACEi, Chẹn beta, MRA, SGLT2i) & dự phòng huyết khối tĩnh mạch", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "Chưa đủ gói đánh giá Suy tim cấp/Phù phổi (ESC).",
+    lowText: "Đã hoàn tất đánh giá Suy tim cấp/Phù phổi."
+  },
+  {
+    id: "mand_cirrhosis_bundle",
+    name: "Đánh giá Xơ gan & Biến chứng (AASLD / EASL)",
+    diseaseTag: "Xơ gan / Cổ trướng / Bệnh não gan",
+    priorityRank: 3,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Tính điểm Child-Pugh & MELD-Na đánh giá mức độ suy chức năng gan", points: 1 },
+      { label: "Xét nghiệm Bilirubin TP/TT, Albumin, INR, CTM (tiểu cầu), Creatinin, Na+, AST/ALT", points: 1 },
+      { label: "Siêu âm bụng tầm soát cổ trướng & chọc dò dịch báng chẩn đoán nếu mới xuất hiện/sốt/đau bụng", points: 1 },
+      { label: "Đánh giá bệnh não gan (West Haven) & tìm yếu tố thúc đẩy", points: 1 },
+      { label: "Dự phòng xuất huyết giãn TMTQ & tránh thuốc độc gan / NSAID", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "Chưa đủ gói đánh giá Xơ gan.",
+    lowText: "Đã hoàn tất gói đánh giá Xơ gan."
+  },
+  {
+    id: "mand_pancreatitis_bundle",
+    name: "Đánh giá Viêm tụy cấp (ACG / Atlanta)",
+    diseaseTag: "Viêm tụy cấp",
+    priorityRank: 4,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Xác nhận tiêu chuẩn chẩn đoán (≥ 2/3: đau bụng kiểu tụy, Lipase/Amylase ≥ 3× ULN, hình ảnh học)", points: 1 },
+      { label: "Phân tầng mức độ nặng & tiên lượng (BISAP, SIRS, suy tạng theo Marshall hiệu chỉnh)", points: 1 },
+      { label: "Xét nghiệm Lipase/Amylase, CTM (Hct), CRP, Glucose, Canxi, Triglyceride, Ure/Creatinin", points: 1 },
+      { label: "Hồi sức dịch tinh thể có kiểm soát (ưu tiên Ringer Lactate), giảm đau & theo dõi nước tiểu", points: 1 },
+      { label: "Tìm nguyên nhân (siêu âm gan mật tìm sỏi, rượu, tăng Triglyceride) & nuôi dưỡng sớm", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "Chưa đủ gói đánh giá Viêm tụy cấp.",
+    lowText: "Đã hoàn tất gói đánh giá Viêm tụy cấp."
+  },
+  {
+    id: "mand_gi_bleed_bundle",
+    name: "Đánh giá Xuất huyết tiêu hóa (ESGE / ACG)",
+    diseaseTag: "Xuất huyết tiêu hóa trên / dưới",
+    priorityRank: 5,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Đánh giá huyết động (Mạch, HA, hạ HA tư thế, dấu sốc) & đặt ≥ 2 đường truyền TM lớn", points: 1 },
+      { label: "Xét nghiệm CTM (Hb, Hct, tiểu cầu), nhóm máu/dự trù hồng cầu lắng, đông máu, Ure/Creatinin", points: 1 },
+      { label: "Tính điểm Glasgow-Blatchford (GBS) / Rockall hoặc Oakland", points: 1 },
+      { label: "Chiến lược truyền máu hạn chế (ngưỡng Hb < 70 g/L; hoặc < 80 g/L nếu bệnh tim mạch)", points: 1 },
+      { label: "Khởi trị PPI liều cao / thuốc co mạch tạng (nếu nghi vỡ giãn TMTQ) & nội soi kịp thời", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "Chưa đủ gói đánh giá Xuất huyết tiêu hóa.",
+    lowText: "Đã hoàn tất gói đánh giá XHTH."
+  },
+  {
+    id: "mand_dm_foot_exam",
+    name: "Khám Bàn Chân Đái Tháo Đường (ADA / IWGDF)",
+    diseaseTag: "Đái tháo đường",
+    priorityRank: 6,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Kiểm tra da bàn chân, kẽ ngón, vết chai, vết loét hoặc dấu hiệu nhiễm trùng", points: 1 },
+      { label: "Đánh giá biến dạng bàn chân / ngón chân búa / nghi ngờ bàn chân Charcot", points: 1 },
+      { label: "Bắt mạch mu chân và mạch chày sau 2 bên", points: 1 },
+      { label: "Kiểm tra cảm giác bảo vệ bàn chân (monofilament 10g / âm thoa 128Hz)", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "Phát hiện nguy cơ bàn chân ĐTĐ → Đưa vào theo dõi & chăm sóc bàn chân.",
+    lowText: "Bàn chân ĐTĐ chưa ghi nhận bất thường rõ."
+  },
+  {
+    id: "cv_cha2ds2_va_esc2024",
+    name: "Thang điểm CHA₂DS₂-VA Đột quỵ Rung nhĩ (ESC 2024)",
+    diseaseTag: "Rung nhĩ",
+    priorityRank: 7,
+    type: "af_cha2ds2_va",
+    checklistItems: [
+      { label: "C — Suy tim sung huyết / Rối loạn chức năng thất trái (+1 điểm)", points: 1 },
+      { label: "H — Tăng huyết áp (+1 điểm)", points: 1 },
+      { label: "A₂ — Tuổi ≥ 75 tuổi (+2 điểm)", points: 2 },
+      { label: "D — Đái tháo đường (+1 điểm)", points: 1 },
+      { label: "S₂ — Tiền sử Đột quỵ / TIA / Thuyên tắc hệ thống (+2 điểm)", points: 2 },
+      { label: "V — Bệnh mạch máu (NMCT cũ, bệnh ĐM ngoại biên, mảng xơ vữa ĐMC chủ) (+1 điểm)", points: 1 },
+      { label: "A — Tuổi 65–74 tuổi (+1 điểm; không cộng dồn nếu đã chọn ≥ 75 tuổi)", points: 1 }
+    ],
+    thresholdHigh: 2,
+    highText: "CHA₂DS₂-VA ≥ 2 điểm: Khuyến cáo dùng thuốc chống đông đường uống (OAC, ưu tiên DOAC) nếu không chống chỉ định.",
+    lowText: "CHA₂DS₂-VA 0–1 điểm: Đánh giá chỉ định OAC cá thể hóa."
+  },
+  {
+    id: "cv_has_bled_score",
+    name: "Thang điểm HAS-BLED Nguy cơ Chảy máu (ESC 2024)",
+    diseaseTag: "Rung nhĩ / Chống đông",
+    priorityRank: 8,
+    type: "af_has_bled",
+    checklistItems: [
+      { label: "H — Tăng huyết áp không kiểm soát (HA tâm thu > 160 mmHg) (+1 điểm)", points: 1 },
+      { label: "A (thận) — Rối loạn chức năng thận (lọc máu, ghép thận, Creatinin > 200 µmol/L) (+1 điểm)", points: 1 },
+      { label: "A (gan) — Rối loạn chức năng gan (xơ gan hoặc Bilirubin > 2× kèm AST/ALT/ALP > 3×) (+1 điểm)", points: 1 },
+      { label: "S — Tiền sử đột quỵ (+1 điểm)", points: 1 },
+      { label: "B — Tiền sử xuất huyết nặng hoặc cơ địa dễ chảy máu / thiếu máu (+1 điểm)", points: 1 },
+      { label: "L — INR dao động / không ổn định hoặc TTR < 60% (+1 điểm)", points: 1 },
+      { label: "E (tuổi) — Tuổi > 65 tuổi (+1 điểm)", points: 1 },
+      { label: "D (thuốc) — Dùng đồng thời thuốc chống kết tập tiểu cầu hoặc NSAID (+1 điểm)", points: 1 },
+      { label: "D (rượu) — Uống rượu bia ≥ 8 đơn vị/tuần (+1 điểm)", points: 1 }
+    ],
+    thresholdHigh: 3,
+    highText: "HAS-BLED ≥ 3 điểm: Nguy cơ chảy máu CAO → Kiểm soát chặt yếu tố chỉnh sửa được & theo dõi sát.",
+    lowText: "HAS-BLED 0–2 điểm: Nguy cơ chảy máu thấp/trung bình."
+  },
+  {
+    id: "gi_child_pugh_score",
+    name: "Thang điểm Xơ gan Child-Pugh (EASL / AASLD)",
+    diseaseTag: "Xơ gan",
+    priorityRank: 9,
+    type: "cirrhosis_child_pugh",
+    checklistItems: [
+      { label: "Bilirubin toàn phần 34–50 µmol/L (2–3 mg/dL) (+1đ cộng thêm)", points: 1 },
+      { label: "Bilirubin toàn phần > 50 µmol/L (> 3 mg/dL) (+2đ cộng thêm)", points: 2 },
+      { label: "Albumin máu 28–35 g/L (+1đ cộng thêm)", points: 1 },
+      { label: "Albumin máu < 28 g/L (+2đ cộng thêm)", points: 2 },
+      { label: "INR 1.7–2.3 (+1đ) HOẶC INR > 2.3 (+2đ)", points: 1 },
+      { label: "Báng bụng nhẹ (+1đ) HOẶC báng bụng trung bình–nhiều (+2đ)", points: 1 },
+      { label: "Bệnh não gan độ I–II (+1đ) HOẶC độ III–IV (+2đ)", points: 1 }
+    ],
+    thresholdHigh: 2,
+    highText: "Child-Pugh B hoặc C: Xơ gan mất bù → Nguy cơ biến chứng cao.",
+    lowText: "Child-Pugh A: Xơ gan còn bù."
+  },
+  {
+    id: "gi_bisap_pancreatitis",
+    name: "Thang điểm BISAP Tiên lượng Viêm tụy cấp (ACG)",
+    diseaseTag: "Viêm tụy cấp",
+    priorityRank: 10,
+    type: "pancreatitis_bisap",
+    checklistItems: [
+      { label: "B — BUN > 25 mg/dL (Ure máu > 8.9 mmol/L) (+1 điểm)", points: 1 },
+      { label: "I — Suy giảm tri giác / Rối loạn tâm thần (GCS < 15) (+1 điểm)", points: 1 },
+      { label: "S — Có ≥ 2 tiêu chuẩn SIRS (+1 điểm)", points: 1 },
+      { label: "A — Tuổi > 60 tuổi (+1 điểm)", points: 1 },
+      { label: "P — Tràn dịch màng phổi trên X-quang ngực hoặc CT (+1 điểm)", points: 1 }
+    ],
+    thresholdHigh: 3,
+    highText: "BISAP ≥ 3 điểm: Viêm tụy cấp NẶNG → Theo dõi sát hồi sức.",
+    lowText: "BISAP 0–2 điểm: Nguy cơ thấp hơn trong 24h đầu."
+  },
+  {
+    id: "gi_gbs_upper_bleed",
+    name: "Thang điểm Glasgow-Blatchford (GBS) XHTH trên (ESGE)",
+    diseaseTag: "Xuất huyết tiêu hóa trên",
+    priorityRank: 11,
+    type: "gi_bleed_gbs",
+    checklistItems: [
+      { label: "Ure máu tăng: 6.5–7.9 (+2đ) | 8.0–9.9 (+3đ) | 10.0–24.9 (+4đ) | ≥ 25.0 (+6đ)", points: 2 },
+      { label: "Hemoglobin (Nam): 120–129 g/L (+1đ) | 100–119 (+3đ) | < 100 (+6đ)", points: 3 },
+      { label: "Hemoglobin (Nữ): 100–119 g/L (+1đ) | < 100 (+6đ)", points: 1 },
+      { label: "Huyết áp tâm thu: 100–109 (+1đ) | 90–99 (+2đ) | < 90 (+3đ)", points: 1 },
+      { label: "Mạch ≥ 100 ck/ph (+1đ) | Đi cầu phân đen (+1đ) | Ngất (+2đ)", points: 1 },
+      { label: "Bệnh gan (+2đ) | Suy tim (+2đ)", points: 2 }
+    ],
+    thresholdHigh: 2,
+    highText: "GBS ≥ 2 điểm: Nguy cơ cần truyền máu / can thiệp cầm máu nội soi cao.",
+    lowText: "GBS 0–1 điểm: Nguy cơ rất thấp."
+  },
+  {
+    id: "resp_curb65_dyspnea",
+    name: "Thang điểm CURB-65 Viêm phổi Cộng đồng (BTS / ATS)",
+    diseaseTag: "Viêm phổi cộng đồng",
+    priorityRank: 12,
+    type: "resp_curb65_mmrc",
+    checklistItems: [
+      { label: "C — Lú lẫn cấp tính mới xuất hiện (+1 điểm)", points: 1 },
+      { label: "U — Ure máu > 7 mmol/L (BUN > 19 mg/dL) (+1 điểm)", points: 1 },
+      { label: "R — Nhịp thở ≥ 30 lần/phút (+1 điểm)", points: 1 },
+      { label: "B — Huyết áp tâm thu < 90 mmHg hoặc tâm trương ≤ 60 mmHg (+1 điểm)", points: 1 },
+      { label: "65 — Tuổi ≥ 65 tuổi (+1 điểm)", points: 1 }
+    ],
+    thresholdHigh: 2,
+    highText: "CURB-65 ≥ 2 điểm: Viêm phổi mức độ trung bình–nặng → Điều trị nội trú.",
+    lowText: "CURB-65 0–1 điểm: Nguy cơ thấp theo CURB-65."
+  },
+  {
+    id: "icu_qsofa_sepsis",
+    name: "Thang điểm qSOFA & Giờ đầu Nhiễm trùng huyết (Surviving Sepsis)",
+    diseaseTag: "Nhiễm trùng huyết / Sốc nhiễm khuẩn",
+    priorityRank: 13,
+    type: "icu_qsofa",
+    checklistItems: [
+      { label: "qSOFA: Nhịp thở ≥ 22 lần/phút (+1 điểm)", points: 1 },
+      { label: "qSOFA: Thay đổi tri giác / lơ mơ (GCS < 15) (+1 điểm)", points: 1 },
+      { label: "qSOFA: Huyết áp tâm thu ≤ 100 mmHg (+1 điểm)", points: 1 },
+      { label: "Hour-1 Bundle: Đo Lactate máu & Cấy máu trước kháng sinh", points: 1 },
+      { label: "Hour-1 Bundle: Kháng sinh phổ rộng TM trong 1h đầu & truyền 30 ml/kg dịch tinh thể nếu tụt HA", points: 1 }
+    ],
+    thresholdHigh: 2,
+    highText: "qSOFA ≥ 2 điểm → Kích hoạt gói Hour-1 Bundle, đánh giá SOFA & theo dõi sát.",
+    lowText: "qSOFA < 2 điểm → Tiếp tục theo dõi sinh hiệu & ổ nhiễm trùng."
+  },
+  {
+    id: "ger_jh_fall_risk_tug",
+    name: "Nguy cơ Té ngã Lão khoa (Johns Hopkins FRAT + TUG)",
+    diseaseTag: "Người cao tuổi / Nguy cơ té ngã",
+    priorityRank: 14,
+    type: "fall_risk_jh_tug",
+    checklistItems: [
+      { label: "Tiền sử té > 1 lần trong 6 tháng qua hoặc té trong đợt nằm viện này", points: 2 },
+      { label: "Tuổi ≥ 70, rối loạn bài tiết tiểu gấp/tiểu đêm, dùng thuốc nguy cơ cao", points: 1 },
+      { label: "Dụng cụ hỗ trợ đi lại, nhận thức/kích động, vận động yếu/thăng bằng kém", points: 1 },
+      { label: "Test TUG ≥ 12 giây hoặc Test đứng lên ngồi xuống ghế 30 giây giảm", points: 1 }
+    ],
+    thresholdHigh: 2,
+    highText: "Nguy cơ té ngã CAO → Kích hoạt gói phòng ngừa té ngã nội trú.",
+    lowText: "Nguy cơ té ngã thấp/trung bình."
+  },
+  {
+    id: "ger_cga_comprehensive",
+    name: "Đánh giá Lão khoa Toàn diện (CGA)",
+    diseaseTag: "Người cao tuổi (≥ 65T)",
+    priorityRank: 15,
+    type: "ger_cga_bundle",
+    checklistItems: [
+      { label: "Thị lực & Thính lực giảm ảnh hưởng giao tiếp/sinh hoạt", points: 1 },
+      { label: "Nhận thức (MMSE / Mini-Cog bất thường) & Tâm lý (nghi trầm cảm)", points: 1 },
+      { label: "Dinh dưỡng (MNA < 17: suy dinh dưỡng; 17–23.5: nguy cơ suy dinh dưỡng)", points: 1 },
+      { label: "Chức năng sinh hoạt (Katz ADL, Lawton IADL, Barthel giảm phụ thuộc)", points: 1 },
+      { label: "Thang suy yếu lâm sàng Rockwood CFS ≥ 5 & rà soát đa dược", points: 1 }
+    ],
+    thresholdHigh: 2,
+    highText: "Phát hiện hội chứng lão khoa / suy yếu → Lập kế hoạch chăm sóc cá thể hóa.",
+    lowText: "Các lĩnh vực CGA tương đối bảo tồn."
+  },
+  {
+    id: "ger_katz_adl",
+    name: "Thang điểm Katz ADL — Chức năng sinh hoạt cơ bản hằng ngày (0–6đ)",
+    diseaseTag: "Lão khoa / Chức năng sinh hoạt cơ bản (ADL)",
+    priorityRank: 16,
+    type: "ger_katz_adl",
+    scoreMode: "lower_abnormal",
+    maxScore: 6,
+    thresholdLow: 5,
+    checklistItems: [
+      { label: "1. Tắm rửa (Bathing): Tự tắm hoàn toàn hoặc chỉ cần trợ giúp rửa một bộ phận đơn lẻ (như lưng hoặc chi bị khiếm khuyết) (+1 điểm)", points: 1 },
+      { label: "2. Mặc quần áo (Dressing): Tự lấy quần áo từ tủ/ngăn kéo và tự mặc/cài nút hoàn chỉnh (không tính thao tác buộc dây giày) (+1 điểm)", points: 1 },
+      { label: "3. Đi vệ sinh (Toileting): Tự đi vào nhà vệ sinh, tự cởi/mặc quần áo và tự làm sạch vùng kín không cần người hỗ trợ (+1 điểm)", points: 1 },
+      { label: "4. Di chuyển / Chuyển vị thế (Transferring): Tự nằm xuống, ngồi dậy, ra/vào giường hoặc ghế an toàn (cho phép dùng gậy/khung tập đi cơ học) (+1 điểm)", points: 1 },
+      { label: "5. Kiểm soát đại tiểu tiện (Continence): Tự chủ hoàn toàn việc đi tiểu và đại tiện (không són tiểu/phân) (+1 điểm)", points: 1 },
+      { label: "6. Ăn uống (Feeding): Tự đưa thức ăn từ đĩa vào miệng không cần giúp (không tính việc cắt thịt hoặc phết bơ) (+1 điểm)", points: 1 }
+    ],
+    highText: "Suy giảm chức năng ADL cơ bản (< 5/6 điểm: 3–4đ phụ thuộc mức độ vừa; ≤ 2đ phụ thuộc nặng) → Cần hỗ trợ chăm sóc điều dưỡng & phục hồi chức năng.",
+    lowText: "Độc lập chức năng sinh hoạt cơ bản Katz ADL (5–6/6 điểm)."
+  },
+  {
+    id: "ger_lawton_iadl",
+    name: "Thang điểm Lawton-Brody IADL — Hoạt động sống có dụng cụ (0–8đ)",
+    diseaseTag: "Lão khoa / Chức năng sinh hoạt có dụng cụ (IADL)",
+    priorityRank: 17,
+    type: "ger_lawton_iadl",
+    scoreMode: "lower_abnormal",
+    maxScore: 8,
+    thresholdLow: 6,
+    checklistItems: [
+      { label: "1. Sử dụng điện thoại: Chủ động sử dụng điện thoại, tự tra danh bạ và quay số liên lạc (+1 điểm)", points: 1 },
+      { label: "2. Mua sắm (Shopping): Tự đi mua sắm độc lập các nhu yếu phẩm cần thiết (+1 điểm)", points: 1 },
+      { label: "3. Chuẩn bị bữa ăn (Food Preparation): Tự lên thực đơn, chuẩn bị nguyên liệu và nấu được bữa ăn đầy đủ (+1 điểm)", points: 1 },
+      { label: "4. Dọn dẹp nhà cửa (Housekeeping): Tự duy trì việc nhà hoặc chỉ cần hỗ trợ các công việc nặng nhọc định kỳ (+1 điểm)", points: 1 },
+      { label: "5. Giặt giũ (Laundry): Tự giặt toàn bộ quần áo cá nhân hoặc tự giặt được các đồ dùng nhỏ (+1 điểm)", points: 1 },
+      { label: "6. Phương tiện đi lại (Transportation): Tự đi lại bằng phương tiện công cộng, tự lái xe hoặc tự gọi taxi (+1 điểm)", points: 1 },
+      { label: "7. Tự quản lý dùng thuốc (Medication): Tự chịu trách nhiệm uống đúng thuốc, đúng liều lượng và đúng giờ quy định (+1 điểm)", points: 1 },
+      { label: "8. Quản lý tài chính (Finances): Tự quản lý chi tiêu cá nhân, giao dịch ngân hàng và thanh toán hóa đơn (+1 điểm)", points: 1 }
+    ],
+    highText: "Suy giảm chức năng IADL (< 6/8 điểm) → Nguy cơ mất khả năng sống độc lập tại cộng đồng, cần tầm soát sa sút trí tuệ & bố trí người hỗ trợ.",
+    lowText: "Bảo tồn tốt chức năng sống có dụng cụ Lawton IADL (6–8/8 điểm)."
+  },
+  {
+    id: "ger_barthel_adl",
+    name: "Chỉ số Barthel ADL — Mức độ độc lập sinh hoạt & Phục hồi chức năng (0–100đ)",
+    diseaseTag: "Lão khoa / Đột quỵ / Phục hồi chức năng (ADL)",
+    priorityRank: 18,
+    type: "ger_barthel_adl",
+    scoreMode: "lower_abnormal",
+    maxScore: 100,
+    thresholdLow: 80,
+    checklistItems: [
+      { label: "1. Ăn uống: Độc lập hoàn toàn tự xúc ăn (+10đ) [Nếu cần trợ giúp cắt thức ăn: chỉ đạt 5đ]", points: 10 },
+      { label: "2. Tắm rửa: Tự tắm/lau người hoàn toàn không cần trợ giúp (+5đ)", points: 5 },
+      { label: "3. Chải chuốt vệ sinh cá nhân: Tự rửa mặt, chải tóc, đánh răng, cạo râu (+5đ)", points: 5 },
+      { label: "4. Mặc quần áo: Tự mặc/cởi quần áo, cài nút, buộc dây giày độc lập (+10đ)", points: 10 },
+      { label: "5. Kiểm soát đại tiện: Tự chủ hoàn toàn, không són phân (+10đ)", points: 10 },
+      { label: "6. Kiểm soát tiểu tiện: Tự chủ hoàn toàn cả ngày và đêm (+10đ)", points: 10 },
+      { label: "7. Đi vệ sinh (Toileting): Tự vào/ra nhà vệ sinh, tự lau chùi và chỉnh trang quần áo (+10đ)", points: 10 },
+      { label: "8. Di chuyển giường – ghế: Tự chuyển từ giường sang ghế và ngược lại an toàn (+15đ)", points: 15 },
+      { label: "9. Đi lại trên mặt phẳng: Tự đi bộ ≥ 50m (có thể dùng gậy/nạng nhưng không cần người đỡ) (+15đ)", points: 15 },
+      { label: "10. Lên xuống cầu thang: Tự lên xuống cầu thang an toàn không cần người đỡ (+10đ)", points: 10 }
+    ],
+    highText: "Giảm điểm Barthel (< 80/100đ: 60–79đ phụ thuộc nhẹ; 40–59đ phụ thuộc trung bình; 20–39đ phụ thuộc nặng; < 20đ phụ thuộc hoàn toàn) → Cần lập kế hoạch PHCN & chăm sóc hỗ trợ.",
+    lowText: "Độc lập chức năng sinh hoạt theo chỉ số Barthel (80–100/100 điểm)."
+  }
 ];
 
 const DEFAULT_RULE_PACK = {
- version: "2026.12.07",
- labCatalog: DEFAULT_LAB_CATALOG,
- chiefComplaints: [
- { code: "chest_pain", label: "Đau ngực" },
- { code: "dyspnea", label: "Khó thở" },
- { code: "abdominal_pain", label: "Đau bụng" },
- { code: "fever", label: "Sốt" },
- { code: "palpitations", label: "Nhịp tim nhanh / Hồi hộp" },
- { code: "edema", label: "Phù 2 chân / Phù toàn thân" },
- { code: "gi_bleed", label: "Nôn ra máu / Đi cầu phân đen" },
- { code: "dizziness", label: "Chóng mặt / Mệt lả" }
- ],
- historyTagSchemas: [
- {
- tagId: "CKD",
- label: "Bệnh thận mạn (CKD)",
- suggestedFields: [
- { key: "duration", label: "Thời gian mắc", placeholder: "VD: 5 năm" },
- { key: "baseline_cr", label: "Creatinin nền", placeholder: "VD: 145 µmol/L" },
- { key: "stage", label: "Giai đoạn", placeholder: "VD: G3b / G4 / G5" },
- { key: "uacr", label: "uACR", placeholder: "VD: 350 mg/g" }
- ]
- },
- {
- tagId: "HTN",
- label: "Tăng huyết áp",
- suggestedFields: [
- { key: "duration", label: "Thời gian phát hiện", placeholder: "VD: 10 năm" },
- { key: "max_bp", label: "HA tâm thu cao nhất", placeholder: "VD: 180 mmHg" },
- { key: "target_organ", label: "Biến chứng cơ quan đích", placeholder: "VD: Dày thất trái, bệnh thận..." },
- { key: "meds", label: "Thuốc đang duy trì", placeholder: "VD: Losartan 50mg, Amlodipine 5mg" }
- ]
- },
- {
- tagId: "DM2",
- label: "Đái tháo đường típ 2",
- suggestedFields: [
- { key: "duration", label: "Thời gian mắc", placeholder: "VD: 8 năm" },
- { key: "hba1c", label: "HbA1c gần nhất", placeholder: "VD: 7.6%" },
- { key: "complications", label: "Biến chứng mạn", placeholder: "VD: Thần kinh ngoại biên, võng mạc..." },
- { key: "regimen", label: "Phác đồ đang dùng", placeholder: "VD: Metformin, Insulin Glargine..." }
- ]
- },
- {
- tagId: "HF",
- label: "Suy tim mạn",
- suggestedFields: [
- { key: "lvef", label: "Phân suất tống máu (LVEF)", placeholder: "VD: 35% (HFrEF)" },
- { key: "nyha", label: "Phân độ NYHA", placeholder: "VD: NYHA III" },
- { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Bệnh tim thiếu máu cục bộ" },
- { key: "gdmt", label: "Thuốc nền tảng đang dùng", placeholder: "VD: Sacubitril/Valsartan, Bisoprolol..." }
- ]
- },
- {
- tagId: "AF",
- label: "Rung nhĩ",
- suggestedFields: [
- { key: "type", label: "Thể rung nhĩ", placeholder: "VD: Kịch phát / Dai dẳng / Mạn" },
- { key: "cha2ds2", label: "Điểm CHA2DS2-VA", placeholder: "VD: 4 điểm" },
- { key: "anticoag", label: "Thuốc chống đông", placeholder: "VD: Apixaban 5mg x 2 / Chưa dùng" }
- ]
- },
- {
- tagId: "CAD",
- label: "Bệnh mạch vành / Đặt stent",
- suggestedFields: [
- { key: "event_year", label: "Thời điểm biến cố / can thiệp", placeholder: "VD: Đặt stent LAD 2023" },
- { key: "antiplatelet", label: "Kháng kết tập tiểu cầu", placeholder: "VD: Aspirin 81mg / Clopidogrel 75mg" }
- ]
- },
- {
- tagId: "COPD",
- label: "COPD / Hen phế quản",
- suggestedFields: [
- { key: "gold_group", label: "Phân nhóm GOLD / Bậc hen", placeholder: "VD: GOLD E" },
- { key: "exacerbations", label: "Số đợt cấp năm qua", placeholder: "VD: 2 đợt phải nhập viện" },
- { key: "inhaler", label: "Thuốc hít duy trì", placeholder: "VD: LABA/LAMA/ICS" }
- ]
- },
- {
- tagId: "CIRRHOSIS",
- label: "Xơ gan / Viêm gan mạn",
- suggestedFields: [
- { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Viêm gan B / Rượu / Viêm gan C" },
- { key: "child_pugh", label: "Child-Pugh / MELD", placeholder: "VD: Child-Pugh B (8 điểm)" },
- { key: "complications", label: "Tiền sử biến chứng", placeholder: "VD: Cổ trướng, giãn TMTQ độ II" }
- ]
- },
- {
- tagId: "STROKE",
- label: "Tiền sử đột quỵ não",
- suggestedFields: [
- { key: "type_year", label: "Thể & Thời điểm", placeholder: "VD: Nhồi máu não 2022" },
- { key: "sequelae", label: "Di chứng hiện tại", placeholder: "VD: Yếu nhẹ nửa người trái (mRS 2)" }
- ]
- }
- ],
- organSystems: [
- {
- system: "cardio",
- label: "Tim mạch",
- findings: [
- { code: "regular", label: "Tim đều, T1 T2 rõ, không âm thổi" },
- { code: "irregular", label: "Nhịp tim không đều / có ngoại tâm thu" },
- { code: "af_rhythm", label: "Loạn nhịp hoàn toàn" },
- { code: "murmur", label: "Có âm thổi ở tim" },
- { code: "edema", label: "Phù mềm ấn lõm 2 chi dưới, tĩnh mạch cổ nổi" }
- ]
- },
- {
- system: "resp",
- label: "Hô hấp",
- findings: [
- { code: "clear", label: "Phổi trong, rì rào phế nang êm dịu 2 phế trường" },
- { code: "crackles", label: "Ran ẩm / ran nổ đáy phổi" },
- { code: "wheeze", label: "Ran rít / ran ngáy lan tỏa" },
- { code: "reduced_breath", label: "Giảm thông khí / hội chứng 3 giảm đáy phổi" }
- ]
- },
- {
- system: "gi",
- label: "Tiêu hóa",
- findings: [
- { code: "soft", label: "Bụng mềm, không điểm đau khu trú, gan lách không sờ chạm" },
- { code: "tenderness", label: "Ấn đau khu trú vùng thượng vị / hạ sườn phải" },
- { code: "distension", label: "Bụng chướng, gõ đục vùng thấp (dịch báng)" },
- { code: "melena_exam", label: "Thăm trực tràng có phân đen" }
- ]
- },
- {
- system: "neuro",
- label: "Thần kinh",
- findings: [
- { code: "alert", label: "Tỉnh táo, tiếp xúc tốt (GCS 15đ), không dấu thần kinh khu trú" },
- { code: "delirium", label: "Lơ mơ / lú lẫn / kích thích" },
- { code: "focal_deficit", label: "Yếu liệt nửa người / nói khó" }
- ]
- },
- {
- system: "msk",
- label: "Cơ xương khớp",
- findings: [
- { code: "normal_msk", label: "Các khớp không sưng nóng đỏ đau, vận động trong giới hạn bình thường, sức cơ 5/5" },
- { code: "joint_pain", label: "Đau / hạn chế vận động khớp gối / khớp háng / cột sống thắt lưng" },
- { code: "joint_swelling", label: "Sưng nóng đỏ đau khớp (gợi ý viêm khớp cấp / Gout)" },
- { code: "muscle_weakness", label: "Giảm sức cơ / teo cơ người cao tuổi (Sarcopenia)" }
- ]
- }
- ],
- diagnosisRules: [
- {
- dxCode: "CKD_DX",
- label: "Bệnh thận mạn (CKD)",
- suggestedFields: [
- { key: "duration", label: "Thời gian", placeholder: "VD: 5 năm" },
- { key: "baseline_cr", label: "Creatinin nền", placeholder: "VD: 145 µmol/L" },
- { key: "stage", label: "Giai đoạn", placeholder: "VD: G3b / G4 / G5" },
- { key: "uacr", label: "uACR", placeholder: "VD: 350 mg/g" }
- ]
- },
- {
- dxCode: "HF_DECOMP",
- label: "Suy tim cấp mất bù",
- suggestedFields: [
- { key: "phenotype", label: "Thể lâm sàng / LVEF", placeholder: "VD: Ấm - Ướt, LVEF 38%" },
- { key: "nyha", label: "Phân độ NYHA", placeholder: "VD: NYHA III" },
- { key: "trigger", label: "Yếu tố thúc đẩy", placeholder: "VD: Rung nhĩ nhanh / Nhiễm trùng" }
- ]
- },
- {
- dxCode: "AF_RVR",
- label: "Rung nhĩ",
- suggestedFields: [
- { key: "type", label: "Thể & Đáp ứng thất", placeholder: "VD: Rung nhĩ mạn đáp ứng thất nhanh" },
- { key: "cha2ds2", label: "CHA2DS2-VA / HAS-BLED", placeholder: "VD: CHA2DS2-VA 4đ, HAS-BLED 2đ" }
- ]
- },
- {
- dxCode: "HTN_DX",
- label: "Tăng huyết áp",
- suggestedFields: [
- { key: "grade", label: "Độ / Phân tầng nguy cơ", placeholder: "VD: Độ 2 (ESC), nguy cơ rất cao" },
- { key: "duration", label: "Thời gian mắc", placeholder: "VD: 10 năm" }
- ]
- },
- {
- dxCode: "DM2_INPATIENT",
- label: "Đái tháo đường típ 2",
- suggestedFields: [
- { key: "duration", label: "Thời gian mắc", placeholder: "VD: 8 năm" },
- { key: "hba1c", label: "HbA1c", placeholder: "VD: 7.6%" },
- { key: "complications", label: "Biến chứng", placeholder: "VD: Bệnh thận ĐTĐ, thần kinh ngoại biên" }
- ]
- },
- {
- dxCode: "CAP_DX",
- label: "Viêm phổi cộng đồng",
- suggestedFields: [
- { key: "curb65", label: "Mức độ / CURB-65", placeholder: "VD: Mức độ trung bình (CURB-65: 2đ)" },
- { key: "location", label: "Vị trí tổn thương", placeholder: "VD: Thùy dưới phổi phải" }
- ]
- },
- {
- dxCode: "COPD_EXAC",
- label: "Đợt cấp COPD",
- suggestedFields: [
- { key: "severity", label: "Mức độ đợt cấp / GOLD", placeholder: "VD: Đợt cấp trung bình - GOLD E" },
- { key: "trigger", label: "Yếu tố khởi phát", placeholder: "VD: Bội nhiễm phế quản" }
- ]
- },
- {
- dxCode: "CIRRHOSIS_DX",
- label: "Xơ gan mất bù",
- suggestedFields: [
- { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Viêm gan B / Rượu" },
- { key: "child_pugh", label: "Child-Pugh / MELD-Na", placeholder: "VD: Child-Pugh B (9đ), MELD-Na 16" },
- { key: "decompensation", label: "Biến chứng mất bù", placeholder: "VD: Cổ trướng mức độ vừa" }
- ]
- },
- {
- dxCode: "PANCREATITIS_DX",
- label: "Viêm tụy cấp",
- suggestedFields: [
- { key: "severity", label: "Mức độ nặng / BISAP", placeholder: "VD: Mức độ nhẹ–trung bình (BISAP 1đ)" },
- { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Sỏi mật / Tăng Triglyceride / Rượu" }
- ]
- },
- {
- dxCode: "GIBLEED_DX",
- label: "Xuất huyết tiêu hóa",
- suggestedFields: [
- { key: "site_forrest", label: "Vị trí / Phân độ Forrest", placeholder: "VD: XHTH trên nghi loét dạ dày tá tràng" },
- { key: "gbs", label: "Điểm GBS / Mức độ", placeholder: "VD: GBS 8 điểm, mất máu mức độ vừa" }
- ]
- },
- {
- dxCode: "AKI_DX",
- label: "Tổn thương thận cấp (AKI)",
- suggestedFields: [
- { key: "kdigo_stage", label: "Giai đoạn KDIGO", placeholder: "VD: KDIGO Giai đoạn 2" },
- { key: "baseline_cr", label: "Creatinin nền", placeholder: "VD: 95 µmol/L" },
- { key: "cause", label: "Nguyên nhân gợi ý", placeholder: "VD: Trước thận do mất dịch / Lợi tiểu" }
- ]
- },
- {
- dxCode: "UTI_DX",
- label: "Nhiễm trùng đường tiết niệu",
- suggestedFields: [
- { key: "type", label: "Vị trí / Phân loại", placeholder: "VD: Viêm đài bể thận cấp / NTĐTN phức tạp" }
- ]
- }
- ],
- customSuggestions: {},
- clinicalTools: DEFAULT_CLINICAL_TOOLS,
- vasopressorPresets: [
- {
- id: "norepinephrine",
- name: "Noradrenalin (Norepinephrine)",
- unitType: "mcg_kg_min",
- defaultDrugMg: 4,
- defaultVolMl: 50,
- startDose: "0.02 – 0.05 mcg/kg/phút (hoặc 1–2 mcg/phút)",
- titrationStep: "Tăng 0.02–0.05 mcg/kg/phút mỗi 5–15 phút theo đích HATB ≥ 65 mmHg",
- maxDose: "Thường 0.5 – 1.0+ mcg/kg/phút"
- },
- {
- id: "adrenaline",
- name: "Adrenalin (Epinephrine)",
- unitType: "mcg_kg_min",
- defaultDrugMg: 4,
- defaultVolMl: 50,
- startDose: "0.02 – 0.1 mcg/kg/phút",
- titrationStep: "Tăng 0.02–0.05 mcg/kg/phút mỗi 5–10 phút theo huyết áp & tưới máu",
- maxDose: "Thường 0.5 – 1.0 mcg/kg/phút"
- },
- {
- id: "dopamine",
- name: "Dopamin",
- unitType: "mcg_kg_min",
- defaultDrugMg: 200,
- defaultVolMl: 50,
- startDose: "5 mcg/kg/phút",
- titrationStep: "Tăng 2–5 mcg/kg/phút mỗi 5–15 phút",
- maxDose: "20 mcg/kg/phút"
- },
- {
- id: "dobutamine",
- name: "Dobutamin",
- unitType: "mcg_kg_min",
- defaultDrugMg: 250,
- defaultVolMl: 50,
- startDose: "2 – 2.5 mcg/kg/phút",
- titrationStep: "Tăng 2–2.5 mcg/kg/phút mỗi 10–15 phút",
- maxDose: "20 mcg/kg/phút"
- },
- {
- id: "vasopressin",
- name: "Vasopressin",
- unitType: "units_min",
- defaultDrugMg: 20,
- defaultVolMl: 50,
- startDose: "0.01 – 0.03 đơn vị/phút",
- titrationStep: "Tăng tối đa 0.01 đơn vị/phút mỗi 10–15 phút",
- maxDose: "0.03 – 0.04 đơn vị/phút"
- },
- {
- id: "nitroglycerin",
- name: "Nitroglycerin (Glyceryl trinitrate)",
- unitType: "mcg_min",
- defaultDrugMg: 10,
- defaultVolMl: 50,
- startDose: "10 – 20 mcg/phút",
- titrationStep: "Tăng 5–10 mcg/phút mỗi 5–10 phút theo HATT",
- maxDose: "200 mcg/phút"
- },
- {
- id: "nicardipine",
- name: "Nicardipine",
- unitType: "mg_hr",
- defaultDrugMg: 25,
- defaultVolMl: 50,
- startDose: "3 – 5 mg/giờ",
- titrationStep: "Tăng 2.5 mg/giờ mỗi 5–15 phút",
- maxDose: "15 mg/giờ"
- }
- ]
+  version: "2026.12.07",
+  labCatalog: DEFAULT_LAB_CATALOG,
+  chiefComplaints: [
+    { code: "chest_pain", label: "Đau ngực" },
+    { code: "dyspnea", label: "Khó thở" },
+    { code: "abdominal_pain", label: "Đau bụng" },
+    { code: "fever", label: "Sốt" },
+    { code: "palpitations", label: "Nhịp tim nhanh / Hồi hộp" },
+    { code: "edema", label: "Phù 2 chân / Phù toàn thân" },
+    { code: "gi_bleed", label: "Nôn ra máu / Đi cầu phân đen" },
+    { code: "dizziness", label: "Chóng mặt / Mệt lả" }
+  ],
+  historyTagSchemas: [
+    {
+      tagId: "CKD",
+      label: "Bệnh thận mạn (CKD)",
+      suggestedFields: [
+        { key: "duration", label: "Thời gian mắc", placeholder: "VD: 5 năm" },
+        { key: "baseline_cr", label: "Creatinin nền", placeholder: "VD: 145 µmol/L" },
+        { key: "stage", label: "Giai đoạn", placeholder: "VD: G3b / G4 / G5" },
+        { key: "uacr", label: "uACR", placeholder: "VD: 350 mg/g" }
+      ]
+    },
+    {
+      tagId: "HTN",
+      label: "Tăng huyết áp",
+      suggestedFields: [
+        { key: "duration", label: "Thời gian phát hiện", placeholder: "VD: 10 năm" },
+        { key: "max_bp", label: "HA tâm thu cao nhất", placeholder: "VD: 180 mmHg" },
+        { key: "target_organ", label: "Biến chứng cơ quan đích", placeholder: "VD: Dày thất trái, bệnh thận..." },
+        { key: "meds", label: "Thuốc đang duy trì", placeholder: "VD: Losartan 50mg, Amlodipine 5mg" }
+      ]
+    },
+    {
+      tagId: "DM2",
+      label: "Đái tháo đường típ 2",
+      suggestedFields: [
+        { key: "duration", label: "Thời gian mắc", placeholder: "VD: 8 năm" },
+        { key: "hba1c", label: "HbA1c gần nhất", placeholder: "VD: 7.6%" },
+        { key: "complications", label: "Biến chứng mạn", placeholder: "VD: Thần kinh ngoại biên, võng mạc..." },
+        { key: "regimen", label: "Phác đồ đang dùng", placeholder: "VD: Metformin, Insulin Glargine..." }
+      ]
+    },
+    {
+      tagId: "HF",
+      label: "Suy tim mạn",
+      suggestedFields: [
+        { key: "lvef", label: "Phân suất tống máu (LVEF)", placeholder: "VD: 35% (HFrEF)" },
+        { key: "nyha", label: "Phân độ NYHA", placeholder: "VD: NYHA III" },
+        { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Bệnh tim thiếu máu cục bộ" },
+        { key: "gdmt", label: "Thuốc nền tảng đang dùng", placeholder: "VD: Sacubitril/Valsartan, Bisoprolol..." }
+      ]
+    },
+    {
+      tagId: "AF",
+      label: "Rung nhĩ",
+      suggestedFields: [
+        { key: "type", label: "Thể rung nhĩ", placeholder: "VD: Kịch phát / Dai dẳng / Mạn" },
+        { key: "cha2ds2", label: "Điểm CHA2DS2-VA", placeholder: "VD: 4 điểm" },
+        { key: "anticoag", label: "Thuốc chống đông", placeholder: "VD: Apixaban 5mg x 2 / Chưa dùng" }
+      ]
+    },
+    {
+      tagId: "CAD",
+      label: "Bệnh mạch vành / Đặt stent",
+      suggestedFields: [
+        { key: "event_year", label: "Thời điểm biến cố / can thiệp", placeholder: "VD: Đặt stent LAD 2023" },
+        { key: "antiplatelet", label: "Kháng kết tập tiểu cầu", placeholder: "VD: Aspirin 81mg / Clopidogrel 75mg" }
+      ]
+    },
+    {
+      tagId: "COPD",
+      label: "COPD / Hen phế quản",
+      suggestedFields: [
+        { key: "gold_group", label: "Phân nhóm GOLD / Bậc hen", placeholder: "VD: GOLD E" },
+        { key: "exacerbations", label: "Số đợt cấp năm qua", placeholder: "VD: 2 đợt phải nhập viện" },
+        { key: "inhaler", label: "Thuốc hít duy trì", placeholder: "VD: LABA/LAMA/ICS" }
+      ]
+    },
+    {
+      tagId: "CIRRHOSIS",
+      label: "Xơ gan / Viêm gan mạn",
+      suggestedFields: [
+        { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Viêm gan B / Rượu / Viêm gan C" },
+        { key: "child_pugh", label: "Child-Pugh / MELD", placeholder: "VD: Child-Pugh B (8 điểm)" },
+        { key: "complications", label: "Tiền sử biến chứng", placeholder: "VD: Cổ trướng, giãn TMTQ độ II" }
+      ]
+    },
+    {
+      tagId: "STROKE",
+      label: "Tiền sử đột quỵ não",
+      suggestedFields: [
+        { key: "type_year", label: "Thể & Thời điểm", placeholder: "VD: Nhồi máu não 2022" },
+        { key: "sequelae", label: "Di chứng hiện tại", placeholder: "VD: Yếu nhẹ nửa người trái (mRS 2)" }
+      ]
+    }
+  ],
+  organSystems: [
+    {
+      system: "cardio",
+      label: "Tim mạch",
+      findings: [
+        { code: "regular", label: "Tim đều, T1 T2 rõ, không âm thổi" },
+        { code: "irregular", label: "Nhịp tim không đều / có ngoại tâm thu" },
+        { code: "af_rhythm", label: "Loạn nhịp hoàn toàn" },
+        { code: "murmur", label: "Có âm thổi ở tim" },
+        { code: "edema", label: "Phù mềm ấn lõm 2 chi dưới, tĩnh mạch cổ nổi" }
+      ]
+    },
+    {
+      system: "resp",
+      label: "Hô hấp",
+      findings: [
+        { code: "clear", label: "Phổi trong, rì rào phế nang êm dịu 2 phế trường" },
+        { code: "crackles", label: "Ran ẩm / ran nổ đáy phổi" },
+        { code: "wheeze", label: "Ran rít / ran ngáy lan tỏa" },
+        { code: "reduced_breath", label: "Giảm thông khí / hội chứng 3 giảm đáy phổi" }
+      ]
+    },
+    {
+      system: "gi",
+      label: "Tiêu hóa",
+      findings: [
+        { code: "soft", label: "Bụng mềm, không điểm đau khu trú, gan lách không sờ chạm" },
+        { code: "tenderness", label: "Ấn đau khu trú vùng thượng vị / hạ sườn phải" },
+        { code: "distension", label: "Bụng chướng, gõ đục vùng thấp (dịch báng)" },
+        { code: "melena_exam", label: "Thăm trực tràng có phân đen" }
+      ]
+    },
+    {
+      system: "neuro",
+      label: "Thần kinh",
+      findings: [
+        { code: "alert", label: "Tỉnh táo, tiếp xúc tốt (GCS 15đ), không dấu thần kinh khu trú" },
+        { code: "delirium", label: "Lơ mơ / lú lẫn / kích thích" },
+        { code: "focal_deficit", label: "Yếu liệt nửa người / nói khó" }
+      ]
+    },
+    {
+      system: "msk",
+      label: "Cơ xương khớp",
+      findings: [
+        { code: "normal_msk", label: "Các khớp không sưng nóng đỏ đau, vận động trong giới hạn bình thường, sức cơ 5/5" },
+        { code: "joint_pain", label: "Đau / hạn chế vận động khớp gối / khớp háng / cột sống thắt lưng" },
+        { code: "joint_swelling", label: "Sưng nóng đỏ đau khớp (gợi ý viêm khớp cấp / Gout)" },
+        { code: "muscle_weakness", label: "Giảm sức cơ / teo cơ người cao tuổi (Sarcopenia)" }
+      ]
+    }
+  ],
+  diagnosisRules: [
+    {
+      dxCode: "CKD_DX",
+      label: "Bệnh thận mạn (CKD)",
+      suggestedFields: [
+        { key: "duration", label: "Thời gian", placeholder: "VD: 5 năm" },
+        { key: "baseline_cr", label: "Creatinin nền", placeholder: "VD: 145 µmol/L" },
+        { key: "stage", label: "Giai đoạn", placeholder: "VD: G3b / G4 / G5" },
+        { key: "uacr", label: "uACR", placeholder: "VD: 350 mg/g" }
+      ]
+    },
+    {
+      dxCode: "HF_DECOMP",
+      label: "Suy tim cấp mất bù",
+      suggestedFields: [
+        { key: "phenotype", label: "Thể lâm sàng / LVEF", placeholder: "VD: Ấm - Ướt, LVEF 38%" },
+        { key: "nyha", label: "Phân độ NYHA", placeholder: "VD: NYHA III" },
+        { key: "trigger", label: "Yếu tố thúc đẩy", placeholder: "VD: Rung nhĩ nhanh / Nhiễm trùng" }
+      ]
+    },
+    {
+      dxCode: "AF_RVR",
+      label: "Rung nhĩ",
+      suggestedFields: [
+        { key: "type", label: "Thể & Đáp ứng thất", placeholder: "VD: Rung nhĩ mạn đáp ứng thất nhanh" },
+        { key: "cha2ds2", label: "CHA2DS2-VA / HAS-BLED", placeholder: "VD: CHA2DS2-VA 4đ, HAS-BLED 2đ" }
+      ]
+    },
+    {
+      dxCode: "HTN_DX",
+      label: "Tăng huyết áp",
+      suggestedFields: [
+        { key: "grade", label: "Độ / Phân tầng nguy cơ", placeholder: "VD: Độ 2 (ESC), nguy cơ rất cao" },
+        { key: "duration", label: "Thời gian mắc", placeholder: "VD: 10 năm" }
+      ]
+    },
+    {
+      dxCode: "DM2_INPATIENT",
+      label: "Đái tháo đường típ 2",
+      suggestedFields: [
+        { key: "duration", label: "Thời gian mắc", placeholder: "VD: 8 năm" },
+        { key: "hba1c", label: "HbA1c", placeholder: "VD: 7.6%" },
+        { key: "complications", label: "Biến chứng", placeholder: "VD: Bệnh thận ĐTĐ, thần kinh ngoại biên" }
+      ]
+    },
+    {
+      dxCode: "CAP_DX",
+      label: "Viêm phổi cộng đồng",
+      suggestedFields: [
+        { key: "curb65", label: "Mức độ / CURB-65", placeholder: "VD: Mức độ trung bình (CURB-65: 2đ)" },
+        { key: "location", label: "Vị trí tổn thương", placeholder: "VD: Thùy dưới phổi phải" }
+      ]
+    },
+    {
+      dxCode: "COPD_EXAC",
+      label: "Đợt cấp COPD",
+      suggestedFields: [
+        { key: "severity", label: "Mức độ đợt cấp / GOLD", placeholder: "VD: Đợt cấp trung bình - GOLD E" },
+        { key: "trigger", label: "Yếu tố khởi phát", placeholder: "VD: Bội nhiễm phế quản" }
+      ]
+    },
+    {
+      dxCode: "CIRRHOSIS_DX",
+      label: "Xơ gan mất bù",
+      suggestedFields: [
+        { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Viêm gan B / Rượu" },
+        { key: "child_pugh", label: "Child-Pugh / MELD-Na", placeholder: "VD: Child-Pugh B (9đ), MELD-Na 16" },
+        { key: "decompensation", label: "Biến chứng mất bù", placeholder: "VD: Cổ trướng mức độ vừa" }
+      ]
+    },
+    {
+      dxCode: "PANCREATITIS_DX",
+      label: "Viêm tụy cấp",
+      suggestedFields: [
+        { key: "severity", label: "Mức độ nặng / BISAP", placeholder: "VD: Mức độ nhẹ–trung bình (BISAP 1đ)" },
+        { key: "etiology", label: "Nguyên nhân", placeholder: "VD: Sỏi mật / Tăng Triglyceride / Rượu" }
+      ]
+    },
+    {
+      dxCode: "GIBLEED_DX",
+      label: "Xuất huyết tiêu hóa",
+      suggestedFields: [
+        { key: "site_forrest", label: "Vị trí / Phân độ Forrest", placeholder: "VD: XHTH trên nghi loét dạ dày tá tràng" },
+        { key: "gbs", label: "Điểm GBS / Mức độ", placeholder: "VD: GBS 8 điểm, mất máu mức độ vừa" }
+      ]
+    },
+    {
+      dxCode: "AKI_DX",
+      label: "Tổn thương thận cấp (AKI)",
+      suggestedFields: [
+        { key: "kdigo_stage", label: "Giai đoạn KDIGO", placeholder: "VD: KDIGO Giai đoạn 2" },
+        { key: "baseline_cr", label: "Creatinin nền", placeholder: "VD: 95 µmol/L" },
+        { key: "cause", label: "Nguyên nhân gợi ý", placeholder: "VD: Trước thận do mất dịch / Lợi tiểu" }
+      ]
+    },
+    {
+      dxCode: "UTI_DX",
+      label: "Nhiễm trùng đường tiết niệu",
+      suggestedFields: [
+        { key: "type", label: "Vị trí / Phân loại", placeholder: "VD: Viêm đài bể thận cấp / NTĐTN phức tạp" }
+      ]
+    }
+  ],
+  customSuggestions: {},
+  clinicalTools: DEFAULT_CLINICAL_TOOLS,
+  vasopressorPresets: [
+    {
+      id: "norepinephrine",
+      name: "Noradrenalin (Norepinephrine)",
+      unitType: "mcg_kg_min",
+      defaultDrugMg: 4,
+      defaultVolMl: 50,
+      startDose: "0.02 – 0.05 mcg/kg/phút (hoặc 1–2 mcg/phút)",
+      titrationStep: "Tăng 0.02–0.05 mcg/kg/phút mỗi 5–15 phút theo đích HATB ≥ 65 mmHg",
+      maxDose: "Thường 0.5 – 1.0+ mcg/kg/phút"
+    },
+    {
+      id: "adrenaline",
+      name: "Adrenalin (Epinephrine)",
+      unitType: "mcg_kg_min",
+      defaultDrugMg: 4,
+      defaultVolMl: 50,
+      startDose: "0.02 – 0.1 mcg/kg/phút",
+      titrationStep: "Tăng 0.02–0.05 mcg/kg/phút mỗi 5–10 phút theo huyết áp & tưới máu",
+      maxDose: "Thường 0.5 – 1.0 mcg/kg/phút"
+    },
+    {
+      id: "dopamine",
+      name: "Dopamin",
+      unitType: "mcg_kg_min",
+      defaultDrugMg: 200,
+      defaultVolMl: 50,
+      startDose: "5 mcg/kg/phút",
+      titrationStep: "Tăng 2–5 mcg/kg/phút mỗi 5–15 phút",
+      maxDose: "20 mcg/kg/phút"
+    },
+    {
+      id: "dobutamine",
+      name: "Dobutamin",
+      unitType: "mcg_kg_min",
+      defaultDrugMg: 250,
+      defaultVolMl: 50,
+      startDose: "2 – 2.5 mcg/kg/phút",
+      titrationStep: "Tăng 2–2.5 mcg/kg/phút mỗi 10–15 phút",
+      maxDose: "20 mcg/kg/phút"
+    },
+    {
+      id: "vasopressin",
+      name: "Vasopressin",
+      unitType: "units_min",
+      defaultDrugMg: 20,
+      defaultVolMl: 50,
+      startDose: "0.01 – 0.03 đơn vị/phút",
+      titrationStep: "Tăng tối đa 0.01 đơn vị/phút mỗi 10–15 phút",
+      maxDose: "0.03 – 0.04 đơn vị/phút"
+    },
+    {
+      id: "nitroglycerin",
+      name: "Nitroglycerin (Glyceryl trinitrate)",
+      unitType: "mcg_min",
+      defaultDrugMg: 10,
+      defaultVolMl: 50,
+      startDose: "10 – 20 mcg/phút",
+      titrationStep: "Tăng 5–10 mcg/phút mỗi 5–10 phút theo HATT",
+      maxDose: "200 mcg/phút"
+    },
+    {
+      id: "nicardipine",
+      name: "Nicardipine",
+      unitType: "mg_hr",
+      defaultDrugMg: 25,
+      defaultVolMl: 50,
+      startDose: "3 – 5 mg/giờ",
+      titrationStep: "Tăng 2.5 mg/giờ mỗi 5–15 phút",
+      maxDose: "15 mg/giờ"
+    }
+  ]
 };
 
 const BASE_DRUG_SUGGESTIONS = [
- "Furosemide 40mg",
- "Furosemide 20mg/2ml",
- "Spironolactone 25mg",
- "Losartan 50mg",
- "Perindopril 5mg",
- "Bisoprolol 2.5mg",
- "Metformin 850mg",
- "Insulin Glargine",
- "Enoxaparin 40mg/0.4ml",
- "Apixaban 5mg",
- "Rivaroxaban 15mg",
- "Ceftriaxone 1g",
- "Levofloxacin 500mg",
- "Methylprednisolone 40mg",
- "Prednisolone 5mg",
- "Salbutamol / Ipratropium khí dung",
- "Omeprazole 40mg",
- "Octreotide 0.1mg",
- "Kali Clorid 10% (KCl)",
- "Paracetamol 500mg"
+  "Furosemide 40mg",
+  "Furosemide 20mg/2ml",
+  "Spironolactone 25mg",
+  "Losartan 50mg",
+  "Perindopril 5mg",
+  "Bisoprolol 2.5mg",
+  "Metformin 850mg",
+  "Insulin Glargine",
+  "Enoxaparin 40mg/0.4ml",
+  "Apixaban 5mg",
+  "Rivaroxaban 15mg",
+  "Ceftriaxone 1g",
+  "Levofloxacin 500mg",
+  "Methylprednisolone 40mg",
+  "Prednisolone 5mg",
+  "Salbutamol / Ipratropium khí dung",
+  "Omeprazole 40mg",
+  "Octreotide 0.1mg",
+  "Kali Clorid 10% (KCl)",
+  "Paracetamol 500mg"
 ];
 
 /* ==========================================================================
- 2. STATE, UNDO / REDO HISTORY STACK & CONFIRMATION MODAL ENGINE
- ========================================================================== */
+   2. STATE, UNDO / REDO HISTORY STACK & CONFIRMATION MODAL ENGINE
+   ========================================================================== */

@@ -1,1936 +1,1677 @@
 /* ==========================================================================
- 9. RENDERING: PATIENT WORKSPACE & OVERVIEW
- ========================================================================== */
+   9. RENDERING: PATIENT WORKSPACE & OVERVIEW
+   ========================================================================== */
 function renderPatientWorkspace() {
- const pt = getCurrentPatient();
- if (!pt) {
- document.getElementById("emptyDetailState").style.display = "block";
- document.getElementById("patientWorkspace").style.display = "none";
- enhanceAllInputsWithClearAndSuggest();
- return;
- }
- ensureCurrentDiagnoses(pt);
- document.getElementById("emptyDetailState").style.display = "none";
- document.getElementById("patientWorkspace").style.display = "block";
- const hdrActions = document.getElementById("overviewOnlyHeaderActions");
- if (hdrActions) hdrActions.style.display = (uiState.activeSection === "overview") ? "" : "none";
+  const pt = getCurrentPatient();
+  if (!pt) {
+    document.getElementById("emptyDetailState").style.display = "block";
+    document.getElementById("patientWorkspace").style.display = "none";
+    enhanceAllInputsWithClearAndSuggest();
+    return;
+  }
+  ensureCurrentDiagnoses(pt);
+  document.getElementById("emptyDetailState").style.display = "none";
+  document.getElementById("patientWorkspace").style.display = "block";
+  const hdrActions = document.getElementById("overviewOnlyHeaderActions");
+  if (hdrActions) hdrActions.style.display = (uiState.activeSection === "overview") ? "" : "none";
 
- document.getElementById("ptRoomBadge").textContent = pt.room_bed || "Nội trú";
- document.getElementById("ptTitleName").textContent = `${pt.display_name} (${pt.age}T - ${pt.sex})`;
+  document.getElementById("ptRoomBadge").textContent = pt.room_bed || "Nội trú";
+  document.getElementById("ptTitleName").textContent = `${pt.display_name} (${pt.age}T - ${pt.sex})`;
 
- const acMap = {
- high: ["Theo dõi sát", "badge-danger"],
- medium: ["Cần lưu ý", "badge-warn"],
- low: ["Ổn định", "badge-ok"]
- };
- const [acText, acClass] = acMap[pt.acuity_level] || ["Theo dõi", "badge"];
- const acEl = document.getElementById("ptAcuityBadge");
- acEl.textContent = acText;
- acEl.className = `badge ${acClass}`;
+  const acMap = {
+    high: ["Theo dõi sát", "badge-danger"],
+    medium: ["Cần lưu ý", "badge-warn"],
+    low: ["Ổn định", "badge-ok"]
+  };
+  const [acText, acClass] = acMap[pt.acuity_level] || ["Theo dõi", "badge"];
+  const acEl = document.getElementById("ptAcuityBadge");
+  acEl.textContent = acText;
+  acEl.className = `badge ${acClass}`;
 
- const allergyEl = document.getElementById("ptAllergyBanner");
- allergyEl.innerHTML = (pt.allergies && pt.allergies.length)
- ? `<span class="badge badge-danger">DỊ ỨNG: ${pt.allergies.join(", ")}</span>`
- : `<span class="muted">Dị ứng: Chưa ghi nhận</span>`;
+  const allergyEl = document.getElementById("ptAllergyBanner");
+  allergyEl.innerHTML = (pt.allergies && pt.allergies.length)
+    ? `<span class="badge badge-danger">DỊ ỨNG: ${pt.allergies.join(", ")}</span>`
+    : `<span class="muted">Dị ứng: Chưa ghi nhận</span>`;
 
- const btnArch = document.getElementById("btnArchivePatient");
- if (pt.status === "archived") {
- btnArch.textContent = "Mở lại";
- btnArch.className = "btn-primary btn-sm";
- btnArch.onclick = () => reopenArchivedPatient(pt.id);
- } else {
- btnArch.textContent = "Kết hồ sơ";
- btnArch.className = "btn-danger btn-sm";
- btnArch.onclick = () => openArchiveModal();
- }
+  const btnArch = document.getElementById("btnArchivePatient");
+  if (pt.status === "archived") {
+    btnArch.textContent = "Mở lại";
+    btnArch.className = "btn-primary btn-sm";
+    btnArch.onclick = () => reopenArchivedPatient(pt.id);
+  } else {
+    btnArch.textContent = "Kết hồ sơ";
+    btnArch.className = "btn-danger btn-sm";
+    btnArch.onclick = () => openArchiveModal();
+  }
 
- if (uiState.activeSection === "overview") renderOverviewSection(pt);
- if (uiState.activeSection === "intake") renderIntakeSection(pt);
- if (uiState.activeSection === "labs") renderLabsSection(pt);
- if (uiState.activeSection === "orders") renderOrdersSection(pt);
- if (uiState.activeSection === "tools") renderToolsSection(pt);
- if (uiState.activeSection === "round") renderRoundSection(pt);
- if (uiState.activeSection === "repository") renderRepositorySection();
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  if (uiState.activeSection === "intake") renderIntakeSection(pt);
+  if (uiState.activeSection === "labs") renderLabsSection(pt);
+  if (uiState.activeSection === "orders") renderOrdersSection(pt);
+  if (uiState.activeSection === "tools") renderToolsSection(pt);
+  if (uiState.activeSection === "round") renderRoundSection(pt);
+  if (uiState.activeSection === "repository") renderRepositorySection();
 
- enhanceAllInputsWithClearAndSuggest();
+  enhanceAllInputsWithClearAndSuggest();
 }
 
 /* --- SECTION 1: OVERVIEW --- */
 function renderOverviewSection(pt) {
- const dxBox = document.getElementById("overviewDiagnosisBox");
- const curDxs = getEffectiveCurrentDiagnoses(pt);
- if (dxBox) {
- if (!curDxs.length) {
- dxBox.innerHTML = `<div class="muted">Chưa có chẩn đoán hiện tại. Bấm <b>+ Cập nhật chẩn đoán</b> để thêm chẩn đoán.</div>`;
- } else {
- dxBox.innerHTML = `
- <div id="overviewDxSortableList" class="dx-line-list">
- ${curDxs.map((d, i) => `
- <div class="dx-line-item" data-dx-idx="${i}">
- <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
- <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
- <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(d))}</span>
- </div>
- </div>
- `).join("")}
- </div>
- `;
- bindDiagnosisReorderHandlers(
- document.getElementById("overviewDxSortableList"),
- () => ensureCurrentDiagnoses(pt),
- () => { saveDb(pt.id); renderWardList(); renderPatientWorkspace(); }
- );
- }
- }
+  const dxBox = document.getElementById("overviewDiagnosisBox");
+  const curDxs = getEffectiveCurrentDiagnoses(pt);
+  if (dxBox) {
+    if (!curDxs.length) {
+      dxBox.innerHTML = `<div class="muted">Chưa có chẩn đoán hiện tại. Bấm <b>+ Cập nhật chẩn đoán</b> để thêm chẩn đoán.</div>`;
+    } else {
+      dxBox.innerHTML = `
+        <div id="overviewDxSortableList" class="dx-line-list">
+          ${curDxs.map((d, i) => `
+            <div class="dx-line-item" data-dx-idx="${i}">
+              <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
+                <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(d))}</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      bindDiagnosisReorderHandlers(
+        document.getElementById("overviewDxSortableList"),
+        () => ensureCurrentDiagnoses(pt),
+        () => { saveDb(pt.id); renderWardList(); renderPatientWorkspace(); }
+      );
+    }
+  }
 
- const v = (pt.vitals_history && pt.vitals_history[0]) || null;
- const vGrid = document.getElementById("overviewVitalsGrid");
- if (!v) {
- vGrid.innerHTML = `<div class="muted" style="grid-column:1/-1;">Chưa có dữ liệu sinh hiệu.</div>`;
- } else {
- const netIo = (Number(v.fluidIn || 0) - Number(v.fluidOut || 0));
- const items = [
- { key: "hr", label: "Mạch", val: v.hr, unit: "ck/ph", abn: v.hr > 100 || v.hr < 55 },
- { key: "bp", label: "Huyết áp", val: `${v.sbp}/${v.dbp}`, unit: "mmHg", abn: v.sbp >= 140 || v.sbp < 90 },
- { key: "spo2", label: "SpO2", val: `${v.spo2}%`, unit: "", abn: v.spo2 < 94 },
- { key: "rr", label: "Nhịp thở", val: v.rr, unit: "l/ph", abn: v.rr > 22 },
- { key: "temp", label: "Nhiệt độ", val: `${v.temp}°C`, unit: "", abn: v.temp >= 38.0 },
- { key: "weight", label: "Cân nặng", val: v.weight || "-", unit: "kg", abn: false },
- { key: "io", label: "Dịch Vào/Ra", val: `${v.fluidIn || 0}/${v.fluidOut || 0}`, unit: `(${netIo >= 0 ? "+" : ""}${netIo}ml)`, abn: false }
- ];
- vGrid.innerHTML = `
- <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${v.timestamp || "-"}</b></div>
- ${items.map(it => `
- <div class="vital-box ${it.abn ? "abnormal" : ""}" data-longpress-key="${it.key}" title="Nhấn giữ để mở biểu đồ diễn tiến">
- <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">giữ ◷</span></div>
- <div class="vital-val">${it.val} <span class="vital-unit">${it.unit}</span></div>
- </div>
- `).join("")}
- `;
- bindLongPressHandlers(vGrid, openVitalTrendModal);
- }
+  const v = (pt.vitals_history && pt.vitals_history[0]) || null;
+  const vGrid = document.getElementById("overviewVitalsGrid");
+  if (!v) {
+    vGrid.innerHTML = `<div class="muted" style="grid-column:1/-1;">Chưa có dữ liệu sinh hiệu.</div>`;
+  } else {
+    const netIo = (Number(v.fluidIn || 0) - Number(v.fluidOut || 0));
+    const items = [
+      { key: "hr", label: "Mạch", val: v.hr, unit: "ck/ph", abn: v.hr > 100 || v.hr < 55 },
+      { key: "bp", label: "Huyết áp", val: `${v.sbp}/${v.dbp}`, unit: "mmHg", abn: v.sbp >= 140 || v.sbp < 90 },
+      { key: "spo2", label: "SpO2", val: `${v.spo2}%`, unit: "", abn: v.spo2 < 94 },
+      { key: "rr", label: "Nhịp thở", val: v.rr, unit: "l/ph", abn: v.rr > 22 },
+      { key: "temp", label: "Nhiệt độ", val: `${v.temp}°C`, unit: "", abn: v.temp >= 38.0 },
+      { key: "weight", label: "Cân nặng", val: v.weight || "-", unit: "kg", abn: false },
+      { key: "io", label: "Dịch Vào/Ra", val: `${v.fluidIn || 0}/${v.fluidOut || 0}`, unit: `(${netIo >= 0 ? "+" : ""}${netIo}ml)`, abn: false }
+    ];
+    vGrid.innerHTML = `
+      <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${v.timestamp || "-"}</b></div>
+      ${items.map(it => `
+        <div class="vital-box ${it.abn ? "abnormal" : ""}" data-longpress-key="${it.key}" title="Nhấn giữ để mở biểu đồ diễn tiến">
+          <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">giữ ◷</span></div>
+          <div class="vital-val">${it.val} <span class="vital-unit">${it.unit}</span></div>
+        </div>
+      `).join("")}
+    `;
+    bindLongPressHandlers(vGrid, openVitalTrendModal);
+  }
 
- const latestMap = getLatestLabMap(pt);
- const latestList = Object.values(latestMap);
- const labsStrip = document.getElementById("overviewLabsStrip");
- if (latestList.length === 0) {
- labsStrip.innerHTML = `<span class="muted">Chưa có kết quả CLS. <a href="javascript:void(0)" onclick="switchDetailSection('labs')">Nhập CLS</a></span>`;
- } else {
- labsStrip.innerHTML = `
- <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
- <span class="muted">CLS gần nhất (nhấn giữ từng chỉ số để xem biểu đồ):</span>
- <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
- </div>
- <div style="display:flex; flex-wrap:wrap; gap:6px;">
- ${latestList.map(item => `
- <span class="lab-pill ${isLabAbnormal(item) ? "abnormal" : ""}" data-longpress-key="${item.code}">
- ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? escapeHtml(item.unit) : ""} <span class="muted" style="font-size:11px;">(${item.date.slice(5)})</span>
- </span>
- `).join("")}
- </div>
- `;
- bindLongPressHandlers(labsStrip, openSingleLabTrendModal);
- }
+  const latestMap = getLatestLabMap(pt);
+  const latestList = Object.values(latestMap);
+  const labsStrip = document.getElementById("overviewLabsStrip");
+  if (latestList.length === 0) {
+    labsStrip.innerHTML = `<span class="muted">Chưa có kết quả CLS. <a href="javascript:void(0)" onclick="switchDetailSection('labs')">Nhập CLS</a></span>`;
+  } else {
+    labsStrip.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span class="muted">CLS gần nhất (nhấn giữ từng chỉ số để xem biểu đồ):</span>
+        <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;">
+        ${latestList.map(item => `
+          <span class="lab-pill ${isLabAbnormal(item) ? "abnormal" : ""}" data-longpress-key="${item.code}">
+            ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? escapeHtml(item.unit) : ""} <span class="muted" style="font-size:11px;">(${item.date.slice(5)})</span>
+          </span>
+        `).join("")}
+      </div>
+    `;
+    bindLongPressHandlers(labsStrip, openSingleLabTrendModal);
+  }
 
- const abnToolsBox = document.getElementById("overviewAbnormalToolsBox");
- const abnormalAssessments = (pt.assessments || []).filter(a => a.isAbnormal);
- if (abnToolsBox) {
- if (abnormalAssessments.length === 0) {
- abnToolsBox.innerHTML = `<div class="muted">Chưa có kết quả bất thường nào được gắn từ Bộ công cụ.</div>`;
- } else {
- abnToolsBox.innerHTML = abnormalAssessments.map(a => `
- <div class="alert-box alert-danger" style="margin-bottom:6px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
- <div>
- <strong>${a.toolName}</strong> <span class="badge badge-danger">Bất thường</span>
- <div style="margin-top:3px;">${a.summary}</div>
- <div class="muted" style="font-size:11.5px; margin-top:2px;">Thời điểm: ${a.timestamp}</div>
- </div>
- <button class="btn-xs" onclick="detachAssessmentFromOverview('${a.id}')">Gỡ</button>
- </div>
- `).join("");
- }
- }
+  const abnToolsBox = document.getElementById("overviewAbnormalToolsBox");
+  const abnormalAssessments = (pt.assessments || []).filter(a => a.isAbnormal);
+  if (abnToolsBox) {
+    if (abnormalAssessments.length === 0) {
+      abnToolsBox.innerHTML = `<div class="muted">Chưa có kết quả bất thường nào được gắn từ Bộ công cụ.</div>`;
+    } else {
+      abnToolsBox.innerHTML = abnormalAssessments.map(a => `
+        <div class="alert-box alert-danger" style="margin-bottom:6px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div>
+            <strong>${a.toolName}</strong> <span class="badge badge-danger">Bất thường</span>
+            <div style="margin-top:3px;">${a.summary}</div>
+            <div class="muted" style="font-size:11.5px; margin-top:2px;">Thời điểm: ${a.timestamp}</div>
+          </div>
+          <button class="btn-xs" onclick="detachAssessmentFromOverview('${a.id}')">Gỡ</button>
+        </div>
+      `).join("");
+    }
+  }
 
- const probContainer = document.getElementById("overviewProblemsTable");
- if (!pt.problems || pt.problems.length === 0) {
- probContainer.innerHTML = `<div class="muted">Chưa có vấn đề nào được lập.</div>`;
- } else {
- probContainer.innerHTML = pt.problems.map((prb, idx) => {
- const trBadge = prb.trend === "Nặng hơn" ? "badge-danger" : (prb.trend === "Đỡ" ? "badge-ok" : "badge-warn");
- return `
- <div class="prob-item">
- <div class="prob-top">
- <strong>${prb.title}</strong>
- <div style="display:flex; gap:5px; align-items:center;">
- <span class="badge ${trBadge}">${prb.trend}</span>
- <button class="btn-xs" onclick="openEditProblemModal(${idx})">Sửa</button>
- <button class="btn-xs" onclick="deleteProblemWithConfirm(${idx})">Xóa</button>
- </div>
- </div>
- <div style="margin-top:4px; font-size:13px;"><b>Mục tiêu:</b> ${prb.target || "-"}</div>
- ${prb.note ? `<div class="muted" style="margin-top:2px;">${prb.note}</div>` : ""}
- </div>
- `;
- }).join("");
- }
+  const probContainer = document.getElementById("overviewProblemsTable");
+  if (!pt.problems || pt.problems.length === 0) {
+    probContainer.innerHTML = `<div class="muted">Chưa có vấn đề nào được lập.</div>`;
+  } else {
+    probContainer.innerHTML = pt.problems.map((prb, idx) => {
+      const trBadge = prb.trend === "Nặng hơn" ? "badge-danger" : (prb.trend === "Đỡ" ? "badge-ok" : "badge-warn");
+      return `
+        <div class="prob-item">
+          <div class="prob-top">
+            <strong>${prb.title}</strong>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <span class="badge ${trBadge}">${prb.trend}</span>
+              <button class="btn-xs" onclick="openEditProblemModal(${idx})">Sửa</button>
+              <button class="btn-xs" onclick="deleteProblemWithConfirm(${idx})">Xóa</button>
+            </div>
+          </div>
+          <div style="margin-top:4px; font-size:13px;"><b>Mục tiêu:</b> ${prb.target || "-"}</div>
+          ${prb.note ? `<div class="muted" style="margin-top:2px;">${prb.note}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+  }
 
- const rs = ensureRoundState(pt);
- const symSummary = [
- ...(rs.admissionSymptoms || []),
- ...(rs.newSymptoms || []).map(s => `Mới: ${s}`)
- ];
- const fnObj = rs.functional || {};
- const fnSummary = [
- fnObj.appetiteText ? `Ăn uống: ${fnObj.appetiteText}` : "",
- fnObj.stoolText ? `Đại tiện: ${fnObj.stoolText}` : "",
- fnObj.urineText ? `Tiểu tiện: ${fnObj.urineText}` : "",
- fnObj.sleepText ? `Giấc ngủ/vận động: ${fnObj.sleepText}` : ""
- ].filter(Boolean);
- const organSummary = (rulePack.organSystems || [])
- .map(org => (rs.organDetails && rs.organDetails[org.system]) ? String(rs.organDetails[org.system]).trim() : "")
- .filter(Boolean);
+  const rs = ensureRoundState(pt);
+  const symSummary = [
+    ...(rs.admissionSymptoms || []),
+    ...(rs.newSymptoms || []).map(s => `Mới: ${s}`)
+  ];
+  const fnObj = rs.functional || {};
+  const fnSummary = [
+    fnObj.appetiteText ? `Ăn uống: ${fnObj.appetiteText}` : "",
+    fnObj.stoolText ? `Đại tiện: ${fnObj.stoolText}` : "",
+    fnObj.urineText ? `Tiểu tiện: ${fnObj.urineText}` : "",
+    fnObj.sleepText ? `Giấc ngủ/vận động: ${fnObj.sleepText}` : ""
+  ].filter(Boolean);
+  const organSummary = (rulePack.organSystems || [])
+    .map(org => (rs.organDetails && rs.organDetails[org.system]) ? String(rs.organDetails[org.system]).trim() : "")
+    .filter(Boolean);
 
- const hoEl = document.getElementById("overviewHandoverBox");
- const curStatusHtml = `
- <div style="margin-bottom:8px;">
- <strong>Triệu chứng hiện tại:</strong> ${symSummary.length ? symSummary.join(" • ") : `<span class="muted">Chưa ghi nhận</span>`}
- </div>
- ${fnSummary.length ? `<div style="margin-bottom:8px;"><strong>Sinh hoạt hiện tại:</strong> ${fnSummary.join(" • ")}</div>` : ""}
- ${organSummary.length ? `<div style="margin-bottom:8px;"><strong>Khám thực thể hiện tại:</strong><br/>${organSummary.map(p => `<div class="round-organ-para" style="margin-top:4px; margin-bottom:4px;">${p}</div>`).join("")}</div>` : ""}
- <div><strong>Bàn giao ca:</strong> ${pt.handover_note || "Chưa có ghi chú bàn giao ca."}</div>
- `;
- hoEl.innerHTML = curStatusHtml;
- if (pt.status === "archived" && pt.archive_summary) {
- hoEl.innerHTML = `
- <strong>Tóm tắt kết hồ sơ (${pt.archive_summary.endDate}):</strong> ${pt.archive_summary.outcome}<br/>
- <span class="muted">${pt.archive_summary.summaryNote || ""}</span>
- `;
- }
+  const hoEl = document.getElementById("overviewHandoverBox");
+  const curStatusHtml = `
+    <div style="margin-bottom:8px;">
+      <strong>Triệu chứng hiện tại:</strong> ${symSummary.length ? symSummary.join(" • ") : `<span class="muted">Chưa ghi nhận</span>`}
+    </div>
+    ${fnSummary.length ? `<div style="margin-bottom:8px;"><strong>Sinh hoạt hiện tại:</strong> ${fnSummary.join(" • ")}</div>` : ""}
+    ${organSummary.length ? `<div style="margin-bottom:8px;"><strong>Khám thực thể hiện tại:</strong><br/>${organSummary.map(p => `<div class="round-organ-para" style="margin-top:4px; margin-bottom:4px;">${p}</div>`).join("")}</div>` : ""}
+    <div><strong>Bàn giao ca:</strong> ${pt.handover_note || "Chưa có ghi chú bàn giao ca."}</div>
+  `;
+  hoEl.innerHTML = curStatusHtml;
+  if (pt.status === "archived" && pt.archive_summary) {
+    hoEl.innerHTML = `
+      <strong>Tóm tắt kết hồ sơ (${pt.archive_summary.endDate}):</strong> ${pt.archive_summary.outcome}<br/>
+      <span class="muted">${pt.archive_summary.summaryNote || ""}</span>
+    `;
+  }
 }
 
 function detachAssessmentFromOverview(asmId) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const asm = (pt.assessments || []).find(a => a.id === asmId);
- if (!asm) return;
- askConfirm("Gỡ kết quả bất thường khỏi Tổng quan", `Gỡ kết quả "${asm.toolName}" khỏi Tổng quan?`, () => {
- pushUndoSnapshot();
- asm.isAbnormal = false;
- saveDb(pt.id);
- renderOverviewSection(pt);
- renderToolsSection(pt);
- });
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const asm = (pt.assessments || []).find(a => a.id === asmId);
+  if (!asm) return;
+  askConfirm("Gỡ kết quả bất thường khỏi Tổng quan", `Gỡ kết quả "${asm.toolName}" khỏi Tổng quan?`, () => {
+    pushUndoSnapshot();
+    asm.isAbnormal = false;
+    saveDb(pt.id);
+    renderOverviewSection(pt);
+    renderToolsSection(pt);
+  });
 }
 
 /* ==========================================================================
- 10. SECTION 2: MEDICAL RECORD
- ========================================================================== */
+   10. SECTION 2: MEDICAL RECORD
+   ========================================================================== */
 function setMedicalRecordMode(mode) {
- const nextMode = mode === "edit" ? "edit" : "view";
- if (uiState.medicalRecordMode === "edit" && nextMode === "view") {
- saveAllIntakeExamSilently(null, "");
- }
- uiState.medicalRecordMode = nextMode;
- const pt = getCurrentPatient();
- if (pt) {
- renderIntakeSection(pt);
- enhanceAllInputsWithClearAndSuggest();
- }
+  const nextMode = mode === "edit" ? "edit" : "view";
+  if (uiState.medicalRecordMode === "edit" && nextMode === "view") {
+    saveAllIntakeExamSilently(null, "");
+  }
+  uiState.medicalRecordMode = nextMode;
+  const pt = getCurrentPatient();
+  if (pt) {
+    renderIntakeSection(pt);
+    enhanceAllInputsWithClearAndSuggest();
+  }
 }
 
 function ensureFunctionalFields(pt) {
- if (!pt) return {};
- pt.functional_baseline = pt.functional_baseline || {};
- const fb = pt.functional_baseline;
- if (fb.appetiteText === undefined) {
- if (Array.isArray(fb.items)) {
- const findByTitle = (kw) => fb.items.find(x => (x.title || "").toLowerCase().includes(kw));
- const fApp = findByTitle("ăn");
- const fStl = findByTitle("tiêu") || findByTitle("đại");
- const fUri = findByTitle("tiểu");
- const fSlp = findByTitle("ngủ");
- fb.appetiteText = fApp ? [...(fApp.selectedTags || []), fApp.detailNote].filter(Boolean).join(" — ") : "";
- fb.stoolText = fStl ? [...(fStl.selectedTags || []), fStl.detailNote].filter(Boolean).join(" — ") : "";
- fb.urineText = fUri ? [...(fUri.selectedTags || []), fUri.detailNote].filter(Boolean).join(" — ") : "";
- fb.sleepText = fSlp ? [...(fSlp.selectedTags || []), fSlp.detailNote].filter(Boolean).join(" — ") : "";
- } else {
- fb.appetiteText = [fb.appetite, fb.appetiteDetail].filter(Boolean).join(" — ");
- fb.stoolText = [...(fb.stoolChars || []), fb.flatus].filter(Boolean).join(" — ");
- fb.urineText = "";
- fb.sleepText = "";
- }
- }
- return fb;
+  if (!pt) return {};
+  pt.functional_baseline = pt.functional_baseline || {};
+  const fb = pt.functional_baseline;
+  if (fb.appetiteText === undefined) {
+    if (Array.isArray(fb.items)) {
+      const findByTitle = (kw) => fb.items.find(x => (x.title || "").toLowerCase().includes(kw));
+      const fApp = findByTitle("ăn");
+      const fStl = findByTitle("tiêu") || findByTitle("đại");
+      const fUri = findByTitle("tiểu");
+      const fSlp = findByTitle("ngủ");
+      fb.appetiteText = fApp ? [...(fApp.selectedTags || []), fApp.detailNote].filter(Boolean).join(" — ") : "";
+      fb.stoolText = fStl ? [...(fStl.selectedTags || []), fStl.detailNote].filter(Boolean).join(" — ") : "";
+      fb.urineText = fUri ? [...(fUri.selectedTags || []), fUri.detailNote].filter(Boolean).join(" — ") : "";
+      fb.sleepText = fSlp ? [...(fSlp.selectedTags || []), fSlp.detailNote].filter(Boolean).join(" — ") : "";
+    } else {
+      fb.appetiteText = [fb.appetite, fb.appetiteDetail].filter(Boolean).join(" — ");
+      fb.stoolText = [...(fb.stoolChars || []), fb.flatus].filter(Boolean).join(" — ");
+      fb.urineText = "";
+      fb.sleepText = "";
+    }
+  }
+  return fb;
 }
 
 function renderFunctionalItemsEditor(pt) {
- const container = document.getElementById("functionalItemsContainer");
- if (!container || !pt) return;
- const fb = ensureFunctionalFields(pt);
+  const container = document.getElementById("functionalItemsContainer");
+  if (!container || !pt) return;
+  const fb = ensureFunctionalFields(pt);
 
- container.innerHTML = `
- <div class="grid-2">
- <div>
- <label>Ăn uống &amp; Nuốt</label>
- <div class="ac-wrap">
- <input type="text" id="funcAppetiteInput" data-sug-ctx="func_appetite" value="${(fb.appetiteText || "").replace(/"/g, "&quot;")}" placeholder="VD: Ăn uống được, không sặc, không buồn nôn..."
- onfocus="openFocusAc('funcAppetiteInput', 'func_appetite')"
- oninput="openFocusAc('funcAppetiteInput', 'func_appetite')" />
- </div>
- </div>
+  container.innerHTML = `
+    <div class="grid-2">
+      <div>
+        <label>Ăn uống &amp; Nuốt</label>
+        <div class="ac-wrap">
+          <input type="text" id="funcAppetiteInput" data-sug-ctx="func_appetite" value="${(fb.appetiteText || "").replace(/"/g, "&quot;")}" placeholder="VD: Ăn uống được, không sặc, không buồn nôn..."
+            onfocus="openFocusAc('funcAppetiteInput', 'func_appetite')"
+            oninput="openFocusAc('funcAppetiteInput', 'func_appetite')" />
+        </div>
+      </div>
 
- <div>
- <label>Đại tiện &amp; Trung tiện</label>
- <div class="ac-wrap">
- <input type="text" id="funcStoolInput" data-sug-ctx="func_stool" value="${(fb.stoolText || "").replace(/"/g, "&quot;")}" placeholder="VD: Phân vàng đóng khuôn, có trung tiện..."
- onfocus="openFocusAc('funcStoolInput', 'func_stool')"
- oninput="openFocusAc('funcStoolInput', 'func_stool')" />
- </div>
- </div>
+      <div>
+        <label>Đại tiện &amp; Trung tiện</label>
+        <div class="ac-wrap">
+          <input type="text" id="funcStoolInput" data-sug-ctx="func_stool" value="${(fb.stoolText || "").replace(/"/g, "&quot;")}" placeholder="VD: Phân vàng đóng khuôn, có trung tiện..."
+            onfocus="openFocusAc('funcStoolInput', 'func_stool')"
+            oninput="openFocusAc('funcStoolInput', 'func_stool')" />
+        </div>
+      </div>
 
- <div>
- <label>Tiểu tiện</label>
- <div class="ac-wrap">
- <input type="text" id="funcUrineInput" data-sug-ctx="func_urine" value="${(fb.urineText || "").replace(/"/g, "&quot;")}" placeholder="VD: Tiểu bình thường, nước tiểu vàng trong..."
- onfocus="openFocusAc('funcUrineInput', 'func_urine')"
- oninput="openFocusAc('funcUrineInput', 'func_urine')" />
- </div>
- </div>
+      <div>
+        <label>Tiểu tiện</label>
+        <div class="ac-wrap">
+          <input type="text" id="funcUrineInput" data-sug-ctx="func_urine" value="${(fb.urineText || "").replace(/"/g, "&quot;")}" placeholder="VD: Tiểu bình thường, nước tiểu vàng trong..."
+            onfocus="openFocusAc('funcUrineInput', 'func_urine')"
+            oninput="openFocusAc('funcUrineInput', 'func_urine')" />
+        </div>
+      </div>
 
- <div>
- <label>Giấc ngủ &amp; Vận động</label>
- <div class="ac-wrap">
- <input type="text" id="funcSleepInput" data-sug-ctx="func_sleep" value="${(fb.sleepText || "").replace(/"/g, "&quot;")}" placeholder="VD: Ngủ được, tự đi lại sinh hoạt..."
- onfocus="openFocusAc('funcSleepInput', 'func_sleep')"
- oninput="openFocusAc('funcSleepInput', 'func_sleep')" />
- </div>
- </div>
- </div>
- `;
- enhanceAllInputsWithClearAndSuggest(container);
+      <div>
+        <label>Giấc ngủ &amp; Vận động</label>
+        <div class="ac-wrap">
+          <input type="text" id="funcSleepInput" data-sug-ctx="func_sleep" value="${(fb.sleepText || "").replace(/"/g, "&quot;")}" placeholder="VD: Ngủ được, tự đi lại sinh hoạt..."
+            onfocus="openFocusAc('funcSleepInput', 'func_sleep')"
+            oninput="openFocusAc('funcSleepInput', 'func_sleep')" />
+        </div>
+      </div>
+    </div>
+  `;
+  enhanceAllInputsWithClearAndSuggest(container);
 }
 
 function saveFunctionalBaseline() {
- const pt = getCurrentPatient();
- if (!pt) return;
- pushUndoSnapshot();
- const fb = ensureFunctionalFields(pt);
- fb.appetiteText = (document.getElementById("funcAppetiteInput")?.value || "").trim();
- fb.stoolText = (document.getElementById("funcStoolInput")?.value || "").trim();
- fb.urineText = (document.getElementById("funcUrineInput")?.value || "").trim();
- fb.sleepText = (document.getElementById("funcSleepInput")?.value || "").trim();
- saveDb(pt.id);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pushUndoSnapshot();
+  const fb = ensureFunctionalFields(pt);
+  fb.appetiteText = (document.getElementById("funcAppetiteInput")?.value || "").trim();
+  fb.stoolText = (document.getElementById("funcStoolInput")?.value || "").trim();
+  fb.urineText = (document.getElementById("funcUrineInput")?.value || "").trim();
+  fb.sleepText = (document.getElementById("funcSleepInput")?.value || "").trim();
+  saveDb(pt.id);
 }
 
 function buildCoherentMedicalRecordText(pt) {
- const lines = [];
- lines.push(`BỆNH ÁN LÚC NHẬP VIỆN — ${pt.display_name} (${pt.age} tuổi, ${pt.sex})`);
- lines.push(`Mã HS: ${pt.code || pt.id} | Buồng/Giường: ${pt.room_bed || "-"} | Ngày vào viện: ${pt.admission_date || "-"}`);
- const ccLabels = (rulePack.chiefComplaints || []).filter(c => (pt.chief_complaints || []).includes(c.code)).map(c => c.label);
- if (pt.custom_chief_complaint) ccLabels.push(pt.custom_chief_complaint);
- lines.push(`I. LÝ DO VÀO VIỆN: ${ccLabels.join("; ") || "Chưa ghi nhận"}`);
- if (pt.detailed_hpi) lines.push(`- Bệnh sử: ${pt.detailed_hpi}`);
- const histCombined = [
- ...(pt.history_tags || []).map(h => h.label),
- pt.other_history_text
- ].filter(Boolean).join("\n");
- if (histCombined) lines.push(`II. TIỀN SỬ:\n${histCombined}`);
- if (pt.diagnoses && pt.diagnoses.length) {
- lines.push("III. CHẨN ĐOÁN NHẬP VIỆN:");
- pt.diagnoses.forEach((d, i) => lines.push(` ${i + 1}. ${formatDiagnosisLineText(d)}`));
- }
- return lines.join("\n");
+  const lines = [];
+  lines.push(`BỆNH ÁN LÚC NHẬP VIỆN — ${pt.display_name} (${pt.age} tuổi, ${pt.sex})`);
+  lines.push(`Mã HS: ${pt.code || pt.id} | Buồng/Giường: ${pt.room_bed || "-"} | Ngày vào viện: ${pt.admission_date || "-"}`);
+  const ccLabels = (rulePack.chiefComplaints || []).filter(c => (pt.chief_complaints || []).includes(c.code)).map(c => c.label);
+  if (pt.custom_chief_complaint) ccLabels.push(pt.custom_chief_complaint);
+  lines.push(`I. LÝ DO VÀO VIỆN: ${ccLabels.join("; ") || "Chưa ghi nhận"}`);
+  if (pt.detailed_hpi) lines.push(`- Bệnh sử: ${pt.detailed_hpi}`);
+  const histCombined = [
+    ...(pt.history_tags || []).map(h => h.label),
+    pt.other_history_text
+  ].filter(Boolean).join("\n");
+  if (histCombined) lines.push(`II. TIỀN SỬ:\n${histCombined}`);
+  if (pt.diagnoses && pt.diagnoses.length) {
+    lines.push("III. CHẨN ĐOÁN NHẬP VIỆN:");
+    pt.diagnoses.forEach((d, i) => lines.push(`  ${i + 1}. ${formatDiagnosisLineText(d)}`));
+  }
+  return lines.join("\n");
 }
 
 function copyMedicalRecordSummary() {
- const pt = getCurrentPatient();
- if (!pt) return;
- copyTextToClipboard(buildCoherentMedicalRecordText(pt), "Đã sao chép tóm tắt bệnh án!");
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  copyTextToClipboard(buildCoherentMedicalRecordText(pt), "Đã sao chép tóm tắt bệnh án!");
 }
 
 function renderMedicalRecordViewMode(pt) {
- const viewBox = document.getElementById("intakeViewModeContainer");
- if (!viewBox || !pt) return;
- const ccList = (rulePack.chiefComplaints || []).filter(cc => (pt.chief_complaints || []).includes(cc.code)).map(c => c.label);
- if (pt.custom_chief_complaint) ccList.push(pt.custom_chief_complaint);
- const ccSummary = ccList.length ? ccList.join(" • ") : "Chưa ghi nhận lý do vào viện";
+  const viewBox = document.getElementById("intakeViewModeContainer");
+  if (!viewBox || !pt) return;
+  const ccList = (rulePack.chiefComplaints || []).filter(cc => (pt.chief_complaints || []).includes(cc.code)).map(c => c.label);
+  if (pt.custom_chief_complaint) ccList.push(pt.custom_chief_complaint);
+  const ccSummary = ccList.length ? ccList.join(" • ") : "Chưa ghi nhận lý do vào viện";
 
- const a7 = pt.cc_7_attributes || {};
- const attrPairs = [
- ["Vị trí", a7.location], ["Hướng lan", a7.radiation], ["Tính chất & Mức độ", a7.character],
- ["Hoàn cảnh khởi phát", a7.onset], ["Thời gian & Tần suất", a7.duration],
- ["Yếu tố tăng / giảm", a7.aggravatingRelieving], ["Triệu chứng kèm theo", a7.associated]
- ].filter(p => p[1] && String(p[1]).trim());
+  const a7 = pt.cc_7_attributes || {};
+  const attrPairs = [
+    ["Vị trí", a7.location], ["Hướng lan", a7.radiation], ["Tính chất & Mức độ", a7.character],
+    ["Hoàn cảnh khởi phát", a7.onset], ["Thời gian & Tần suất", a7.duration],
+    ["Yếu tố tăng / giảm", a7.aggravatingRelieving], ["Triệu chứng kèm theo", a7.associated]
+  ].filter(p => p[1] && String(p[1]).trim());
 
- const fb = ensureFunctionalFields(pt);
- const funcPairs = [
- ["Ăn uống & Nuốt", fb.appetiteText],
- ["Đại tiện & Trung tiện", fb.stoolText],
- ["Tiểu tiện", fb.urineText],
- ["Giấc ngủ & Vận động", fb.sleepText]
- ].filter(p => p[1] && String(p[1]).trim());
+  const fb = ensureFunctionalFields(pt);
+  const funcPairs = [
+    ["Ăn uống & Nuốt", fb.appetiteText],
+    ["Đại tiện & Trung tiện", fb.stoolText],
+    ["Tiểu tiện", fb.urineText],
+    ["Giấc ngủ & Vận động", fb.sleepText]
+  ].filter(p => p[1] && String(p[1]).trim());
 
- const rawHist = [
- ...(pt.history_tags || []).map(ht => ht.label),
- pt.other_history_text
- ].filter(Boolean).join("\n");
- const histHtml = formatHistoryLinesHtml(rawHist);
+  const rawHist = [
+    ...(pt.history_tags || []).map(ht => ht.label),
+    pt.other_history_text
+  ].filter(Boolean).join("\n");
+  const histHtml = formatHistoryLinesHtml(rawHist);
 
- const organsHtml = (rulePack.organSystems || []).map(org => {
- const codes = (pt.organ_exams && pt.organ_exams[org.system]) || [];
- const findingsText = (org.findings || []).filter(f => codes.includes(f.code)).map(f => f.label).join(", ");
- const note = (pt.organ_notes && pt.organ_notes[org.system]) || "";
- const combined = [findingsText, note].filter(Boolean).join("\n").replace(/\n/g, "<br/>");
- return `<div class="mr-view-kv"><div class="mr-view-k">${org.label}:</div><div class="mr-view-v">${combined || `<span class="muted">Chưa ghi nhận</span>`}</div></div>`;
- }).join("");
+  const organsHtml = (rulePack.organSystems || []).map(org => {
+    const codes = (pt.organ_exams && pt.organ_exams[org.system]) || [];
+    const findingsText = (org.findings || []).filter(f => codes.includes(f.code)).map(f => f.label).join(", ");
+    const note = (pt.organ_notes && pt.organ_notes[org.system]) || "";
+    const combined = [findingsText, note].filter(Boolean).join("\n").replace(/\n/g, "<br/>");
+    return `<div class="mr-view-kv"><div class="mr-view-k">${org.label}:</div><div class="mr-view-v">${combined || `<span class="muted">Chưa ghi nhận</span>`}</div></div>`;
+  }).join("");
 
- const dxHtml = (pt.diagnoses && pt.diagnoses.length)
- ? pt.diagnoses.map((dx, i) => `<div style="margin-bottom:4px; font-weight:700;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</div>`).join("")
- : `<div class="muted">Chưa chốt chẩn đoán lúc nhập viện.</div>`;
+  const dxHtml = (pt.diagnoses && pt.diagnoses.length)
+    ? pt.diagnoses.map((dx, i) => `<div style="margin-bottom:4px; font-weight:700;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</div>`).join("")
+    : `<div class="muted">Chưa chốt chẩn đoán lúc nhập viện.</div>`;
 
- viewBox.innerHTML = `
- <div class="mr-view-sheet">
- <div class="mr-view-header">
- <div>
- <div style="font-size:16px; font-weight:800; color:#0b2545;">BỆNH ÁN LÚC NHẬP VIỆN — ${escapeHtml(pt.display_name)} (${pt.age}T • ${pt.sex})</div>
- <div class="muted">Mã HS: <b>${pt.code || pt.id}</b> • Buồng/Giường: <b>${pt.room_bed || "-"}</b> • Ngày vào viện: <b>${pt.admission_date || "-"}</b></div>
- </div>
- </div>
- <div class="mr-view-section">
- <div class="mr-view-sec-title"><span>I. Lý do vào viện &amp; Bệnh sử</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
- <div class="mr-view-kv"><div class="mr-view-k">Lý do vào viện:</div><div class="mr-view-v"><strong>${escapeHtml(ccSummary)}</strong></div></div>
- ${attrPairs.length ? `<div class="mr-view-kv"><div class="mr-view-k">7 thuộc tính:</div><div class="mr-view-v">${attrPairs.map(([k, v]) => `• <b>${k}:</b> ${escapeHtml(v)}`).join(" ; ")}</div></div>` : ""}
- ${pt.detailed_hpi ? `<div class="mr-view-narrative">${escapeHtml(pt.detailed_hpi)}</div>` : ""}
- </div>
- <div class="mr-view-section">
- <div class="mr-view-sec-title"><span>II. Sinh hoạt</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
- ${funcPairs.length ? funcPairs.map(([k, v]) => `<div class="mr-view-kv"><div class="mr-view-k">${k}:</div><div class="mr-view-v">${escapeHtml(v)}</div></div>`).join("") : `<div class="muted">Chưa ghi nhận sinh hoạt.</div>`}
- </div>
- <div class="mr-view-section">
- <div class="mr-view-sec-title"><span>III. Tiền sử bệnh &amp; Điều trị cũ</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
- <div class="mr-view-kv"><div class="mr-view-k">Tiền sử bệnh:</div><div class="mr-view-v">${histHtml || `<span class="muted">Chưa ghi nhận</span>`}</div></div>
- ${pt.prior_treatments_text ? `<div class="mr-view-kv"><div class="mr-view-k">Điều trị cũ:</div><div class="mr-view-v">${escapeHtml(pt.prior_treatments_text)}</div></div>` : ""}
- </div>
- <div class="mr-view-section">
- <div class="mr-view-sec-title"><span>IV. Khám các cơ quan</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
- ${organsHtml}
- </div>
- <div class="mr-view-section">
- <div class="mr-view-sec-title"><span>V. Chẩn đoán lúc nhập viện</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
- ${dxHtml}
- </div>
- </div>
- `;
+  viewBox.innerHTML = `
+    <div class="mr-view-sheet">
+      <div class="mr-view-header">
+        <div>
+          <div style="font-size:16px; font-weight:800; color:#0b2545;">BỆNH ÁN LÚC NHẬP VIỆN — ${escapeHtml(pt.display_name)} (${pt.age}T • ${pt.sex})</div>
+          <div class="muted">Mã HS: <b>${pt.code || pt.id}</b> • Buồng/Giường: <b>${pt.room_bed || "-"}</b> • Ngày vào viện: <b>${pt.admission_date || "-"}</b></div>
+        </div>
+      </div>
+      <div class="mr-view-section">
+        <div class="mr-view-sec-title"><span>I. Lý do vào viện &amp; Bệnh sử</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-kv"><div class="mr-view-k">Lý do vào viện:</div><div class="mr-view-v"><strong>${escapeHtml(ccSummary)}</strong></div></div>
+        ${attrPairs.length ? `<div class="mr-view-kv"><div class="mr-view-k">7 thuộc tính:</div><div class="mr-view-v">${attrPairs.map(([k, v]) => `• <b>${k}:</b> ${escapeHtml(v)}`).join(" ; ")}</div></div>` : ""}
+        ${pt.detailed_hpi ? `<div class="mr-view-narrative">${escapeHtml(pt.detailed_hpi)}</div>` : ""}
+      </div>
+      <div class="mr-view-section">
+        <div class="mr-view-sec-title"><span>II. Sinh hoạt</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        ${funcPairs.length ? funcPairs.map(([k, v]) => `<div class="mr-view-kv"><div class="mr-view-k">${k}:</div><div class="mr-view-v">${escapeHtml(v)}</div></div>`).join("") : `<div class="muted">Chưa ghi nhận sinh hoạt.</div>`}
+      </div>
+      <div class="mr-view-section">
+        <div class="mr-view-sec-title"><span>III. Tiền sử bệnh &amp; Điều trị cũ</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-kv"><div class="mr-view-k">Tiền sử bệnh:</div><div class="mr-view-v">${histHtml || `<span class="muted">Chưa ghi nhận</span>`}</div></div>
+        ${pt.prior_treatments_text ? `<div class="mr-view-kv"><div class="mr-view-k">Điều trị cũ:</div><div class="mr-view-v">${escapeHtml(pt.prior_treatments_text)}</div></div>` : ""}
+      </div>
+      <div class="mr-view-section">
+        <div class="mr-view-sec-title"><span>IV. Khám các cơ quan</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        ${organsHtml}
+      </div>
+      <div class="mr-view-section">
+        <div class="mr-view-sec-title"><span>V. Chẩn đoán lúc nhập viện</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        ${dxHtml}
+      </div>
+    </div>
+  `;
 }
 
 function renderIntakeSection(pt) {
- if (!pt) return;
- const mode = uiState.medicalRecordMode || "view";
- if (document.getElementById("btnQuickSwitchToEdit")) document.getElementById("btnQuickSwitchToEdit").style.display = mode === "view" ? "inline-flex" : "none";
- if (document.getElementById("btnQuickSwitchToView")) document.getElementById("btnQuickSwitchToView").style.display = mode === "edit" ? "inline-flex" : "none";
- if (document.getElementById("intakeViewModeContainer")) document.getElementById("intakeViewModeContainer").style.display = mode === "view" ? "block" : "none";
- if (document.getElementById("intakeEditModeContainer")) document.getElementById("intakeEditModeContainer").style.display = mode === "edit" ? "block" : "none";
+  if (!pt) return;
+  const mode = uiState.medicalRecordMode || "view";
+  if (document.getElementById("btnQuickSwitchToEdit")) document.getElementById("btnQuickSwitchToEdit").style.display = mode === "view" ? "inline-flex" : "none";
+  if (document.getElementById("btnQuickSwitchToView")) document.getElementById("btnQuickSwitchToView").style.display = mode === "edit" ? "inline-flex" : "none";
+  if (document.getElementById("intakeViewModeContainer")) document.getElementById("intakeViewModeContainer").style.display = mode === "view" ? "block" : "none";
+  if (document.getElementById("intakeEditModeContainer")) document.getElementById("intakeEditModeContainer").style.display = mode === "edit" ? "block" : "none";
 
- const existingCcLabels = (rulePack.chiefComplaints || []).filter(cc => (pt.chief_complaints || []).includes(cc.code)).map(c => c.label);
- const combinedCc = [pt.custom_chief_complaint, ...existingCcLabels].filter(Boolean).join(", ");
- document.getElementById("txtCustomChiefComplaint").value = combinedCc;
+  const existingCcLabels = (rulePack.chiefComplaints || []).filter(cc => (pt.chief_complaints || []).includes(cc.code)).map(c => c.label);
+  const combinedCc = [pt.custom_chief_complaint, ...existingCcLabels].filter(Boolean).join(", ");
+  document.getElementById("txtCustomChiefComplaint").value = combinedCc;
 
- const ccAttr = pt.cc_7_attributes || {};
- document.getElementById("ccAttrLoc").value = ccAttr.location || "";
- document.getElementById("ccAttrRad").value = ccAttr.radiation || "";
- document.getElementById("ccAttrChar").value = ccAttr.character || "";
- document.getElementById("ccAttrOnset").value = ccAttr.onset || "";
- document.getElementById("ccAttrDur").value = ccAttr.duration || "";
- document.getElementById("ccAttrAgg").value = ccAttr.aggravatingRelieving || "";
- document.getElementById("ccAttrAssoc").value = ccAttr.associated || "";
- document.getElementById("txtDetailedHpi").value = pt.detailed_hpi || "";
+  const ccAttr = pt.cc_7_attributes || {};
+  document.getElementById("ccAttrLoc").value = ccAttr.location || "";
+  document.getElementById("ccAttrRad").value = ccAttr.radiation || "";
+  document.getElementById("ccAttrChar").value = ccAttr.character || "";
+  document.getElementById("ccAttrOnset").value = ccAttr.onset || "";
+  document.getElementById("ccAttrDur").value = ccAttr.duration || "";
+  document.getElementById("ccAttrAgg").value = ccAttr.aggravatingRelieving || "";
+  document.getElementById("ccAttrAssoc").value = ccAttr.associated || "";
+  document.getElementById("txtDetailedHpi").value = pt.detailed_hpi || "";
 
- const symList = document.getElementById("symptoms7List");
- if (symList) {
- symList.innerHTML = (!pt.symptoms_7 || pt.symptoms_7.length === 0)
- ? `<div class="muted">Chưa có triệu chứng phụ nào được thêm.</div>`
- : pt.symptoms_7.map((s, idx) => `
- <div class="prob-item">
- <div class="prob-top">
- <strong>${escapeHtml(s.name)}</strong>
- <div style="display:flex; gap:5px;">
- <button class="btn-xs" onclick="openEditSymptom7Modal(${idx})">Sửa</button>
- <button class="btn-xs" onclick="removeSymptom7(${idx})">Xóa</button>
- </div>
- </div>
- <div class="muted" style="margin-top:4px;">Vị trí: ${escapeHtml(s.location || "-")} | Tính chất: ${escapeHtml(s.character || "-")} | Thời gian: ${escapeHtml(s.duration || "-")}</div>
- </div>
- `).join("");
- }
+  const symList = document.getElementById("symptoms7List");
+  if (symList) {
+    symList.innerHTML = (!pt.symptoms_7 || pt.symptoms_7.length === 0)
+      ? `<div class="muted">Chưa có triệu chứng phụ nào được thêm.</div>`
+      : pt.symptoms_7.map((s, idx) => `
+          <div class="prob-item">
+            <div class="prob-top">
+              <strong>${escapeHtml(s.name)}</strong>
+              <div style="display:flex; gap:5px;">
+                <button class="btn-xs" onclick="openEditSymptom7Modal(${idx})">Sửa</button>
+                <button class="btn-xs" onclick="removeSymptom7(${idx})">Xóa</button>
+              </div>
+            </div>
+            <div class="muted" style="margin-top:4px;">Vị trí: ${escapeHtml(s.location || "-")} | Tính chất: ${escapeHtml(s.character || "-")} | Thời gian: ${escapeHtml(s.duration || "-")}</div>
+          </div>
+        `).join("");
+  }
 
- renderFunctionalItemsEditor(pt);
+  renderFunctionalItemsEditor(pt);
 
- const legacyHistTags = (pt.history_tags || []).map(t => t.label);
- const rawCombinedHist = [pt.other_history_text, ...legacyHistTags.filter(l => !(pt.other_history_text || "").includes(l))]
- .filter(Boolean)
- .join("\n");
- const normalizedHistLines = rawCombinedHist
- .split(/\r?\n|;\s*(?=[A-ZÀ-Ỹa-zà-ỹ0-9-])/)
- .map(s => s.trim())
- .filter(Boolean)
- .join("\n");
- document.getElementById("txtOtherHistory").value = normalizedHistLines;
- document.getElementById("txtPriorTreatments").value = pt.prior_treatments_text || "";
- renderHistoryDynamicFieldsBox(uiState.activeHistorySchema);
- renderHistoryItemsList(pt);
+  const legacyHistTags = (pt.history_tags || []).map(t => t.label);
+  const rawCombinedHist = [pt.other_history_text, ...legacyHistTags.filter(l => !(pt.other_history_text || "").includes(l))]
+    .filter(Boolean)
+    .join("\n");
+  const normalizedHistLines = rawCombinedHist
+    .split(/\r?\n|;\s*(?=[A-ZÀ-Ỹa-zà-ỹ0-9-])/)
+    .map(s => s.trim())
+    .filter(Boolean)
+    .join("\n");
+  document.getElementById("txtOtherHistory").value = normalizedHistLines;
+  document.getElementById("txtPriorTreatments").value = pt.prior_treatments_text || "";
+  renderHistoryDynamicFieldsBox(uiState.activeHistorySchema);
+  renderHistoryItemsList(pt);
 
- const organContainer = document.getElementById("organExamContainer");
- pt.organ_notes = pt.organ_notes || {};
- if (organContainer) {
- organContainer.innerHTML = `<div class="grid-2">` + (rulePack.organSystems || []).map(org => {
- const displayVal = getOrganDetailTextForPatient(pt, org);
- return `
- <div class="prob-item" style="background:#fff; margin-bottom:0;">
- <label style="color:#0b2545; font-size:14px;">Khám ${org.label}</label>
- <form onsubmit="event.preventDefault(); handleOrganQuickSubmit('intake', '${org.system}'); return false;" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
- <div class="ac-wrap" style="flex:1; min-width:0;">
- <input type="text" id="organQuick_${org.system}" data-sug-ctx="organ_intake_${org.system}" enterkeyhint="done"
- placeholder="Nhập tự do hoặc chọn gợi ý rồi ấn Enter..."
- onfocus="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
- oninput="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
- onkeydown="handleOrganQuickKeydown(event, 'intake', '${org.system}')" />
- </div>
+  const organContainer = document.getElementById("organExamContainer");
+  pt.organ_notes = pt.organ_notes || {};
+  if (organContainer) {
+    organContainer.innerHTML = `<div class="grid-2">` + (rulePack.organSystems || []).map(org => {
+      const displayVal = getOrganDetailTextForPatient(pt, org);
+      return `
+        <div class="prob-item" style="background:#fff; margin-bottom:0;">
+          <label style="color:#0b2545; font-size:14px;">Khám ${org.label}</label>
+          <form onsubmit="event.preventDefault(); handleOrganQuickSubmit('intake', '${org.system}'); return false;" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+            <div class="ac-wrap" style="flex:1; min-width:0;">
+              <input type="text" id="organQuick_${org.system}" data-sug-ctx="organ_intake_${org.system}" enterkeyhint="done"
+                placeholder="Nhập tự do hoặc chọn gợi ý rồi ấn Enter..."
+                onfocus="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
+                oninput="openFocusAc('organQuick_${org.system}', 'organ_intake_${org.system}')"
+                onkeydown="handleOrganQuickKeydown(event, 'intake', '${org.system}')" />
+            </div>
 
- </form>
- <textarea id="organNote_${org.system}" style="min-height:66px;" placeholder="Nhập kết quả khám ${org.label.toLowerCase()}...">${escapeHtml(displayVal)}</textarea>
- </div>
- `;
- }).join("") + `</div>`;
- }
+          </form>
+          <textarea id="organNote_${org.system}" style="min-height:66px;" placeholder="Nhập kết quả khám ${org.label.toLowerCase()}...">${escapeHtml(displayVal)}</textarea>
+        </div>
+      `;
+    }).join("") + `</div>`;
+  }
 
- renderPressureUlcerBlock(pt);
- renderDynamicSchemaFields("intakeDxDynamicFieldsBox", uiState.activeIntakeDxSchema, "intakeDxField");
+  renderPressureUlcerBlock(pt);
+  renderDynamicSchemaFields("intakeDxDynamicFieldsBox", uiState.activeIntakeDxSchema, "intakeDxField");
 
- const selDxContainer = document.getElementById("selectedDxContainer");
- if (selDxContainer) {
- if (!pt.diagnoses || pt.diagnoses.length === 0) {
- selDxContainer.innerHTML = `<div class="muted">Chưa có chẩn đoán lúc nhập viện. Nhập vào ô phía trên và bấm <b>+ Thêm</b>.</div>`;
- } else {
- selDxContainer.innerHTML = `
- <div id="intakeDxSortableList" class="dx-line-list">
- ${pt.diagnoses.map((dx, idx) => `
- <div class="dx-line-item" data-dx-idx="${idx}">
- <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
- <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
- <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${idx + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</span>
- </div>
- <div style="display:flex; gap:4px; flex-shrink:0;">
- <button type="button" class="btn-xs" onclick="openEditDiagnosisLineModal('intake', ${idx})">✎</button>
- <button type="button" class="btn-xs btn-danger" onclick="removeDiagnosis(${idx})">×</button>
- </div>
- </div>
- `).join("")}
- </div>
- `;
- bindDiagnosisReorderHandlers(
- document.getElementById("intakeDxSortableList"),
- () => pt.diagnoses,
- () => { saveDb(pt.id); renderIntakeSection(pt); renderWardList(); }
- );
- }
- }
+  const selDxContainer = document.getElementById("selectedDxContainer");
+  if (selDxContainer) {
+    if (!pt.diagnoses || pt.diagnoses.length === 0) {
+      selDxContainer.innerHTML = `<div class="muted">Chưa có chẩn đoán lúc nhập viện. Nhập vào ô phía trên và bấm <b>+ Thêm</b>.</div>`;
+    } else {
+      selDxContainer.innerHTML = `
+        <div id="intakeDxSortableList" class="dx-line-list">
+          ${pt.diagnoses.map((dx, idx) => `
+            <div class="dx-line-item" data-dx-idx="${idx}">
+              <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
+                <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${idx + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</span>
+              </div>
+              <div style="display:flex; gap:4px; flex-shrink:0;">
+                <button type="button" class="btn-xs" onclick="openEditDiagnosisLineModal('intake', ${idx})">✎</button>
+                <button type="button" class="btn-xs btn-danger" onclick="removeDiagnosis(${idx})">×</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      bindDiagnosisReorderHandlers(
+        document.getElementById("intakeDxSortableList"),
+        () => pt.diagnoses,
+        () => { saveDb(pt.id); renderIntakeSection(pt); renderWardList(); }
+      );
+    }
+  }
 
- renderMedicalRecordViewMode(pt);
+  renderMedicalRecordViewMode(pt);
 }
 
 function addIntakeSingleDiagnosis() {
- const pt = getCurrentPatient();
- if (!pt) return;
- const inp = document.getElementById("intakeSingleDxInput");
- const baseLabel = (inp?.value || "").trim();
- if (!baseLabel) return alert("Vui lòng nhập nội dung chẩn đoán trước khi bấm Thêm.");
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const inp = document.getElementById("intakeSingleDxInput");
+  const baseLabel = (inp?.value || "").trim();
+  if (!baseLabel) return alert("Vui lòng nhập nội dung chẩn đoán trước khi bấm Thêm.");
 
- const schema = uiState.activeIntakeDxSchema || findMatchingSchemaByLabel(rulePack.diagnosisRules, baseLabel);
- const subDetails = schema ? collectDynamicSchemaSummary(schema, "intakeDxField") : "";
- const finalLabel = subDetails ? `${baseLabel} (${subDetails})` : baseLabel;
+  const schema = uiState.activeIntakeDxSchema || findMatchingSchemaByLabel(rulePack.diagnosisRules, baseLabel);
+  const subDetails = schema ? collectDynamicSchemaSummary(schema, "intakeDxField") : "";
+  const finalLabel = subDetails ? `${baseLabel} (${subDetails})` : baseLabel;
 
- pushUndoSnapshot();
- pt.diagnoses = pt.diagnoses || [];
- const dxCode = (schema && schema.dxCode) || ("DX_" + Date.now());
- const newDx = { dxCode, label: finalLabel, description: "" };
- pt.diagnoses.push(newDx);
+  pushUndoSnapshot();
+  pt.diagnoses = pt.diagnoses || [];
+  const dxCode = (schema && schema.dxCode) || ("DX_" + Date.now());
+  const newDx = { dxCode, label: finalLabel, description: "" };
+  pt.diagnoses.push(newDx);
 
- ensureCurrentDiagnoses(pt);
- pt.current_diagnoses.push({ ...newDx });
+  ensureCurrentDiagnoses(pt);
+  pt.current_diagnoses.push({ ...newDx });
 
- inp.value = "";
- uiState.activeIntakeDxSchema = null;
- document.getElementById("intakeDxDynamicFieldsBox").innerHTML = "";
- hideMobileKeyboard(inp);
- saveDb(pt.id);
- renderIntakeSection(pt);
- renderWardList();
- enhanceAllInputsWithClearAndSuggest();
- showToast("Đã thêm & lưu chẩn đoán lúc nhập viện");
+  inp.value = "";
+  uiState.activeIntakeDxSchema = null;
+  document.getElementById("intakeDxDynamicFieldsBox").innerHTML = "";
+  hideMobileKeyboard(inp);
+  saveDb(pt.id);
+  renderIntakeSection(pt);
+  renderWardList();
+  enhanceAllInputsWithClearAndSuggest();
+  showToast("Đã thêm & lưu chẩn đoán lúc nhập viện");
 }
 
 function removeDiagnosis(idx) {
- const pt = getCurrentPatient();
- const dx = pt.diagnoses[idx];
- if (!dx) return;
- askConfirm("Gỡ chẩn đoán", `Gỡ chẩn đoán "${formatDiagnosisLineText(dx)}"?`, () => {
- pushUndoSnapshot();
- pt.diagnoses.splice(idx, 1);
- saveDb(pt.id);
- renderIntakeSection(pt);
- renderWardList();
- enhanceAllInputsWithClearAndSuggest();
- }, true);
+  const pt = getCurrentPatient();
+  const dx = pt.diagnoses[idx];
+  if (!dx) return;
+  askConfirm("Gỡ chẩn đoán", `Gỡ chẩn đoán "${formatDiagnosisLineText(dx)}"?`, () => {
+    pushUndoSnapshot();
+    pt.diagnoses.splice(idx, 1);
+    saveDb(pt.id);
+    renderIntakeSection(pt);
+    renderWardList();
+    enhanceAllInputsWithClearAndSuggest();
+  }, true);
 }
 
 function openEditDiagnosisLineModal(listType, idx) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const arr = listType === "intake" ? (pt.diagnoses || []) : ensureCurrentDiagnoses(pt);
- const dx = arr[idx];
- if (!dx) return;
- const modal = document.getElementById("modalContent");
- modal.style.maxWidth = "640px";
- modal.style.width = "94%";
- modal.innerHTML = `
- <div class="modal-header"><strong style="font-size:16px;">Sửa chẩn đoán</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
- <label style="font-size:14px; margin-bottom:6px;">Nội dung chẩn đoán</label>
- <textarea id="edtDxLineInput" rows="5" style="width:100%; min-height:125px; font-size:15.5px; line-height:1.55; padding:10px 12px; resize:vertical;">${formatDiagnosisLineText(dx)}</textarea>
- <div style="margin-top:12px;"><button type="button" class="btn-primary" style="width:100%; padding:10px; font-size:15px;" onclick="saveEditedDiagnosisLine('${listType}', ${idx})">Lưu thay đổi</button></div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
- const ta = document.getElementById("edtDxLineInput");
- if (ta) {
- ta.focus();
- ta.setSelectionRange(ta.value.length, ta.value.length);
- }
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const arr = listType === "intake" ? (pt.diagnoses || []) : ensureCurrentDiagnoses(pt);
+  const dx = arr[idx];
+  if (!dx) return;
+  const modal = document.getElementById("modalContent");
+  modal.style.maxWidth = "640px";
+  modal.style.width = "94%";
+  modal.innerHTML = `
+    <div class="modal-header"><strong style="font-size:16px;">Sửa chẩn đoán</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
+    <label style="font-size:14px; margin-bottom:6px;">Nội dung chẩn đoán</label>
+    <textarea id="edtDxLineInput" rows="5" style="width:100%; min-height:125px; font-size:15.5px; line-height:1.55; padding:10px 12px; resize:vertical;">${formatDiagnosisLineText(dx)}</textarea>
+    <div style="margin-top:12px;"><button type="button" class="btn-primary" style="width:100%; padding:10px; font-size:15px;" onclick="saveEditedDiagnosisLine('${listType}', ${idx})">Lưu thay đổi</button></div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  const ta = document.getElementById("edtDxLineInput");
+  if (ta) {
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
 }
 
 function saveEditedDiagnosisLine(listType, idx) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const arr = listType === "intake" ? (pt.diagnoses || []) : ensureCurrentDiagnoses(pt);
- const dx = arr[idx];
- const val = (document.getElementById("edtDxLineInput")?.value || "").trim();
- if (!dx || !val) return;
- pushUndoSnapshot();
- dx.label = val;
- dx.description = "";
- saveDb(pt.id);
- closeModal();
- renderWardList();
- renderPatientWorkspace();
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const arr = listType === "intake" ? (pt.diagnoses || []) : ensureCurrentDiagnoses(pt);
+  const dx = arr[idx];
+  const val = (document.getElementById("edtDxLineInput")?.value || "").trim();
+  if (!dx || !val) return;
+  pushUndoSnapshot();
+  dx.label = val;
+  dx.description = "";
+  saveDb(pt.id);
+  closeModal();
+  renderWardList();
+  renderPatientWorkspace();
 }
 
 function saveChiefComplaintDetails() {
- const pt = getCurrentPatient();
- if (!pt) return;
- pushUndoSnapshot();
- pt.chief_complaints = [];
- pt.custom_chief_complaint = (document.getElementById("txtCustomChiefComplaint")?.value || "").trim();
- pt.cc_7_attributes = {
- location: (document.getElementById("ccAttrLoc")?.value || "").trim(),
- radiation: (document.getElementById("ccAttrRad")?.value || "").trim(),
- character: (document.getElementById("ccAttrChar")?.value || "").trim(),
- onset: (document.getElementById("ccAttrOnset")?.value || "").trim(),
- duration: (document.getElementById("ccAttrDur")?.value || "").trim(),
- aggravatingRelieving: (document.getElementById("ccAttrAgg")?.value || "").trim(),
- associated: (document.getElementById("ccAttrAssoc")?.value || "").trim()
- };
- pt.detailed_hpi = (document.getElementById("txtDetailedHpi")?.value || "").trim();
- saveDb(pt.id);
- renderMedicalRecordViewMode(pt);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pushUndoSnapshot();
+  pt.chief_complaints = [];
+  pt.custom_chief_complaint = (document.getElementById("txtCustomChiefComplaint")?.value || "").trim();
+  pt.cc_7_attributes = {
+    location: (document.getElementById("ccAttrLoc")?.value || "").trim(),
+    radiation: (document.getElementById("ccAttrRad")?.value || "").trim(),
+    character: (document.getElementById("ccAttrChar")?.value || "").trim(),
+    onset: (document.getElementById("ccAttrOnset")?.value || "").trim(),
+    duration: (document.getElementById("ccAttrDur")?.value || "").trim(),
+    aggravatingRelieving: (document.getElementById("ccAttrAgg")?.value || "").trim(),
+    associated: (document.getElementById("ccAttrAssoc")?.value || "").trim()
+  };
+  pt.detailed_hpi = (document.getElementById("txtDetailedHpi")?.value || "").trim();
+  saveDb(pt.id);
+  renderMedicalRecordViewMode(pt);
 }
 
 function saveOtherHistoryAndTreatments() {
- const pt = getCurrentPatient();
- if (!pt) return;
- pushUndoSnapshot();
- pt.history_tags = [];
- pt.other_history_text = (document.getElementById("txtOtherHistory")?.value || "").trim();
- pt.prior_treatments_text = (document.getElementById("txtPriorTreatments")?.value || "").trim();
- saveDb(pt.id);
- renderMedicalRecordViewMode(pt);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pushUndoSnapshot();
+  pt.history_tags = [];
+  pt.other_history_text = (document.getElementById("txtOtherHistory")?.value || "").trim();
+  pt.prior_treatments_text = (document.getElementById("txtPriorTreatments")?.value || "").trim();
+  saveDb(pt.id);
+  renderMedicalRecordViewMode(pt);
 }
 
 function saveOrganNotes() {
- const pt = getCurrentPatient();
- if (!pt) return;
- pushUndoSnapshot();
- pt.organ_exams = {};
- pt.organ_notes = pt.organ_notes || {};
- (rulePack.organSystems || []).forEach(sys => {
- const el = document.getElementById(`organNote_${sys.system}`);
- if (el) pt.organ_notes[sys.system] = el.value.trim();
- });
- saveDb(pt.id);
- renderMedicalRecordViewMode(pt);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pushUndoSnapshot();
+  pt.organ_exams = {};
+  pt.organ_notes = pt.organ_notes || {};
+  (rulePack.organSystems || []).forEach(sys => {
+    const el = document.getElementById(`organNote_${sys.system}`);
+    if (el) pt.organ_notes[sys.system] = el.value.trim();
+  });
+  saveDb(pt.id);
+  renderMedicalRecordViewMode(pt);
 }
 
 /* Pressure Ulcer */
 function createEmptyPressureUlcerSite() {
- return {
- id: "PU-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
- location: "Vùng cùng cụt", size: "", exudate: "Ít, thanh dịch", odor: "Không mùi",
- surroundingTissue: "Da xung quanh hồng nhạt", infectionRisk: "Thấp"
- };
+  return {
+    id: "PU-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    location: "Vùng cùng cụt", size: "", exudate: "Ít, thanh dịch", odor: "Không mùi",
+    surroundingTissue: "Da xung quanh hồng nhạt", infectionRisk: "Thấp"
+  };
 }
 
 function syncAllPressureUlcerViews(pt) {
- renderPressureUlcerBlock(pt);
- renderRoundPressureUlcerEditor(pt);
- enhanceAllInputsWithClearAndSuggest();
+  renderPressureUlcerBlock(pt);
+  renderRoundPressureUlcerEditor(pt);
+  enhanceAllInputsWithClearAndSuggest();
 }
 
 function onTogglePressureUlcerFlag(checked) {
- const pt = getCurrentPatient();
- if (!pt) return;
- pushUndoSnapshot();
- pt.has_pressure_ulcer = !!checked;
- pt.pressure_ulcers = pt.pressure_ulcers || [];
- if (checked && pt.pressure_ulcers.length === 0) pt.pressure_ulcers.push(createEmptyPressureUlcerSite());
- saveDb(pt.id);
- syncAllPressureUlcerViews(pt);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pushUndoSnapshot();
+  pt.has_pressure_ulcer = !!checked;
+  pt.pressure_ulcers = pt.pressure_ulcers || [];
+  if (checked && pt.pressure_ulcers.length === 0) pt.pressure_ulcers.push(createEmptyPressureUlcerSite());
+  saveDb(pt.id);
+  syncAllPressureUlcerViews(pt);
 }
 
 function addPressureUlcerSite() {
- const pt = getCurrentPatient();
- if (!pt) return;
- pushUndoSnapshot();
- pt.has_pressure_ulcer = true;
- pt.pressure_ulcers = pt.pressure_ulcers || [];
- pt.pressure_ulcers.push(createEmptyPressureUlcerSite());
- saveDb(pt.id);
- syncAllPressureUlcerViews(pt);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pushUndoSnapshot();
+  pt.has_pressure_ulcer = true;
+  pt.pressure_ulcers = pt.pressure_ulcers || [];
+  pt.pressure_ulcers.push(createEmptyPressureUlcerSite());
+  saveDb(pt.id);
+  syncAllPressureUlcerViews(pt);
 }
 
 function removePressureUlcerSite(idx) {
- const pt = getCurrentPatient();
- if (!pt || !pt.pressure_ulcers) return;
- pushUndoSnapshot();
- pt.pressure_ulcers.splice(idx, 1);
- if (pt.pressure_ulcers.length === 0) pt.has_pressure_ulcer = false;
- saveDb(pt.id);
- syncAllPressureUlcerViews(pt);
+  const pt = getCurrentPatient();
+  if (!pt || !pt.pressure_ulcers) return;
+  pushUndoSnapshot();
+  pt.pressure_ulcers.splice(idx, 1);
+  if (pt.pressure_ulcers.length === 0) pt.has_pressure_ulcer = false;
+  saveDb(pt.id);
+  syncAllPressureUlcerViews(pt);
 }
 
 function collectPressureUlcerFormFromDom(prefix = "pu") {
- const cards = document.querySelectorAll(`[data-pu-card="${prefix}"]`);
- const list = [];
- cards.forEach(card => {
- const id = card.dataset.puId || ("PU-" + Date.now());
- const getVal = (field) => {
- const el = card.querySelector(`[data-pu-field="${field}"]`);
- return el ? el.value.trim() : "";
- };
- list.push({
- id,
- location: getVal("location") || "Chưa rõ vị trí",
- size: getVal("size"),
- exudate: getVal("exudate"),
- odor: getVal("odor"),
- surroundingTissue: getVal("surroundingTissue"),
- infectionRisk: getVal("infectionRisk")
- });
- });
- return list;
+  const cards = document.querySelectorAll(`[data-pu-card="${prefix}"]`);
+  const list = [];
+  cards.forEach(card => {
+    const id = card.dataset.puId || ("PU-" + Date.now());
+    const getVal = (field) => {
+      const el = card.querySelector(`[data-pu-field="${field}"]`);
+      return el ? el.value.trim() : "";
+    };
+    list.push({
+      id,
+      location: getVal("location") || "Chưa rõ vị trí",
+      size: getVal("size"),
+      exudate: getVal("exudate"),
+      odor: getVal("odor"),
+      surroundingTissue: getVal("surroundingTissue"),
+      infectionRisk: getVal("infectionRisk")
+    });
+  });
+  return list;
 }
 
 function renderPressureUlcerCardsHtml(sites, prefix = "pu") {
- const locOptions = ["Vùng cùng cụt", "Gót chân phải", "Gót chân trái", "Mấu chuyển phải", "Mấu chuyển trái", "Ụ ngồi", "Vị trí khác"];
- const exudateOptions = ["Không có", "Ít, thanh dịch", "Vừa, dịch đục / huyết thanh", "Nhiều, dịch mủ / hôi"];
- const odorOptions = ["Không mùi", "Hơi có mùi", "Mùi hôi rõ"];
- const tissueOptions = ["Da xung quanh hồng nhạt", "Ban đỏ quanh mép loét", "Phù nề / chai cứng quanh loét", "Hoại tử / bong tróc da xung quanh"];
- const riskOptions = ["Thấp", "Trung bình", "Cao / Có dấu hiệu nhiễm trùng"];
+  const locOptions = ["Vùng cùng cụt", "Gót chân phải", "Gót chân trái", "Mấu chuyển phải", "Mấu chuyển trái", "Ụ ngồi", "Vị trí khác"];
+  const exudateOptions = ["Không có", "Ít, thanh dịch", "Vừa, dịch đục / huyết thanh", "Nhiều, dịch mủ / hôi"];
+  const odorOptions = ["Không mùi", "Hơi có mùi", "Mùi hôi rõ"];
+  const tissueOptions = ["Da xung quanh hồng nhạt", "Ban đỏ quanh mép loét", "Phù nề / chai cứng quanh loét", "Hoại tử / bong tróc da xung quanh"];
+  const riskOptions = ["Thấp", "Trung bình", "Cao / Có dấu hiệu nhiễm trùng"];
 
- return sites.map((site, idx) => `
- <div class="pressure-ulcer-card" data-pu-card="${prefix}" data-pu-id="${site.id}">
- <div class="prob-top" style="margin-bottom:8px;">
- <strong style="color:#991b1b;">Vị trí tổn thương tì đè #${idx + 1}</strong>
- <button type="button" class="btn-xs" onclick="removePressureUlcerSite(${idx})">Xóa vị trí</button>
- </div>
- <div class="grid-2">
- <div>
- <label>Vị trí tổn thương</label>
- <select data-pu-field="location">
- ${locOptions.map(opt => `<option value="${opt}" ${site.location === opt ? "selected" : ""}>${opt}</option>`).join("")}
- </select>
- </div>
- <div>
- <label>Kích thước (dài × rộng × sâu)</label>
- <input type="text" data-pu-field="size" value="${site.size || ""}" placeholder="VD: 3.5 × 2.5 × 0.5 cm" />
- </div>
- <div>
- <label>Dịch tiết</label>
- <select data-pu-field="exudate">
- ${exudateOptions.map(opt => `<option value="${opt}" ${site.exudate === opt ? "selected" : ""}>${opt}</option>`).join("")}
- </select>
- </div>
- <div>
- <label>Mùi</label>
- <select data-pu-field="odor">
- ${odorOptions.map(opt => `<option value="${opt}" ${site.odor === opt ? "selected" : ""}>${opt}</option>`).join("")}
- </select>
- </div>
- <div>
- <label>Mô xung quanh</label>
- <select data-pu-field="surroundingTissue">
- ${tissueOptions.map(opt => `<option value="${opt}" ${site.surroundingTissue === opt ? "selected" : ""}>${opt}</option>`).join("")}
- </select>
- </div>
- <div>
- <label>Nguy cơ nhiễm trùng</label>
- <select data-pu-field="infectionRisk">
- ${riskOptions.map(opt => `<option value="${opt}" ${site.infectionRisk === opt ? "selected" : ""}>${opt}</option>`).join("")}
- </select>
- </div>
- </div>
- </div>
- `).join("");
+  return sites.map((site, idx) => `
+    <div class="pressure-ulcer-card" data-pu-card="${prefix}" data-pu-id="${site.id}">
+      <div class="prob-top" style="margin-bottom:8px;">
+        <strong style="color:#991b1b;">Vị trí tổn thương tì đè #${idx + 1}</strong>
+        <button type="button" class="btn-xs" onclick="removePressureUlcerSite(${idx})">Xóa vị trí</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>Vị trí tổn thương</label>
+          <select data-pu-field="location">
+            ${locOptions.map(opt => `<option value="${opt}" ${site.location === opt ? "selected" : ""}>${opt}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label>Kích thước (dài × rộng × sâu)</label>
+          <input type="text" data-pu-field="size" value="${site.size || ""}" placeholder="VD: 3.5 × 2.5 × 0.5 cm" />
+        </div>
+        <div>
+          <label>Dịch tiết</label>
+          <select data-pu-field="exudate">
+            ${exudateOptions.map(opt => `<option value="${opt}" ${site.exudate === opt ? "selected" : ""}>${opt}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label>Mùi</label>
+          <select data-pu-field="odor">
+            ${odorOptions.map(opt => `<option value="${opt}" ${site.odor === opt ? "selected" : ""}>${opt}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label>Mô xung quanh</label>
+          <select data-pu-field="surroundingTissue">
+            ${tissueOptions.map(opt => `<option value="${opt}" ${site.surroundingTissue === opt ? "selected" : ""}>${opt}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label>Nguy cơ nhiễm trùng</label>
+          <select data-pu-field="infectionRisk">
+            ${riskOptions.map(opt => `<option value="${opt}" ${site.infectionRisk === opt ? "selected" : ""}>${opt}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+    </div>
+  `).join("");
 }
 
 function renderPressureUlcerBlock(pt) {
- const chk = document.getElementById("chkHasPressureUlcer");
- const panel = document.getElementById("pressureUlcerAssessmentPanel");
- const hdrActions = document.getElementById("puHeaderActions");
- if (!chk || !panel) return;
- const hasPu = !!pt.has_pressure_ulcer;
- chk.checked = hasPu;
- if (hdrActions) hdrActions.style.display = hasPu ? "flex" : "none";
- if (!hasPu) {
- panel.style.display = "none";
- panel.innerHTML = "";
- return;
- }
- pt.pressure_ulcers = (pt.pressure_ulcers || []).map(s => { const { imageDataUrl, ...rest } = s || {}; return rest; });
- if (pt.pressure_ulcers.length === 0) pt.pressure_ulcers.push(createEmptyPressureUlcerSite());
- panel.style.display = "block";
- panel.innerHTML = renderPressureUlcerCardsHtml(pt.pressure_ulcers, "intake_pu");
+  const chk = document.getElementById("chkHasPressureUlcer");
+  const panel = document.getElementById("pressureUlcerAssessmentPanel");
+  const hdrActions = document.getElementById("puHeaderActions");
+  if (!chk || !panel) return;
+  const hasPu = !!pt.has_pressure_ulcer;
+  chk.checked = hasPu;
+  if (hdrActions) hdrActions.style.display = hasPu ? "flex" : "none";
+  if (!hasPu) {
+    panel.style.display = "none";
+    panel.innerHTML = "";
+    return;
+  }
+  pt.pressure_ulcers = (pt.pressure_ulcers || []).map(s => { const { imageDataUrl, ...rest } = s || {}; return rest; });
+  if (pt.pressure_ulcers.length === 0) pt.pressure_ulcers.push(createEmptyPressureUlcerSite());
+  panel.style.display = "block";
+  panel.innerHTML = renderPressureUlcerCardsHtml(pt.pressure_ulcers, "intake_pu");
 }
 
 function savePressureUlcerAssessment(jumpToRound = false) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const isFromRound = !!document.querySelector('[data-pu-card="rnd_pu"]');
- const prefix = isFromRound ? "rnd_pu" : "intake_pu";
- const collected = collectPressureUlcerFormFromDom(prefix);
- const confirmMsg = isFromRound
- ? `Lưu ${collected.length} vị trí tổn thương tì đè trong phiếu đi buồng (không ghi đè bệnh án lúc nhập viện)?`
- : `Lưu ${collected.length} vị trí tổn thương tì đè vào bệnh án?`;
- askConfirm("Lưu đánh giá tổn thương tì đè", confirmMsg, () => {
- pushUndoSnapshot();
- if (isFromRound) {
- const rs = ensureRoundState(pt);
- rs.pressureUlcersSnapshot = collected;
- } else {
- pt.has_pressure_ulcer = collected.length > 0;
- pt.pressure_ulcers = collected;
- }
- saveDb(pt.id);
- syncAllPressureUlcerViews(pt);
- if (jumpToRound) switchDetailSection("round");
- });
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const isFromRound = !!document.querySelector('[data-pu-card="rnd_pu"]');
+  const prefix = isFromRound ? "rnd_pu" : "intake_pu";
+  const collected = collectPressureUlcerFormFromDom(prefix);
+  const confirmMsg = isFromRound
+    ? `Lưu ${collected.length} vị trí tổn thương tì đè trong phiếu đi buồng (không ghi đè bệnh án lúc nhập viện)?`
+    : `Lưu ${collected.length} vị trí tổn thương tì đè vào bệnh án?`;
+  askConfirm("Lưu đánh giá tổn thương tì đè", confirmMsg, () => {
+    pushUndoSnapshot();
+    if (isFromRound) {
+      const rs = ensureRoundState(pt);
+      rs.pressureUlcersSnapshot = collected;
+    } else {
+      pt.has_pressure_ulcer = collected.length > 0;
+      pt.pressure_ulcers = collected;
+    }
+    saveDb(pt.id);
+    syncAllPressureUlcerViews(pt);
+    if (jumpToRound) switchDetailSection("round");
+  });
 }
 
 function renderRoundPressureUlcerEditor(pt) {
- const box = document.getElementById("roundPressureUlcerSummaryBox");
- if (!box) return;
- if (!pt.has_pressure_ulcer || !pt.pressure_ulcers || pt.pressure_ulcers.length === 0) {
- box.innerHTML = `
- <div class="prob-top">
- <span class="muted">Không có tổn thương tì đè đang theo dõi.</span>
- <button type="button" class="btn-xs" onclick="onTogglePressureUlcerFlag(true); switchDetailSection('intake');">+ Thêm tổn thương tì đè</button>
- </div>
- `;
- return;
- }
- box.innerHTML = `
- <div class="prob-top" style="margin-bottom:6px;">
- <strong style="color:#991b1b;">Tổn thương tì đè (${pt.pressure_ulcers.length} vị trí — đồng bộ trực tiếp với Bệnh án)</strong>
- <div style="display:flex; gap:6px;">
- <button type="button" class="btn-xs" onclick="addPressureUlcerSite()">+ Thêm vị trí</button>
- <button type="button" class="btn-xs btn-primary" onclick="savePressureUlcerAssessment(false)">Lưu tì đè</button>
- </div>
- </div>
- ${renderPressureUlcerCardsHtml(pt.pressure_ulcers, "rnd_pu")}
- `;
+  const box = document.getElementById("roundPressureUlcerSummaryBox");
+  if (!box) return;
+  if (!pt.has_pressure_ulcer || !pt.pressure_ulcers || pt.pressure_ulcers.length === 0) {
+    box.innerHTML = `
+      <div class="prob-top">
+        <span class="muted">Không có tổn thương tì đè đang theo dõi.</span>
+        <button type="button" class="btn-xs" onclick="onTogglePressureUlcerFlag(true); switchDetailSection('intake');">+ Thêm tổn thương tì đè</button>
+      </div>
+    `;
+    return;
+  }
+  box.innerHTML = `
+    <div class="prob-top" style="margin-bottom:6px;">
+      <strong style="color:#991b1b;">Tổn thương tì đè (${pt.pressure_ulcers.length} vị trí — đồng bộ trực tiếp với Bệnh án)</strong>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn-xs" onclick="addPressureUlcerSite()">+ Thêm vị trí</button>
+        <button type="button" class="btn-xs btn-primary" onclick="savePressureUlcerAssessment(false)">Lưu tì đè</button>
+      </div>
+    </div>
+    ${renderPressureUlcerCardsHtml(pt.pressure_ulcers, "rnd_pu")}
+  `;
 }
 
 /* Secondary Symptoms Modal */
 function openSymptom7Modal(isEdit = false, editIdx = -1) {
- const pt = getCurrentPatient();
- const existing = (isEdit && pt && pt.symptoms_7 && pt.symptoms_7[editIdx]) ? pt.symptoms_7[editIdx] : null;
- const modal = document.getElementById("modalContent");
- modal.innerHTML = `
- <div class="modal-header">
- <strong>${isEdit ? "Sửa triệu chứng phụ" : "Thêm triệu chứng phụ"}</strong>
- <button class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- <label>Tên triệu chứng phụ</label>
- <input type="text" id="s7Name" value="${existing?.name || ""}" placeholder="VD: Ho khan, Chóng mặt, Buồn nôn..." />
- <div class="grid-2" style="margin-top:8px;">
- <div><label>1. Vị trí</label><input type="text" id="s7Loc" value="${existing?.location || ""}" /></div>
- <div><label>2. Hướng lan</label><input type="text" id="s7Rad" value="${existing?.radiation || ""}" /></div>
- <div><label>3. Tính chất &amp; Mức độ</label><input type="text" id="s7Char" value="${existing?.character || ""}" /></div>
- <div><label>4. Hoàn cảnh khởi phát</label><input type="text" id="s7Onset" value="${existing?.onset || ""}" /></div>
- <div><label>5. Thời gian &amp; Tần suất</label><input type="text" id="s7Dur" value="${existing?.duration || ""}" /></div>
- <div><label>6. Yếu tố tăng/giảm</label><input type="text" id="s7Agg" value="${existing?.aggravating || ""}" /></div>
- </div>
- <div style="margin-top:8px;"><label>7. Triệu chứng đi kèm / Ghi chú</label><input type="text" id="s7Assoc" value="${existing?.associated || ""}" /></div>
- <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveSymptom7(${isEdit}, ${editIdx})">${isEdit ? "Cập nhật triệu chứng" : "Lưu triệu chứng phụ"}</button></div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
- enhanceAllInputsWithClearAndSuggest(modal);
+  const pt = getCurrentPatient();
+  const existing = (isEdit && pt && pt.symptoms_7 && pt.symptoms_7[editIdx]) ? pt.symptoms_7[editIdx] : null;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>${isEdit ? "Sửa triệu chứng phụ" : "Thêm triệu chứng phụ"}</strong>
+      <button class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <label>Tên triệu chứng phụ</label>
+    <input type="text" id="s7Name" value="${existing?.name || ""}" placeholder="VD: Ho khan, Chóng mặt, Buồn nôn..." />
+    <div class="grid-2" style="margin-top:8px;">
+      <div><label>1. Vị trí</label><input type="text" id="s7Loc" value="${existing?.location || ""}" /></div>
+      <div><label>2. Hướng lan</label><input type="text" id="s7Rad" value="${existing?.radiation || ""}" /></div>
+      <div><label>3. Tính chất &amp; Mức độ</label><input type="text" id="s7Char" value="${existing?.character || ""}" /></div>
+      <div><label>4. Hoàn cảnh khởi phát</label><input type="text" id="s7Onset" value="${existing?.onset || ""}" /></div>
+      <div><label>5. Thời gian &amp; Tần suất</label><input type="text" id="s7Dur" value="${existing?.duration || ""}" /></div>
+      <div><label>6. Yếu tố tăng/giảm</label><input type="text" id="s7Agg" value="${existing?.aggravating || ""}" /></div>
+    </div>
+    <div style="margin-top:8px;"><label>7. Triệu chứng đi kèm / Ghi chú</label><input type="text" id="s7Assoc" value="${existing?.associated || ""}" /></div>
+    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveSymptom7(${isEdit}, ${editIdx})">${isEdit ? "Cập nhật triệu chứng" : "Lưu triệu chứng phụ"}</button></div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
 }
 
 function openEditSymptom7Modal(idx) {
- openSymptom7Modal(true, idx);
+  openSymptom7Modal(true, idx);
 }
 
 function saveSymptom7(isEdit = false, editIdx = -1) {
- const name = document.getElementById("s7Name").value.trim();
- if (!name) return alert("Nhập tên triệu chứng phụ.");
- const pt = getCurrentPatient();
- pushUndoSnapshot();
- pt.symptoms_7 = pt.symptoms_7 || [];
- const item = {
- name,
- location: document.getElementById("s7Loc").value.trim(),
- radiation: document.getElementById("s7Rad").value.trim(),
- character: document.getElementById("s7Char").value.trim(),
- onset: document.getElementById("s7Onset").value.trim(),
- duration: document.getElementById("s7Dur").value.trim(),
- aggravating: document.getElementById("s7Agg").value.trim(),
- associated: document.getElementById("s7Assoc").value.trim()
- };
- if (isEdit && editIdx >= 0 && pt.symptoms_7[editIdx]) {
- pt.symptoms_7[editIdx] = item;
- } else {
- pt.symptoms_7.push(item);
- }
- saveDb(pt.id);
- closeModal();
- renderIntakeSection(pt);
+  const name = document.getElementById("s7Name").value.trim();
+  if (!name) return alert("Nhập tên triệu chứng phụ.");
+  const pt = getCurrentPatient();
+  pushUndoSnapshot();
+  pt.symptoms_7 = pt.symptoms_7 || [];
+  const item = {
+    name,
+    location: document.getElementById("s7Loc").value.trim(),
+    radiation: document.getElementById("s7Rad").value.trim(),
+    character: document.getElementById("s7Char").value.trim(),
+    onset: document.getElementById("s7Onset").value.trim(),
+    duration: document.getElementById("s7Dur").value.trim(),
+    aggravating: document.getElementById("s7Agg").value.trim(),
+    associated: document.getElementById("s7Assoc").value.trim()
+  };
+  if (isEdit && editIdx >= 0 && pt.symptoms_7[editIdx]) {
+    pt.symptoms_7[editIdx] = item;
+  } else {
+    pt.symptoms_7.push(item);
+  }
+  saveDb(pt.id);
+  closeModal();
+  renderIntakeSection(pt);
 }
 
 function removeSymptom7(idx) {
- const pt = getCurrentPatient();
- const item = pt.symptoms_7[idx];
- if (!item) return;
- askConfirm("Xóa triệu chứng phụ", `Xóa triệu chứng phụ "${item.name}"?`, () => {
- pushUndoSnapshot();
- pt.symptoms_7.splice(idx, 1);
- saveDb(pt.id);
- renderIntakeSection(pt);
- }, true);
+  const pt = getCurrentPatient();
+  const item = pt.symptoms_7[idx];
+  if (!item) return;
+  askConfirm("Xóa triệu chứng phụ", `Xóa triệu chứng phụ "${item.name}"?`, () => {
+    pushUndoSnapshot();
+    pt.symptoms_7.splice(idx, 1);
+    saveDb(pt.id);
+    renderIntakeSection(pt);
+  }, true);
 }
 
 /* ==========================================================================
- 11. SECTION 3: LABS & LONG-PRESS TREND VIEWER
- ========================================================================== */
+   11. SECTION 3: LABS & LONG-PRESS TREND VIEWER
+   ========================================================================== */
 function renderLabsSection(pt) {
- if (!pt) return;
- const sel = document.getElementById("labCatalogSelect");
- if (sel) {
- const prevCode = sel.value;
- sel.innerHTML = (rulePack.labCatalog || []).map(c =>
- `<option value="${c.code}">${c.name} (${c.unit}) — ${c.group}</option>`
- ).join("");
- if (prevCode && (rulePack.labCatalog || []).some(c => c.code === prevCode)) {
- sel.value = prevCode;
- }
- onSelectLabCatalog();
- }
+  if (!pt) return;
+  const sel = document.getElementById("labCatalogSelect");
+  if (sel) {
+    const prevCode = sel.value;
+    sel.innerHTML = (rulePack.labCatalog || []).map(c =>
+      `<option value="${c.code}">${c.name} (${c.unit}) — ${c.group}</option>`
+    ).join("");
+    if (prevCode && (rulePack.labCatalog || []).some(c => c.code === prevCode)) {
+      sel.value = prevCode;
+    }
+    onSelectLabCatalog();
+  }
 
- const dateInp = document.getElementById("labEntryDate");
- if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().slice(0, 10);
+  const dateInp = document.getElementById("labEntryDate");
+  if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().slice(0, 10);
 
- const pool = document.getElementById("labMultiSelectPool");
- if (pool) {
- const availableCodes = Array.from(new Set((pt.lab_results || []).map(r => r.code)));
- if (availableCodes.length === 0) {
- pool.innerHTML = `<span class="muted">Chưa có chỉ số CLS nào để so sánh.</span>`;
- } else {
- pool.innerHTML = availableCodes.map(code => {
- const meta = (rulePack.labCatalog || []).find(c => c.code === code);
- const label = meta ? `${meta.name} (${meta.unit})` : code;
- const active = uiState.selectedBatchLabCodes.has(code);
- return `<span class="select-tag ${active ? "selected" : ""}" onclick="uiState.selectedBatchLabCodes.${active ? "delete" : "add"}('${code}'); renderLabsSection(getCurrentPatient());">${label}</span>`;
- }).join("");
- }
- }
+  const pool = document.getElementById("labMultiSelectPool");
+  if (pool) {
+    const availableCodes = Array.from(new Set((pt.lab_results || []).map(r => r.code)));
+    if (availableCodes.length === 0) {
+      pool.innerHTML = `<span class="muted">Chưa có chỉ số CLS nào để so sánh.</span>`;
+    } else {
+      pool.innerHTML = availableCodes.map(code => {
+        const meta = (rulePack.labCatalog || []).find(c => c.code === code);
+        const label = meta ? `${meta.name} (${meta.unit})` : code;
+        const active = uiState.selectedBatchLabCodes.has(code);
+        return `<span class="select-tag ${active ? "selected" : ""}" onclick="uiState.selectedBatchLabCodes.${active ? "delete" : "add"}('${code}'); renderLabsSection(getCurrentPatient());">${label}</span>`;
+      }).join("");
+    }
+  }
 
- const dates = Array.from(new Set((pt.lab_results || []).map(r => r.date).filter(Boolean))).sort().reverse();
- const dateFilter = document.getElementById("labDateFilterSelect");
- if (dateFilter) {
- const curFilterVal = dateFilter.value;
- dateFilter.innerHTML = `<option value="all">Tất cả các ngày (${dates.length} ngày)</option>` +
- dates.map(d => `<option value="${d}">${d}</option>`).join("");
- if (curFilterVal && (curFilterVal === "all" || dates.includes(curFilterVal))) {
- dateFilter.value = curFilterVal;
- }
- renderLabsByDateList(pt, dateFilter.value);
- }
+  const dates = Array.from(new Set((pt.lab_results || []).map(r => r.date).filter(Boolean))).sort().reverse();
+  const dateFilter = document.getElementById("labDateFilterSelect");
+  if (dateFilter) {
+    const curFilterVal = dateFilter.value;
+    dateFilter.innerHTML = `<option value="all">Tất cả các ngày (${dates.length} ngày)</option>` +
+      dates.map(d => `<option value="${d}">${d}</option>`).join("");
+    if (curFilterVal && (curFilterVal === "all" || dates.includes(curFilterVal))) {
+      dateFilter.value = curFilterVal;
+    }
+    renderLabsByDateList(pt, dateFilter.value);
+  }
 }
 
 function openAddLabEntryModal() {
- const pt = getCurrentPatient();
- if (!pt) return;
- const today = new Date().toISOString().slice(0, 10);
- const modal = document.getElementById("modalContent");
- modal.innerHTML = `
- <div class="modal-header">
- <strong>Thêm kết quả Cận lâm sàng — ${escapeHtml(pt.display_name)}</strong>
- <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- <div class="grid-2">
- <div>
- <label>Chọn xét nghiệm / CLS (tự động điền đơn vị)</label>
- <select id="labCatalogSelect" onchange="onSelectLabCatalog()">
- ${(rulePack.labCatalog || []).map(c => `<option value="${c.code}">${c.name} (${c.unit}) — ${c.group}</option>`).join("")}
- </select>
- </div>
- <div>
- <label>Kết quả &amp; Đơn vị (<span id="labSelectedUnitLabel" style="color:var(--primary);"></span>)</label>
- <div style="display:flex; gap:6px; align-items:center;">
- <input type="text" id="labResultValue" placeholder="Nhập trị số hoặc kết quả..."
- onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); addLabEntry(true);}" />
- <span id="labUnitBadge" class="badge badge-primary" style="min-height:42px; display:inline-flex; align-items:center; padding:0 10px; font-size:13px;"></span>
- </div>
- </div>
- <div>
- <label>Ngày thực hiện</label>
- <input type="date" id="labEntryDate" value="${today}" />
- </div>
- <div>
- <label class="chk-row" style="margin-bottom:4px; min-height:20px;">
- <input type="checkbox" id="chkLabIncludeTime" onchange="toggleLabTimeField()" />
- <span>Mở rộng điền giờ lấy mẫu</span>
- </label>
- <div id="labTimeWrapper" style="display:none;">
- <input type="time" id="labEntryTime" />
- </div>
- <div id="labTimeHint" class="muted" style="padding-top:8px;">Mặc định lưu theo ngày (tích ô trên nếu cần ghi giờ).</div>
- </div>
- </div>
- <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
- <button type="button" class="btn-primary" style="flex:1;" onclick="addLabEntry(true)">+ Lưu kết quả CLS</button>
- <button type="button" class="btn-sm" onclick="addLabEntry(false)">Lưu &amp; Nhập tiếp</button>
- </div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
- onSelectLabCatalog();
- enhanceAllInputsWithClearAndSuggest(modal);
- setTimeout(() => document.getElementById("labResultValue")?.focus(), 60);
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Thêm kết quả Cận lâm sàng — ${escapeHtml(pt.display_name)}</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label>Chọn xét nghiệm / CLS (tự động điền đơn vị)</label>
+        <select id="labCatalogSelect" onchange="onSelectLabCatalog()">
+          ${(rulePack.labCatalog || []).map(c => `<option value="${c.code}">${c.name} (${c.unit}) — ${c.group}</option>`).join("")}
+        </select>
+      </div>
+      <div>
+        <label>Kết quả &amp; Đơn vị (<span id="labSelectedUnitLabel" style="color:var(--primary);"></span>)</label>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="text" id="labResultValue" placeholder="Nhập trị số hoặc kết quả..."
+            onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); addLabEntry(true);}" />
+          <span id="labUnitBadge" class="badge badge-primary" style="min-height:42px; display:inline-flex; align-items:center; padding:0 10px; font-size:13px;"></span>
+        </div>
+      </div>
+      <div>
+        <label>Ngày thực hiện</label>
+        <input type="date" id="labEntryDate" value="${today}" />
+      </div>
+      <div>
+        <label class="chk-row" style="margin-bottom:4px; min-height:20px;">
+          <input type="checkbox" id="chkLabIncludeTime" onchange="toggleLabTimeField()" />
+          <span>Mở rộng điền giờ lấy mẫu</span>
+        </label>
+        <div id="labTimeWrapper" style="display:none;">
+          <input type="time" id="labEntryTime" />
+        </div>
+        <div id="labTimeHint" class="muted" style="padding-top:8px;">Mặc định lưu theo ngày (tích ô trên nếu cần ghi giờ).</div>
+      </div>
+    </div>
+    <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn-primary" style="flex:1;" onclick="addLabEntry(true)">+ Lưu kết quả CLS</button>
+      <button type="button" class="btn-sm" onclick="addLabEntry(false)">Lưu &amp; Nhập tiếp</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  onSelectLabCatalog();
+  enhanceAllInputsWithClearAndSuggest(modal);
+  setTimeout(() => document.getElementById("labResultValue")?.focus(), 60);
 }
 
 function toggleLabTimeField() {
- const checked = document.getElementById("chkLabIncludeTime")?.checked;
- const wrap = document.getElementById("labTimeWrapper");
- const hint = document.getElementById("labTimeHint");
- const timeInp = document.getElementById("labEntryTime");
- if (wrap) wrap.style.display = checked ? "block" : "none";
- if (hint) hint.style.display = checked ? "none" : "block";
- if (checked && timeInp && !timeInp.value) {
- timeInp.value = new Date().toTimeString().slice(0, 5);
- }
+  const checked = document.getElementById("chkLabIncludeTime")?.checked;
+  const wrap = document.getElementById("labTimeWrapper");
+  const hint = document.getElementById("labTimeHint");
+  const timeInp = document.getElementById("labEntryTime");
+  if (wrap) wrap.style.display = checked ? "block" : "none";
+  if (hint) hint.style.display = checked ? "none" : "block";
+  if (checked && timeInp && !timeInp.value) {
+    timeInp.value = new Date().toTimeString().slice(0, 5);
+  }
 }
 
 function onSelectLabCatalog() {
- const sel = document.getElementById("labCatalogSelect");
- if (!sel) return;
- const code = sel.value;
- const meta = (rulePack.labCatalog || []).find(c => c.code === code);
- const unitText = meta ? meta.unit : "";
- const lbl = document.getElementById("labSelectedUnitLabel");
- const badge = document.getElementById("labUnitBadge");
- if (lbl) lbl.textContent = unitText ? `Đơn vị: ${unitText}` : "";
- if (badge) badge.textContent = unitText || "-";
+  const sel = document.getElementById("labCatalogSelect");
+  if (!sel) return;
+  const code = sel.value;
+  const meta = (rulePack.labCatalog || []).find(c => c.code === code);
+  const unitText = meta ? meta.unit : "";
+  const lbl = document.getElementById("labSelectedUnitLabel");
+  const badge = document.getElementById("labUnitBadge");
+  if (lbl) lbl.textContent = unitText ? `Đơn vị: ${unitText}` : "";
+  if (badge) badge.textContent = unitText || "-";
 }
 
 function addLabEntry(closeAfter = true) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const sel = document.getElementById("labCatalogSelect");
- const valInp = document.getElementById("labResultValue");
- const dateInp = document.getElementById("labEntryDate");
- const code = sel ? sel.value : "";
- const val = valInp ? valInp.value.trim() : "";
- const date = dateInp ? dateInp.value : "";
- const incTime = !!document.getElementById("chkLabIncludeTime")?.checked;
- const time = incTime ? (document.getElementById("labEntryTime")?.value || "") : "";
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const sel = document.getElementById("labCatalogSelect");
+  const valInp = document.getElementById("labResultValue");
+  const dateInp = document.getElementById("labEntryDate");
+  const code = sel ? sel.value : "";
+  const val = valInp ? valInp.value.trim() : "";
+  const date = dateInp ? dateInp.value : "";
+  const incTime = !!document.getElementById("chkLabIncludeTime")?.checked;
+  const time = incTime ? (document.getElementById("labEntryTime")?.value || "") : "";
 
- if (!val) {
- showToast("Vui lòng nhập kết quả xét nghiệm.", "warn");
- valInp?.focus();
- return;
- }
- if (!date) {
- showToast("Vui lòng chọn ngày thực hiện.", "warn");
- dateInp?.focus();
- return;
- }
+  if (!val) {
+    showToast("Vui lòng nhập kết quả xét nghiệm.", "warn");
+    valInp?.focus();
+    return;
+  }
+  if (!date) {
+    showToast("Vui lòng chọn ngày thực hiện.", "warn");
+    dateInp?.focus();
+    return;
+  }
 
- const meta = (rulePack.labCatalog || []).find(c => c.code === code);
- pushUndoSnapshot();
- pt.lab_results = pt.lab_results || [];
- pt.lab_results.unshift({
- id: "LAB-" + Date.now(),
- code,
- name: meta ? meta.name : code,
- value: val,
- unit: meta ? meta.unit : "",
- date,
- time
- });
- uiState.selectedBatchLabCodes.add(code);
- if (valInp) valInp.value = "";
- saveDb(pt.id);
- renderLabsSection(pt);
- if (uiState.activeSection === "round") renderRoundTodayLabsPreview(pt);
- enhanceAllInputsWithClearAndSuggest();
- showToast(`Đã lưu ${meta ? meta.name : code}: ${val}${meta && meta.unit ? " " + meta.unit : ""}`);
- if (closeAfter) {
- hideMobileKeyboard(valInp);
- closeModal();
- } else {
- valInp?.focus();
- }
+  const meta = (rulePack.labCatalog || []).find(c => c.code === code);
+  pushUndoSnapshot();
+  pt.lab_results = pt.lab_results || [];
+  pt.lab_results.unshift({
+    id: "LAB-" + Date.now(),
+    code,
+    name: meta ? meta.name : code,
+    value: val,
+    unit: meta ? meta.unit : "",
+    date,
+    time
+  });
+  uiState.selectedBatchLabCodes.add(code);
+  if (valInp) valInp.value = "";
+  saveDb(pt.id);
+  renderLabsSection(pt);
+  if (uiState.activeSection === "round") renderRoundTodayLabsPreview(pt);
+  enhanceAllInputsWithClearAndSuggest();
+  showToast(`Đã lưu ${meta ? meta.name : code}: ${val}${meta && meta.unit ? " " + meta.unit : ""}`);
+  if (closeAfter) {
+    hideMobileKeyboard(valInp);
+    closeModal();
+  } else {
+    valInp?.focus();
+  }
 }
 
 function openEditLabModal(labId) {
- const pt = getCurrentPatient();
- const item = (pt.lab_results || []).find(r => r.id === labId);
- if (!item) return;
+  const pt = getCurrentPatient();
+  const item = (pt.lab_results || []).find(r => r.id === labId);
+  if (!item) return;
 
- const modal = document.getElementById("modalContent");
- modal.innerHTML = `
- <div class="modal-header">
- <strong>Sửa / Xóa kết quả CLS — ${escapeHtml(item.name)}</strong>
- <button class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- <label>Kết quả (${escapeHtml(item.unit)})</label>
- <input type="text" id="edtLabVal" value="${escapeHtml(item.value)}"
- onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); hideMobileKeyboard(this); saveEditedLab('${labId}');}" />
- <div class="grid-2" style="margin-top:8px;">
- <div><label>Ngày</label><input type="date" id="edtLabDate" value="${item.date || ""}" /></div>
- <div><label>Giờ (tùy chọn)</label><input type="time" id="edtLabTime" value="${item.time || ""}" /></div>
- </div>
- <div style="margin-top:12px; display:flex; gap:8px;">
- <button type="button" class="btn-primary" style="flex:2;" onclick="saveEditedLab('${labId}')">Lưu thay đổi</button>
- <button type="button" class="btn-danger" style="flex:1;" onclick="deleteLabEntry('${labId}')">🗑 Xóa</button>
- </div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
- enhanceAllInputsWithClearAndSuggest(modal);
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa / Xóa kết quả CLS — ${escapeHtml(item.name)}</strong>
+      <button class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <label>Kết quả (${escapeHtml(item.unit)})</label>
+    <input type="text" id="edtLabVal" value="${escapeHtml(item.value)}"
+      onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault(); hideMobileKeyboard(this); saveEditedLab('${labId}');}" />
+    <div class="grid-2" style="margin-top:8px;">
+      <div><label>Ngày</label><input type="date" id="edtLabDate" value="${item.date || ""}" /></div>
+      <div><label>Giờ (tùy chọn)</label><input type="time" id="edtLabTime" value="${item.time || ""}" /></div>
+    </div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" class="btn-primary" style="flex:2;" onclick="saveEditedLab('${labId}')">Lưu thay đổi</button>
+      <button type="button" class="btn-danger" style="flex:1;" onclick="deleteLabEntry('${labId}')">🗑 Xóa</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
 }
 
 function saveEditedLab(labId) {
- const pt = getCurrentPatient();
- const item = (pt.lab_results || []).find(r => r.id === labId);
- if (!item) return;
- const newVal = document.getElementById("edtLabVal").value.trim();
- const newDate = document.getElementById("edtLabDate").value;
- const newTime = document.getElementById("edtLabTime").value;
- if (!newVal || !newDate) return alert("Nhập đầy đủ kết quả và ngày.");
+  const pt = getCurrentPatient();
+  const item = (pt.lab_results || []).find(r => r.id === labId);
+  if (!item) return;
+  const newVal = document.getElementById("edtLabVal").value.trim();
+  const newDate = document.getElementById("edtLabDate").value;
+  const newTime = document.getElementById("edtLabTime").value;
+  if (!newVal || !newDate) return alert("Nhập đầy đủ kết quả và ngày.");
 
- askConfirm("Lưu chỉnh sửa kết quả CLS", `Cập nhật ${item.name} thành "${newVal} ${item.unit}" vào ngày ${newDate}?`, () => {
- pushUndoSnapshot();
- item.value = newVal;
- item.date = newDate;
- item.time = newTime;
- saveDb(pt.id);
- closeModal();
- renderLabsSection(pt);
- showToast("Đã cập nhật kết quả CLS");
- });
+  askConfirm("Lưu chỉnh sửa kết quả CLS", `Cập nhật ${item.name} thành "${newVal} ${item.unit}" vào ngày ${newDate}?`, () => {
+    pushUndoSnapshot();
+    item.value = newVal;
+    item.date = newDate;
+    item.time = newTime;
+    saveDb(pt.id);
+    closeModal();
+    renderLabsSection(pt);
+    showToast("Đã cập nhật kết quả CLS");
+  });
 }
 
 function deleteLabEntry(labId) {
- const pt = getCurrentPatient();
- const item = (pt.lab_results || []).find(r => r.id === labId);
- if (!item) return;
- askConfirm("Xóa kết quả CLS", `Xóa kết quả "${item.name}: ${item.value} ${item.unit}" (${item.date})?`, () => {
- pushUndoSnapshot();
- pt.lab_results = (pt.lab_results || []).filter(r => r.id !== labId);
- saveDb(pt.id);
- closeModal();
- renderLabsSection(pt);
- showToast("Đã xóa kết quả CLS");
- }, true);
+  const pt = getCurrentPatient();
+  const item = (pt.lab_results || []).find(r => r.id === labId);
+  if (!item) return;
+  askConfirm("Xóa kết quả CLS", `Xóa kết quả "${item.name}: ${item.value} ${item.unit}" (${item.date})?`, () => {
+    pushUndoSnapshot();
+    pt.lab_results = (pt.lab_results || []).filter(r => r.id !== labId);
+    saveDb(pt.id);
+    closeModal();
+    renderLabsSection(pt);
+    showToast("Đã xóa kết quả CLS");
+  }, true);
 }
 
 function openAddCustomLabCatalogModal() {
- const modal = document.getElementById("modalContent");
- modal.innerHTML = `
- <div class="modal-header">
- <strong>Thêm loại xét nghiệm / CLS mới</strong>
- <button class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- <div class="grid-2">
- <div><label>Mã viết tắt (VD: BNP, PCT...)</label><input type="text" id="newLabCode" placeholder="VD: BNP" /></div>
- <div><label>Tên xét nghiệm / CLS</label><input type="text" id="newLabName" placeholder="VD: BNP máu" /></div>
- <div><label>Đơn vị (hoặc "mô tả")</label><input type="text" id="newLabUnit" placeholder="VD: pg/mL" /></div>
- <div><label>Nhóm</label><input type="text" id="newLabGroup" value="Tùy chỉnh" /></div>
- </div>
- <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveCustomLabCatalog()">Lưu loại XN</button></div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
- enhanceAllInputsWithClearAndSuggest(modal);
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Thêm loại xét nghiệm / CLS mới</strong>
+      <button class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="grid-2">
+      <div><label>Mã viết tắt (VD: BNP, PCT...)</label><input type="text" id="newLabCode" placeholder="VD: BNP" /></div>
+      <div><label>Tên xét nghiệm / CLS</label><input type="text" id="newLabName" placeholder="VD: BNP máu" /></div>
+      <div><label>Đơn vị (hoặc "mô tả")</label><input type="text" id="newLabUnit" placeholder="VD: pg/mL" /></div>
+      <div><label>Nhóm</label><input type="text" id="newLabGroup" value="Tùy chỉnh" /></div>
+    </div>
+    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveCustomLabCatalog()">Lưu loại XN</button></div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
 }
 
 function saveCustomLabCatalog() {
- const code = document.getElementById("newLabCode").value.trim().toUpperCase().replace(/\s+/g, "_");
- const name = document.getElementById("newLabName").value.trim();
- const unit = document.getElementById("newLabUnit").value.trim() || "đơn vị";
- const group = document.getElementById("newLabGroup").value.trim() || "Tùy chỉnh";
- if (!code || !name) return alert("Nhập mã và tên xét nghiệm.");
+  const code = document.getElementById("newLabCode").value.trim().toUpperCase().replace(/\s+/g, "_");
+  const name = document.getElementById("newLabName").value.trim();
+  const unit = document.getElementById("newLabUnit").value.trim() || "đơn vị";
+  const group = document.getElementById("newLabGroup").value.trim() || "Tùy chỉnh";
+  if (!code || !name) return alert("Nhập mã và tên xét nghiệm.");
 
- pushUndoSnapshot();
- rulePack.labCatalog = rulePack.labCatalog || [];
- rulePack.labCatalog.push({
- code, name, unit, group, isNumeric: unit !== "mô tả"
- });
- saveDb(getCurrentPatient()?.id || null);
- closeModal();
- if (getCurrentPatient()) renderLabsSection(getCurrentPatient());
- if (uiState.activeSection === "repository") renderRepositorySection();
+  pushUndoSnapshot();
+  rulePack.labCatalog = rulePack.labCatalog || [];
+  rulePack.labCatalog.push({
+    code, name, unit, group, isNumeric: unit !== "mô tả"
+  });
+  saveDb(getCurrentPatient()?.id || null);
+  closeModal();
+  if (getCurrentPatient()) renderLabsSection(getCurrentPatient());
+  if (uiState.activeSection === "repository") renderRepositorySection();
 }
 
 /* ==========================================================================
- 12. SECTION 4: PRESCRIPTIONS, VN PRESCRIPTION SORTING & LONG-PRESS ACTIONS
- ========================================================================== */
-function classifyOrderRouteAndForm(order) {
- const routeRaw = String(order.route || "").toLowerCase().trim();
- const drugRaw = String(order.drugName || "").toLowerCase().trim();
- const regRaw = String(order.regimen || order.dose || "").toLowerCase().trim();
- const combined = `${routeRaw} ${drugRaw} ${regRaw}`;
-
- // 1. Đường dùng (Route priority):
- // 1: Thuốc truyền (TTM / truyền tĩnh mạch / truyền nhỏ giọt / bơm tiêm điện)
- // 2: Tiêm tĩnh mạch (IV / TMC / tiêm mạch)
- // 3: Tiêm bắp (IM / tiêm bắp)
- // 4: Tiêm dưới da (SC / TDD / tiêm dưới da)
- // 5: Thuốc uống (PO / uống) — phân nhỏ 5.1 Viên, 5.2 Gói, 5.3 Ống uống/Siro/Dung dịch uống
- // 6: Thuốc khí dung (KD / khí dung / phun khí dung / hít / xịt)
- // 7: Đường dùng khác (Đặt / Bôi / Nhỏ mắt, mũi, tai / Dán...)
- let routeRank = 5;
- let formSubRank = 1; // 1: Viên, 2: Gói, 3: Dung dịch/Ống uống/Khác
-
- const isInfusion = /\b(ttm|truyền|bơm tiêm điện|btđ|giọt\/phút|truyền tm|truyền tĩnh mạch)\b/.test(combined)
- || (/\biv\b/.test(routeRaw) && /\b(pha|chai|50ml|100ml|250ml|500ml|giọt)\b/.test(combined));
- const isIM = /\b(im|tiêm bắp)\b/.test(routeRaw) || /\btiêm bắp\b/.test(combined);
- const isSC = /\b(sc|tdd|tiêm dưới da)\b/.test(routeRaw) || /\btiêm dưới da\b/.test(combined);
- const isIV = !isInfusion && (/\b(iv|tmc|tiêm mạch|tiêm tĩnh mạch)\b/.test(routeRaw) || /\b(tmc|tiêm tĩnh mạch|tiêm mạch)\b/.test(combined));
- const isNebulizer = /\b(kd|khí dung|phun khí dung|hít|xịt|inhaler|respules|neb)\b/.test(combined);
- const isTopicalOrRectal = /\b(đặt|bôi|dán|nhỏ mắt|nhỏ mũi|nhỏ tai|ngoài da|ngậm)\b/.test(routeRaw) || /\b(đặt hậu môn|thuốc mỡ|kem bôi)\b/.test(combined);
-
- if (isInfusion) {
- routeRank = 1;
- } else if (isIV) {
- routeRank = 2;
- } else if (isIM) {
- routeRank = 3;
- } else if (isSC) {
- routeRank = 4;
- } else if (isNebulizer) {
- routeRank = 6;
- } else if (isTopicalOrRectal) {
- routeRank = 7;
- } else {
- // Thuốc uống (PO hoặc mặc định)
- routeRank = 5;
- if (/\b(gói|bột|cốm|sachet|smecta|oresol|acetylcystein.*gói|phosphalugel|gaviscon)\b/.test(combined)) {
- formSubRank = 2; // Gói
- } else if (/\b(ống uống|siro|syrup|dung dịch|hỗn dịch|giọt uống|ml)\b/.test(combined)) {
- formSubRank = 3; // Ống uống / Siro / Dung dịch
- } else {
- formSubRank = 1; // Viên (viên nén, viên nang, viên sủi...)
- }
- }
-
- return { routeRank, formSubRank };
-}
-
-function classifyOrderTherapeuticGroup(order) {
- const name = String(order.drugName || "").toLowerCase();
- // Thứ tự nhóm điều trị chuẩn VN:
- // 1: Kháng sinh / Kháng nấm / Kháng virus
- // 2: Kháng viêm (Corticoid, NSAID)
- // 3: Hướng thần / An thần / Giảm đau thần kinh - tâm thần
- // 4: Tim mạch (Hạ áp, Lợi tiểu, Chẹn beta, Chống đông, Kháng kết tập tiểu cầu, Statin, Chống loạn nhịp, Vận mạch...)
- // 5: Nội tiết - Chuyển hóa (Đái tháo đường, Tuyến giáp, Thượng thận...)
- // 6: Thận - Tiết niệu - Điện giải (Bù điện giải, Đạm thận, Lợi tiểu giữ kali/thải kali chuyên biệt thận...)
- // 7: Thần kinh (Tuần hoàn não, Chống động kinh, Parkinson, Giãn cơ...)
- // 8: Tiêu hóa - Gan mật (PPI, Bảo vệ niêm mạc, Men tiêu hóa, Nhuận tràng, Chống nôn, Gan mật...)
- // 9: Hô hấp & Nhóm khác (Giãn phế quản, Long đờm, Vitamin, Hạ sốt...)
-
- const rules = [
- {
- rank: 1,
- label: "Kháng sinh",
- kw: [
- "ceftriaxone", "cefotaxime", "ceftazidime", "cefepime", "cefuroxime", "cefixime", "cefaclor", "cephalexin", "cefpodoxime", "cefoperazone",
- "meropenem", "imipenem", "ertapenem", "doripenem",
- "piperacillin", "tazobactam", "amoxicillin", "ampicillin", "augmentin", "unasyn", "sultamicillin", "oxacillin", "cloxacillin", "penicillin",
- "levofloxacin", "moxifloxacin", "ciprofloxacin", "ofloxacin",
- "azithromycin", "clarithromycin", "erythromycin",
- "vancomycin", "teicoplanin", "linezolid", "daptomycin",
- "amikacin", "gentamicin", "tobramycin",
- "metronidazole", "tinidazole", "clindamycin", "doxycycline", "tetracycline",
- "colistin", "fosfomycin", "nitrofurantoin", "bactrim", "sulfamethoxazole", "trimethoprim",
- "acyclovir", "oseltamivir", "fluconazole", "itraconazole", "voriconazole", "caspofungin"
- ]
- },
- {
- rank: 2,
- label: "Kháng viêm",
- kw: [
- "methylprednisolone", "solumedrol", "prednisolone", "prednisone", "hydrocortisone", "dexamethasone", "betamethasone", "budesonide", "fluticasone",
- "meloxicam", "celecoxib", "etoricoxib", "diclofenac", "ibuprofen", "naproxen", "piroxicam", "indomethacin", "ketorolac",
- "colchicine", "alpha chymotrypsin", "chymotrypsin"
- ]
- },
- {
- rank: 3,
- label: "Hướng thần",
- kw: [
- "diazepam", "seduxen", "midazolam", "lorazepam", "alprazolam", "clonazepam", "bromazepam",
- "haloperidol", "olanzapine", "quetiapine", "risperidone", "chlorpromazine", "sulpiride",
- "sertraline", "escitalopram", "fluoxetine", "paroxetine", "amitriptyline", "mirtazapine", "trazodone",
- "zolpidem", "zopiclone", "rotundin", "morphine", "fentanyl", "tramadol", "pethidine"
- ]
- },
- {
- rank: 4,
- label: "Tim mạch",
- kw: [
- "furosemide", "lasix", "torsemide", "spironolactone", "aldactone", "hydrochlorothiazide", "indapamide",
- "losartan", "valsartan", "telmisartan", "irbesartan", "candesartan", "olmesartan", "sacubitril", "entresto",
- "perindopril", "coversyl", "enalapril", "lisinopril", "captopril", "ramipril", "imidapril",
- "amlodipine", "nifedipine", "felodipine", "lercanidipine", "nicardipine", "diltiazem", "verapamil",
- "bisoprolol", "concor", "metoprolol", "betaloc", "carvedilol", "nebivolol", "propranolol", "atenolol",
- "ivabradine", "digoxin", "amiodarone", "cordarone", "adenosine",
- "nitroglycerin", "isosorbide", "imdur", "trimetazidine", "vastarel",
- "aspirin", "clopidogrel", "plavix", "ticagrelor", "brilinta", "prasugrel",
- "enoxaparin", "lovenox", "heparin", "apixaban", "eliquis", "rivaroxaban", "xarelto", "dabigatran", "warfarin", "acenocoumarol", "sintrom",
- "atorvastatin", "rosuvastatin", "simvastatin", "pravastatin", "ezetimibe", "fenofibrate",
- "noradrenalin", "norepinephrine", "adrenalin", "epinephrine", "dopamin", "dobutamin", "vasopressin"
- ]
- },
- {
- rank: 5,
- label: "Nội tiết",
- kw: [
- "insulin", "glargine", "lantus", "novorapid", "aspart", "lispro", "humalog", "mixtard", "novomix", "actrapid",
- "metformin", "glucophage", "gliclazide", "diamicron", "glimepiride", "amaryl", "glibenclamide",
- "sitagliptin", "januvia", "vildagliptin", "galvus", "linagliptin", "trajenta", "saxagliptin",
- "empagliflozin", "jardiance", "dapagliflozin", "forxiga", "pioglitazone", "acarbose",
- "levothyroxine", "berlthyrox", "thiamazole", "methimazole", "propylthiouracil", "ptu"
- ]
- },
- {
- rank: 6,
- label: "Thận - Điện giải",
- kw: [
- "kaldyum", "kali", "kcl", "panangin", "magne", "magnesium", "calci", "calcium", "natri clorid", "nacl", "bicarbonat", "nahco3",
- "ketosteril", "ketoanalogue", "sevelamer", "erythropoietin", "eprex", "darbepoetin",
- "tamsulosin", "alfuzosin", "finasteride", "dutasteride", "allopurinol", "febuxostat"
- ]
- },
- {
- rank: 7,
- label: "Thần kinh",
- kw: [
- "piracetam", "citicoline", "cerebrolysin", "ginkgo", "tanakan", "vinpocetine", "cinnarizine", "betahistine", "flunarizine",
- "gabapentin", "pregabalin", "lyrica", "carbamazepine", "valproate", "depakine", "levetiracetam", "keppra", "phenytoin",
- "levodopa", "madopar", "pramipexole", "trihexyphenidyl",
- "eperisone", "myonal", "tolperisone", "mydocalm", "baclofen", "mecobalamin", "vitamin 3b"
- ]
- },
- {
- rank: 8,
- label: "Tiêu hóa - Gan mật",
- kw: [
- "omeprazole", "esomeprazole", "nexium", "pantoprazole", "rabeprazole", "lansoprazole", "famotidine", "ranitidine",
- "sucralfate", "phosphalugel", "gaviscon", "maalox", "rebamipide", "mucosta", "bismuth",
- "domperidone", "motilium", "metoclopramide", "ondansetron", "itopride",
- "drotaverine", "no-spa", "hyoscine", "buscopan", "trimebutine", "mebeverine",
- "loperamide", "smecta", "diosmectite", "racecadotril", "hidrasec", "oresol", "berberin",
- "lactulose", "duphalac", "macrogol", "forlax", "sorbitol", "bisacodyl",
- "enterogermina", "bioflora", "saccharomyces", "lactobacillus",
- "ursodeoxycholic", "urso", "silymarin", "ornithine", "hepa-merz", "boganic", "octreotide", "terlipressin"
- ]
- }
- ];
-
- for (const r of rules) {
- if (r.kw.some(k => name.includes(k))) {
- return { classRank: r.rank, classLabel: r.label };
- }
- }
- return { classRank: 9, classLabel: "Khác / Hô hấp" };
-}
-
-function getSortedActiveOrders(orders) {
- const active = (orders || []).filter(o => o.status !== "stopped");
- return active
- .map((ord, originalIdx) => {
- const rf = classifyOrderRouteAndForm(ord);
- const tg = classifyOrderTherapeuticGroup(ord);
- return {
- ord,
- originalIdx,
- routeRank: rf.routeRank,
- formSubRank: rf.formSubRank,
- classRank: tg.classRank,
- classLabel: tg.classLabel
- };
- })
- .sort((a, b) => {
- if (a.routeRank !== b.routeRank) return a.routeRank - b.routeRank;
- if (a.formSubRank !== b.formSubRank) return a.formSubRank - b.formSubRank;
- if (a.classRank !== b.classRank) return a.classRank - b.classRank;
- return a.originalIdx - b.originalIdx;
- });
-}
-
+   12. SECTION 4: PRESCRIPTIONS & DAILY SAVED PRESCRIPTIONS
+   ========================================================================== */
 function renderOrdersSection(pt) {
- pt.saved_prescriptions = pt.saved_prescriptions || [];
- const badge = document.getElementById("savedRxCountBadge");
- if (badge) badge.textContent = pt.saved_prescriptions.length;
+  pt.saved_prescriptions = pt.saved_prescriptions || [];
+  const badge = document.getElementById("savedRxCountBadge");
+  if (badge) badge.textContent = pt.saved_prescriptions.length;
 
- const container = document.getElementById("ordersListContainer");
- const sortedEntries = getSortedActiveOrders(pt.orders);
+  const container = document.getElementById("ordersListContainer");
+  const activeOrders = (pt.orders || []).filter(o => o.status !== "stopped");
 
- if (sortedEntries.length === 0) {
- container.innerHTML = `<div class="muted">Chưa có thuốc nào trong đơn hiện tại. Nhập tên thuốc, cách dùng, liều dùng rồi ấn <b>Enter</b> ở ô cuối để thêm.</div>`;
- return;
- }
+  if (activeOrders.length === 0) {
+    container.innerHTML = `<div class="muted">Chưa có thuốc nào trong đơn hiện tại.</div>`;
+    return;
+  }
 
- container.innerHTML = sortedEntries.map(({ ord: o, classLabel }, idx) => `
- <div class="prob-item rx-order-press-item" data-order-id="${escapeHtml(o.id)}"
- style="background:#fff; cursor:pointer; user-select:none; -webkit-user-select:none;"
- title="Ấn giữ vào thuốc để Sửa hoặc Ngừng">
- <div class="prob-top">
- <div style="flex:1; min-width:0;">
- <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
- <strong style="color:#0b2545;">${idx + 1}. ${escapeHtml(o.drugName)}</strong>
- <span class="badge badge-primary">${escapeHtml(o.route || "PO")}</span>
- <span class="badge" style="font-size:11px;">${escapeHtml(classLabel)}</span>
- </div>
- <div style="margin-top:4px; font-weight:600; color:#0b2545;">Liều dùng: ${escapeHtml(o.regimen || o.dose || "")}</div>
- </div>
- <span class="muted" style="font-size:11px; flex-shrink:0;">giữ để sửa/ngừng</span>
- </div>
- </div>
- `).join("");
-
- container.querySelectorAll(".rx-order-press-item").forEach(card => {
- bindLongPressToElement(card, () => {
- const orderId = card.dataset.orderId;
- openOrderLongPressActionModal(orderId);
- });
- });
+  container.innerHTML = activeOrders.map(o => `
+    <div class="prob-item" style="background:#fff;">
+      <div class="prob-top">
+        <div>
+          <strong>${escapeHtml(o.drugName)}</strong>
+          <span class="badge badge-primary">${escapeHtml(o.route || "PO")}</span>
+          <div style="margin-top:4px; font-weight:600; color:#0b2545;">Liều dùng: ${escapeHtml(o.regimen || o.dose || "")}</div>
+        </div>
+        <div style="display:flex; gap:5px;">
+          <button class="btn-xs" onclick="openEditOrderModal('${o.id}')">Sửa liều</button>
+          <button class="btn-xs btn-danger" onclick="stopOrder('${o.id}')">Ngừng</button>
+        </div>
+      </div>
+    </div>
+  `).join("");
 }
 
-function openOrderLongPressActionModal(orderId) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const ord = (pt.orders || []).find(o => o.id === orderId);
- if (!ord) return;
+function addMedicationOrder() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const drugName = document.getElementById("rxDrugName").value.trim();
+  const route = (document.getElementById("rxRoute").value || "PO").trim();
+  const regimen = document.getElementById("rxDoseInput").value.trim();
 
- const modal = document.getElementById("modalContent");
- modal.innerHTML = `
- <div class="modal-header">
- <strong>Tùy chọn y lệnh thuốc</strong>
- <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:12px;">
- <div style="font-weight:700; font-size:15px; color:#0b2545;">${escapeHtml(ord.drugName)} <span class="badge badge-primary">${escapeHtml(ord.route || "PO")}</span></div>
- <div style="margin-top:4px; font-size:13.5px;">Liều dùng: <strong>${escapeHtml(ord.regimen || ord.dose || "")}</strong></div>
- </div>
- <div style="display:flex; flex-direction:column; gap:8px;">
- <button type="button" class="btn-primary" style="width:100%;" onclick="openEditOrderModal('${escapeHtml(ord.id)}')">✎ Sửa cách dùng / liều dùng</button>
- <button type="button" class="btn-danger" style="width:100%;" onclick="stopOrder('${escapeHtml(ord.id)}')">⏹ Ngừng thuốc này</button>
- </div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
-}
+  if (!drugName || !regimen) return alert("Vui lòng nhập đầy đủ Tên thuốc và Liều dùng.");
 
-function addMedicationOrder(focusBackToDrug = false) {
- const pt = getCurrentPatient();
- if (!pt) return;
- const drugInp = document.getElementById("rxDrugName");
- const routeInp = document.getElementById("rxRoute");
- const doseInp = document.getElementById("rxDoseInput");
-
- const drugName = (drugInp?.value || "").trim();
- const route = (routeInp?.value || "PO").trim() || "PO";
- const regimen = (doseInp?.value || "").trim();
-
- if (!drugName) {
- showToast("Vui lòng nhập Tên thuốc.", "warn");
- drugInp?.focus();
- return;
- }
- if (!regimen) {
- showToast("Vui lòng nhập Liều dùng.", "warn");
- doseInp?.focus();
- return;
- }
-
- pushUndoSnapshot();
- recordDoseHistory(drugName, route, regimen);
- pt.orders = pt.orders || [];
- pt.orders.push({
- id: "ORD-" + Date.now(),
- drugName,
- route,
- regimen,
- note: "",
- status: "active"
- });
- if (drugInp) drugInp.value = "";
- if (doseInp) doseInp.value = "";
- saveDb(pt.id);
- renderOrdersSection(pt);
- enhanceAllInputsWithClearAndSuggest();
- showToast(`Đã thêm ${drugName} (${route}) vào đơn`);
- if (focusBackToDrug && drugInp) {
- drugInp.focus();
- }
+  pushUndoSnapshot();
+  recordDoseHistory(drugName, route, regimen);
+  pt.orders = pt.orders || [];
+  pt.orders.unshift({
+    id: "ORD-" + Date.now(),
+    drugName,
+    route,
+    regimen,
+    note: "",
+    status: "active"
+  });
+  document.getElementById("rxDrugName").value = "";
+  document.getElementById("rxDoseInput").value = "";
+  saveDb(pt.id);
+  renderOrdersSection(pt);
+  enhanceAllInputsWithClearAndSuggest();
 }
 
 function openEditOrderModal(orderId) {
- const pt = getCurrentPatient();
- const ord = (pt.orders || []).find(o => o.id === orderId);
- if (!ord) return;
- const modal = document.getElementById("modalContent");
- modal.innerHTML = `
- <div class="modal-header">
- <strong>Sửa y lệnh — ${escapeHtml(ord.drugName)}</strong>
- <button class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- <label>Tên thuốc</label>
- <input type="text" id="edtOrdDrugName" value="${escapeHtml(ord.drugName || "")}"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('edtOrdRoute')?.focus();}" />
- <label style="margin-top:8px;">Cách dùng</label>
- <input type="text" id="edtOrdRoute" value="${escapeHtml(ord.route || "PO")}"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('edtOrdRegimen')?.focus();}" />
- <label style="margin-top:8px;">Liều dùng</label>
- <input type="text" id="edtOrdRegimen" value="${escapeHtml(ord.regimen || ord.dose || "")}"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedOrder('${orderId}');}" />
- <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedOrder('${orderId}')">Lưu thay đổi</button></div>
- `;
- document.getElementById("modalBackdrop").classList.add("open");
- enhanceAllInputsWithClearAndSuggest(modal);
- setTimeout(() => {
- const regEl = document.getElementById("edtOrdRegimen");
- if (regEl) regEl.focus();
- }, 50);
+  const pt = getCurrentPatient();
+  const ord = (pt.orders || []).find(o => o.id === orderId);
+  if (!ord) return;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa y lệnh — ${escapeHtml(ord.drugName)}</strong>
+      <button class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <label>Cách dùng</label>
+    <input type="text" id="edtOrdRoute" value="${escapeHtml(ord.route || "PO")}" />
+    <label style="margin-top:8px;">Liều dùng</label>
+    <input type="text" id="edtOrdRegimen" value="${escapeHtml(ord.regimen || ord.dose || "")}" />
+    <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedOrder('${orderId}')">Lưu thay đổi</button></div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
 }
 
 function saveEditedOrder(orderId) {
- const pt = getCurrentPatient();
- const ord = (pt.orders || []).find(o => o.id === orderId);
- if (!ord) return;
- const newDrugName = (document.getElementById("edtOrdDrugName")?.value || ord.drugName).trim() || ord.drugName;
- const newRoute = (document.getElementById("edtOrdRoute")?.value || "PO").trim() || "PO";
- const newRegimen = (document.getElementById("edtOrdRegimen")?.value || "").trim();
- if (!newRegimen) return alert("Nhập liều dùng.");
- askConfirm("Lưu thay đổi y lệnh", `Cập nhật ${newDrugName}: ${newRegimen} (${newRoute})?`, () => {
- pushUndoSnapshot();
- ord.drugName = newDrugName;
- ord.route = newRoute;
- ord.regimen = newRegimen;
- recordDoseHistory(newDrugName, newRoute, newRegimen);
- saveDb(pt.id);
- closeModal();
- renderOrdersSection(pt);
- showToast("Đã cập nhật y lệnh thuốc");
- });
+  const pt = getCurrentPatient();
+  const ord = (pt.orders || []).find(o => o.id === orderId);
+  if (!ord) return;
+  const newRoute = document.getElementById("edtOrdRoute").value.trim() || "PO";
+  const newRegimen = document.getElementById("edtOrdRegimen").value.trim();
+  if (!newRegimen) return alert("Nhập liều dùng.");
+  askConfirm("Lưu thay đổi y lệnh", `Cập nhật ${ord.drugName}: ${newRegimen} (${newRoute})?`, () => {
+    pushUndoSnapshot();
+    ord.route = newRoute;
+    ord.regimen = newRegimen;
+    recordDoseHistory(ord.drugName, newRoute, newRegimen);
+    saveDb(pt.id);
+    closeModal();
+    renderOrdersSection(pt);
+  });
 }
 
 function stopOrder(orderId) {
- const pt = getCurrentPatient();
- const ord = (pt.orders || []).find(o => o.id === orderId);
- if (!ord) return;
- closeModal();
- askConfirm("Ngừng thuốc trong đơn", `Ngừng thuốc "${ord.drugName}" (${ord.regimen || ""})?`, () => {
- pushUndoSnapshot();
- ord.status = "stopped";
- saveDb(pt.id);
- renderOrdersSection(pt);
- showToast(`Đã ngừng ${ord.drugName}`);
- }, true);
+  const pt = getCurrentPatient();
+  const ord = (pt.orders || []).find(o => o.id === orderId);
+  if (!ord) return;
+  askConfirm("Ngừng thuốc trong đơn", `Ngừng thuốc "${ord.drugName}" (${ord.regimen || ""})?`, () => {
+    pushUndoSnapshot();
+    ord.status = "stopped";
+    saveDb(pt.id);
+    renderOrdersSection(pt);
+  }, true);
 }
 
 function saveCurrentPrescriptionSnapshot() {
- const pt = getCurrentPatient();
- if (!pt) return;
- const sortedEntries = getSortedActiveOrders(pt.orders);
- if (sortedEntries.length === 0) return alert("Chưa có thuốc nào trong đơn để lưu.");
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const activeOrders = (pt.orders || []).filter(o => o.status !== "stopped");
+  if (activeOrders.length === 0) return alert("Chưa có thuốc nào trong đơn để lưu.");
 
- const now = new Date();
- const dateStr = now.toISOString().slice(0, 10);
- const timeStr = now.toTimeString().slice(0, 5);
+  const now = new Date();
+  const dateStr = now.toISOString().slice(0, 10);
+  const timeStr = now.toTimeString().slice(0, 5);
 
- askConfirm("Lưu đơn thuốc theo ngày", `Lưu đơn thuốc gồm ${sortedEntries.length} thuốc cho ngày ${dateStr} (${timeStr})?`, () => {
- pushUndoSnapshot();
- pt.saved_prescriptions = pt.saved_prescriptions || [];
- pt.saved_prescriptions.unshift({
- id: "RX-" + Date.now(),
- date: dateStr,
- time: timeStr,
- timestamp: `${dateStr} ${timeStr}`,
- items: sortedEntries.map(({ ord: o }) => ({
- drugName: o.drugName,
- route: o.route || "PO",
- regimen: o.regimen || o.dose || ""
- }))
- });
- saveDb(pt.id);
- renderOrdersSection(pt);
- showToast("Đã lưu đơn thuốc theo ngày");
- });
+  askConfirm("Lưu đơn thuốc theo ngày", `Lưu đơn thuốc gồm ${activeOrders.length} thuốc cho ngày ${dateStr} (${timeStr})?`, () => {
+    pushUndoSnapshot();
+    pt.saved_prescriptions = pt.saved_prescriptions || [];
+    pt.saved_prescriptions.unshift({
+      id: "RX-" + Date.now(),
+      date: dateStr,
+      time: timeStr,
+      timestamp: `${dateStr} ${timeStr}`,
+      items: activeOrders.map(o => ({
+        drugName: o.drugName,
+        route: o.route || "PO",
+        regimen: o.regimen || o.dose || ""
+      }))
+    });
+    saveDb(pt.id);
+    renderOrdersSection(pt);
+  });
 }
 
 function openSavedPrescriptionsModal() {
- const pt = getCurrentPatient();
- if (!pt) return;
- pt.saved_prescriptions = pt.saved_prescriptions || [];
- const modal = document.getElementById("modalContent");
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pt.saved_prescriptions = pt.saved_prescriptions || [];
+  const modal = document.getElementById("modalContent");
 
- modal.innerHTML = `
- <div class="modal-header">
- <strong>Đơn thuốc đã lưu theo ngày — ${escapeHtml(pt.display_name)}</strong>
- <button class="btn-sm" onclick="closeModal()">Đóng</button>
- </div>
- ${pt.saved_prescriptions.length === 0
- ? `<div class="muted" style="padding:14px 0;">Chưa có đơn thuốc nào được lưu theo ngày. Bấm <b>Lưu đơn thuốc</b> để lưu bản chụp đơn hiện tại.</div>`
- : pt.saved_prescriptions.map((rx, idx) => `
- <div class="saved-rx-card">
- <div class="prob-top" style="margin-bottom:6px;">
- <div>
- <strong>Ngày ${rx.date}</strong> <span class="muted">(${rx.time || ""})</span>
- <span class="badge badge-ok">${rx.items.length} thuốc</span>
- </div>
- <div style="display:flex; gap:5px;">
- <button class="btn-xs btn-primary" onclick="restoreSavedPrescription(${idx})">Nạp lại vào đơn</button>
- <button class="btn-xs btn-danger" onclick="deleteSavedPrescription(${idx})">Xóa</button>
- </div>
- </div>
- ${rx.items.map((it, i) => `
- <div style="font-size:13.5px; padding:2px 0;">
- ${i + 1}. <strong>${escapeHtml(it.drugName)}</strong> [${escapeHtml(it.route)}] — ${escapeHtml(it.regimen)}
- </div>
- `).join("")}
- </div>
- `).join("")
- }
- `;
- document.getElementById("modalBackdrop").classList.add("open");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Đơn thuốc đã lưu theo ngày — ${escapeHtml(pt.display_name)}</strong>
+      <button class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    ${pt.saved_prescriptions.length === 0
+      ? `<div class="muted" style="padding:14px 0;">Chưa có đơn thuốc nào được lưu theo ngày. Bấm <b>Lưu đơn thuốc</b> để lưu bản chụp đơn hiện tại.</div>`
+      : pt.saved_prescriptions.map((rx, idx) => `
+          <div class="saved-rx-card">
+            <div class="prob-top" style="margin-bottom:6px;">
+              <div>
+                <strong>Ngày ${rx.date}</strong> <span class="muted">(${rx.time || ""})</span>
+                <span class="badge badge-ok">${rx.items.length} thuốc</span>
+              </div>
+              <div style="display:flex; gap:5px;">
+                <button class="btn-xs btn-primary" onclick="restoreSavedPrescription(${idx})">Nạp lại vào đơn</button>
+                <button class="btn-xs btn-danger" onclick="deleteSavedPrescription(${idx})">Xóa</button>
+              </div>
+            </div>
+            ${rx.items.map((it, i) => `
+              <div style="font-size:13.5px; padding:2px 0;">
+                ${i + 1}. <strong>${escapeHtml(it.drugName)}</strong> [${escapeHtml(it.route)}] — ${escapeHtml(it.regimen)}
+              </div>
+            `).join("")}
+          </div>
+        `).join("")
+    }
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
 }
 
 function restoreSavedPrescription(idx) {
- const pt = getCurrentPatient();
- if (!pt || !pt.saved_prescriptions || !pt.saved_prescriptions[idx]) return;
- const rx = pt.saved_prescriptions[idx];
- askConfirm("Nạp lại đơn thuốc đã lưu", `Nạp ${rx.items.length} thuốc từ đơn ngày ${rx.date} vào đơn hiện tại?`, () => {
- pushUndoSnapshot();
- pt.orders = rx.items.map((it, i) => ({
- id: "ORD-" + Date.now() + "-" + i,
- drugName: it.drugName,
- route: it.route || "PO",
- regimen: it.regimen || "",
- note: "",
- status: "active"
- }));
- saveDb(pt.id);
- closeModal();
- renderOrdersSection(pt);
- });
+  const pt = getCurrentPatient();
+  if (!pt || !pt.saved_prescriptions || !pt.saved_prescriptions[idx]) return;
+  const rx = pt.saved_prescriptions[idx];
+  askConfirm("Nạp lại đơn thuốc đã lưu", `Nạp ${rx.items.length} thuốc từ đơn ngày ${rx.date} vào đơn hiện tại?`, () => {
+    pushUndoSnapshot();
+    pt.orders = rx.items.map((it, i) => ({
+      id: "ORD-" + Date.now() + "-" + i,
+      drugName: it.drugName,
+      route: it.route || "PO",
+      regimen: it.regimen || "",
+      note: "",
+      status: "active"
+    }));
+    saveDb(pt.id);
+    closeModal();
+    renderOrdersSection(pt);
+  });
 }
 
 function deleteSavedPrescription(idx) {
- const pt = getCurrentPatient();
- if (!pt || !pt.saved_prescriptions || !pt.saved_prescriptions[idx]) return;
- const rx = pt.saved_prescriptions[idx];
- askConfirm("Xóa đơn thuốc đã lưu", `Xóa bản lưu đơn thuốc ngày ${rx.date} (${rx.time || ""})?`, () => {
- pushUndoSnapshot();
- pt.saved_prescriptions.splice(idx, 1);
- saveDb(pt.id);
- openSavedPrescriptionsModal();
- }, true);
+  const pt = getCurrentPatient();
+  if (!pt || !pt.saved_prescriptions || !pt.saved_prescriptions[idx]) return;
+  const rx = pt.saved_prescriptions[idx];
+  askConfirm("Xóa đơn thuốc đã lưu", `Xóa bản lưu đơn thuốc ngày ${rx.date} (${rx.time || ""})?`, () => {
+    pushUndoSnapshot();
+    pt.saved_prescriptions.splice(idx, 1);
+    saveDb(pt.id);
+    openSavedPrescriptionsModal();
+  }, true);
 }
 
+
 /* ==========================================================================
- PER-DISEASE HISTORY LIST & INLINE SCHEMA EDITOR
- ========================================================================== */
+   PER-DISEASE HISTORY LIST & INLINE SCHEMA EDITOR
+   ========================================================================== */
 function parseHistoryLinesList(rawText) {
- return String(rawText || "")
- .split(/\r?\n/)
- .map(s => s.replace(/^\s*[-•*]\s*/, "").trim())
- .filter(Boolean);
+  return String(rawText || "")
+    .split(/\r?\n/)
+    .map(s => s.replace(/^\s*[-•*]\s*/, "").trim())
+    .filter(Boolean);
 }
 
 function parseSingleHistoryLine(line) {
- const clean = String(line || "").replace(/^\s*[-•*]\s*/, "").trim();
- const openIdx = clean.indexOf("(");
- const closeIdx = clean.lastIndexOf(")");
- let baseName = clean;
- let inner = "";
- if (openIdx > 0 && closeIdx > openIdx) {
- baseName = clean.slice(0, openIdx).trim();
- inner = clean.slice(openIdx + 1, closeIdx).trim();
- }
- const fieldsMap = {};
- const extraParts = [];
- if (inner) {
- inner.split(/[,;]+/).map(p => p.trim()).filter(Boolean).forEach(part => {
- const ci = part.indexOf(":");
- if (ci > 0) {
- const k = part.slice(0, ci).trim();
- const v = part.slice(ci + 1).trim();
- if (k) fieldsMap[k.toLowerCase()] = v;
- } else {
- extraParts.push(part);
- }
- });
- }
- return { raw: clean, name: baseName, fieldsMap, extra: extraParts.join(", ") };
+  const clean = String(line || "").replace(/^\s*[-•*]\s*/, "").trim();
+  const openIdx = clean.indexOf("(");
+  const closeIdx = clean.lastIndexOf(")");
+  let baseName = clean;
+  let inner = "";
+  if (openIdx > 0 && closeIdx > openIdx) {
+    baseName = clean.slice(0, openIdx).trim();
+    inner = clean.slice(openIdx + 1, closeIdx).trim();
+  }
+  const fieldsMap = {};
+  const extraParts = [];
+  if (inner) {
+    inner.split(/[,;]+/).map(p => p.trim()).filter(Boolean).forEach(part => {
+      const ci = part.indexOf(":");
+      if (ci > 0) {
+        const k = part.slice(0, ci).trim();
+        const v = part.slice(ci + 1).trim();
+        if (k) fieldsMap[k.toLowerCase()] = v;
+      } else {
+        extraParts.push(part);
+      }
+    });
+  }
+  return { raw: clean, name: baseName, fieldsMap, extra: extraParts.join(", ") };
 }
 
 function findHistorySchemaForDisease(diseaseName) {
- const schemas = (typeof rulePack !== "undefined" && rulePack.historyTagSchemas) ? rulePack.historyTagSchemas : [];
- const q = String(diseaseName || "").trim().toLowerCase();
- if (!q) return null;
- let found = schemas.find(s => (s.label || "").trim().toLowerCase() === q);
- if (found) return found;
- found = schemas.find(s => {
- const lbl = (s.label || "").trim().toLowerCase();
- return lbl && (q.includes(lbl) || lbl.includes(q));
- });
- return found || null;
+  const schemas = (typeof rulePack !== "undefined" && rulePack.historyTagSchemas) ? rulePack.historyTagSchemas : [];
+  const q = String(diseaseName || "").trim().toLowerCase();
+  if (!q) return null;
+  let found = schemas.find(s => (s.label || "").trim().toLowerCase() === q);
+  if (found) return found;
+  found = schemas.find(s => {
+    const lbl = (s.label || "").trim().toLowerCase();
+    return lbl && (q.includes(lbl) || lbl.includes(q));
+  });
+  return found || null;
 }
 
 function onRawHistoryTextareaInput() {
- const pt = getCurrentPatient();
- if (pt) renderHistoryItemsList(pt);
+  const pt = getCurrentPatient();
+  if (pt) renderHistoryItemsList(pt);
 }
 
 function toggleHistoryItemExpand(idx) {
- uiState.expandedHistoryIdx = (uiState.expandedHistoryIdx === idx) ? null : idx;
- const pt = getCurrentPatient();
- if (pt) {
- renderHistoryItemsList(pt);
- enhanceAllInputsWithClearAndSuggest(document.getElementById("historyItemsList"));
- }
+  uiState.expandedHistoryIdx = (uiState.expandedHistoryIdx === idx) ? null : idx;
+  const pt = getCurrentPatient();
+  if (pt) {
+    renderHistoryItemsList(pt);
+    enhanceAllInputsWithClearAndSuggest(document.getElementById("historyItemsList"));
+  }
 }
 
 function renderHistoryItemsList(pt) {
- const container = document.getElementById("historyItemsList");
- const ta = document.getElementById("txtOtherHistory");
- if (!container || !ta) return;
+  const container = document.getElementById("historyItemsList");
+  const ta = document.getElementById("txtOtherHistory");
+  if (!container || !ta) return;
 
- const lines = parseHistoryLinesList(ta.value);
- if (!lines.length) {
- uiState.expandedHistoryIdx = null;
- container.innerHTML = `<div class="muted" style="padding:6px 0;">Chưa có bệnh tiền sử nào. Chọn hoặc nhập bệnh ở ô phía trên rồi bấm <b>+ Thêm</b>.</div>`;
- return;
- }
+  const lines = parseHistoryLinesList(ta.value);
+  if (!lines.length) {
+    uiState.expandedHistoryIdx = null;
+    container.innerHTML = `<div class="muted" style="padding:6px 0;">Chưa có bệnh tiền sử nào. Chọn hoặc nhập bệnh ở ô phía trên rồi bấm <b>+ Thêm</b>.</div>`;
+    return;
+  }
 
- if (typeof uiState.expandedHistoryIdx === "number" && uiState.expandedHistoryIdx >= lines.length) {
- uiState.expandedHistoryIdx = null;
- }
+  if (typeof uiState.expandedHistoryIdx === "number" && uiState.expandedHistoryIdx >= lines.length) {
+    uiState.expandedHistoryIdx = null;
+  }
 
- container.innerHTML = lines.map((line, idx) => {
- const parsed = parseSingleHistoryLine(line);
- const schema = findHistorySchemaForDisease(parsed.name);
- const isExpanded = uiState.expandedHistoryIdx === idx;
- const fields = (schema && Array.isArray(schema.suggestedFields)) ? schema.suggestedFields : [];
+  container.innerHTML = lines.map((line, idx) => {
+    const parsed = parseSingleHistoryLine(line);
+    const schema = findHistorySchemaForDisease(parsed.name);
+    const isExpanded = uiState.expandedHistoryIdx === idx;
+    const fields = (schema && Array.isArray(schema.suggestedFields)) ? schema.suggestedFields : [];
 
- const matchedKeys = new Set();
- const fieldValues = fields.map(f => {
- const fKeyLower = (f.label || "").trim().toLowerCase();
- let val = parsed.fieldsMap[fKeyLower] || "";
- if (val) {
- matchedKeys.add(fKeyLower);
- } else {
- const partialKey = Object.keys(parsed.fieldsMap).find(k => k.includes(fKeyLower) || fKeyLower.includes(k));
- if (partialKey) {
- val = parsed.fieldsMap[partialKey];
- matchedKeys.add(partialKey);
- }
- }
- return { field: f, val };
- });
+    const matchedKeys = new Set();
+    const fieldValues = fields.map(f => {
+      const fKeyLower = (f.label || "").trim().toLowerCase();
+      let val = parsed.fieldsMap[fKeyLower] || "";
+      if (val) {
+        matchedKeys.add(fKeyLower);
+      } else {
+        const partialKey = Object.keys(parsed.fieldsMap).find(k => k.includes(fKeyLower) || fKeyLower.includes(k));
+        if (partialKey) {
+          val = parsed.fieldsMap[partialKey];
+          matchedKeys.add(partialKey);
+        }
+      }
+      return { field: f, val };
+    });
 
- const leftoverKv = Object.entries(parsed.fieldsMap)
- .filter(([k]) => !matchedKeys.has(k))
- .map(([k, v]) => `${k}: ${v}`);
- const extraCombined = [...leftoverKv, parsed.extra].filter(Boolean).join(", ");
+    const leftoverKv = Object.entries(parsed.fieldsMap)
+      .filter(([k]) => !matchedKeys.has(k))
+      .map(([k, v]) => `${k}: ${v}`);
+    const extraCombined = [...leftoverKv, parsed.extra].filter(Boolean).join(", ");
 
- const detailPreview = line.includes("(")
- ? line.slice(line.indexOf("("))
- : "";
+    const detailPreview = line.includes("(")
+      ? line.slice(line.indexOf("("))
+      : "";
 
- return `
- <div class="hist-item-card ${isExpanded ? "is-expanded" : ""}">
- <div class="hist-item-header" onclick="toggleHistoryItemExpand(${idx})">
- <div style="flex:1; min-width:0;">
- <div class="hist-item-title">${idx + 1}. ${escapeHtml(parsed.name)}</div>
- ${detailPreview ? `<div class="hist-item-sub">${escapeHtml(detailPreview)}</div>` : `<div class="hist-item-sub">Chạm để bổ sung thông tin chi tiết</div>`}
- </div>
- <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;" onclick="event.stopPropagation()">
- <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">${isExpanded ? "▲ Thu gọn" : "✎ Bổ sung"}</button>
- <button type="button" class="btn-xs btn-danger" onclick="deleteHistoryItem(${idx})" title="Xóa bệnh này">×</button>
- </div>
- </div>
- ${isExpanded ? `
- <div class="hist-item-editor">
- <div style="margin-bottom:8px;">
- <label>Tên bệnh tiền sử</label>
- <input type="text" id="histEditName_${idx}" value="${escapeHtml(parsed.name)}"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
- </div>
- ${fieldValues.length ? `
- <div class="dx-schema-box" style="margin-bottom:8px;">
- <div class="dx-schema-title">
- <span>Các trường thông tin gợi ý (${escapeHtml(schema.label)})</span>
- </div>
- <div class="dx-schema-grid">
- ${fieldValues.map(({ field, val }, fIdx) => `
- <div>
- <label>${escapeHtml(field.label)}</label>
- <input type="text" class="hist-edit-field-${idx}" data-field-label="${escapeHtml(field.label)}"
- value="${escapeHtml(val)}" placeholder="${escapeHtml(field.placeholder || ("Nhập " + field.label.toLowerCase() + "..."))}"
- onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
- </div>
- `).join("")}
- </div>
- </div>
- ` : ""}
- <div style="margin-bottom:10px;">
- <label>Ghi chú / Thông tin bổ sung khác</label>
- <input type="text" id="histEditExtra_${idx}" value="${escapeHtml(extraCombined)}"
- placeholder="VD: Thuốc đang duy trì, biến chứng, năm phát hiện..."
- onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
- </div>
- <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
- <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">Hủy</button>
- <button type="button" class="btn-xs btn-primary" onclick="saveEditedHistoryItem(${idx})">✓ Lưu thông tin bệnh</button>
- </div>
- </div>
- ` : ""}
- </div>
- `;
- }).join("");
+    return `
+      <div class="hist-item-card ${isExpanded ? "is-expanded" : ""}">
+        <div class="hist-item-header" onclick="toggleHistoryItemExpand(${idx})">
+          <div style="flex:1; min-width:0;">
+            <div class="hist-item-title">${idx + 1}. ${escapeHtml(parsed.name)}</div>
+            ${detailPreview ? `<div class="hist-item-sub">${escapeHtml(detailPreview)}</div>` : `<div class="hist-item-sub">Chạm để bổ sung thông tin chi tiết</div>`}
+          </div>
+          <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;" onclick="event.stopPropagation()">
+            <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">${isExpanded ? "▲ Thu gọn" : "✎ Bổ sung"}</button>
+            <button type="button" class="btn-xs btn-danger" onclick="deleteHistoryItem(${idx})" title="Xóa bệnh này">×</button>
+          </div>
+        </div>
+        ${isExpanded ? `
+          <div class="hist-item-editor">
+            <div style="margin-bottom:8px;">
+              <label>Tên bệnh tiền sử</label>
+              <input type="text" id="histEditName_${idx}" value="${escapeHtml(parsed.name)}"
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
+            </div>
+            ${fieldValues.length ? `
+              <div class="dx-schema-box" style="margin-bottom:8px;">
+                <div class="dx-schema-title">
+                  <span>Các trường thông tin gợi ý (${escapeHtml(schema.label)})</span>
+                </div>
+                <div class="dx-schema-grid">
+                  ${fieldValues.map(({ field, val }, fIdx) => `
+                    <div>
+                      <label>${escapeHtml(field.label)}</label>
+                      <input type="text" class="hist-edit-field-${idx}" data-field-label="${escapeHtml(field.label)}"
+                        value="${escapeHtml(val)}" placeholder="${escapeHtml(field.placeholder || ("Nhập " + field.label.toLowerCase() + "..."))}"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+            <div style="margin-bottom:10px;">
+              <label>Ghi chú / Thông tin bổ sung khác</label>
+              <input type="text" id="histEditExtra_${idx}" value="${escapeHtml(extraCombined)}"
+                placeholder="VD: Thuốc đang duy trì, biến chứng, năm phát hiện..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedHistoryItem(${idx});}" />
+            </div>
+            <div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">
+              <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">Hủy</button>
+              <button type="button" class="btn-xs btn-primary" onclick="saveEditedHistoryItem(${idx})">✓ Lưu thông tin bệnh</button>
+            </div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
 
- enhanceAllInputsWithClearAndSuggest(container);
+  enhanceAllInputsWithClearAndSuggest(container);
 }
 
 function saveEditedHistoryItem(idx) {
- const pt = getCurrentPatient();
- const ta = document.getElementById("txtOtherHistory");
- if (!pt || !ta) return;
+  const pt = getCurrentPatient();
+  const ta = document.getElementById("txtOtherHistory");
+  if (!pt || !ta) return;
 
- const lines = parseHistoryLinesList(ta.value);
- if (idx < 0 || idx >= lines.length) return;
+  const lines = parseHistoryLinesList(ta.value);
+  if (idx < 0 || idx >= lines.length) return;
 
- const name = (document.getElementById(`histEditName_${idx}`)?.value || "").trim();
- if (!name) return showToast("Vui lòng nhập tên bệnh.", "warn");
+  const name = (document.getElementById(`histEditName_${idx}`)?.value || "").trim();
+  if (!name) return showToast("Vui lòng nhập tên bệnh.", "warn");
 
- const detailParts = [];
- document.querySelectorAll(`.hist-edit-field-${idx}`).forEach(inp => {
- const lbl = (inp.dataset.fieldLabel || "").trim();
- const val = (inp.value || "").trim();
- if (lbl && val) detailParts.push(`${lbl}: ${val}`);
- });
+  const detailParts = [];
+  document.querySelectorAll(`.hist-edit-field-${idx}`).forEach(inp => {
+    const lbl = (inp.dataset.fieldLabel || "").trim();
+    const val = (inp.value || "").trim();
+    if (lbl && val) detailParts.push(`${lbl}: ${val}`);
+  });
 
- const extra = (document.getElementById(`histEditExtra_${idx}`)?.value || "").trim();
- if (extra) detailParts.push(extra);
+  const extra = (document.getElementById(`histEditExtra_${idx}`)?.value || "").trim();
+  if (extra) detailParts.push(extra);
 
- const formattedLine = detailParts.length ? `${name} (${detailParts.join(", ")})` : name;
- lines[idx] = formattedLine;
+  const formattedLine = detailParts.length ? `${name} (${detailParts.join(", ")})` : name;
+  lines[idx] = formattedLine;
 
- pushUndoSnapshot();
- const joined = lines.join("\n");
- ta.value = joined;
- pt.history_tags = [];
- pt.other_history_text = joined;
- uiState.expandedHistoryIdx = null;
+  pushUndoSnapshot();
+  const joined = lines.join("\n");
+  ta.value = joined;
+  pt.history_tags = [];
+  pt.other_history_text = joined;
+  uiState.expandedHistoryIdx = null;
 
- hideMobileKeyboard(document.activeElement);
- saveDb(pt.id);
- renderHistoryItemsList(pt);
- renderMedicalRecordViewMode(pt);
- showToast(`Đã cập nhật tiền sử: ${name}`);
+  hideMobileKeyboard(document.activeElement);
+  saveDb(pt.id);
+  renderHistoryItemsList(pt);
+  renderMedicalRecordViewMode(pt);
+  showToast(`Đã cập nhật tiền sử: ${name}`);
 }
 
 function deleteHistoryItem(idx) {
- const pt = getCurrentPatient();
- const ta = document.getElementById("txtOtherHistory");
- if (!pt || !ta) return;
+  const pt = getCurrentPatient();
+  const ta = document.getElementById("txtOtherHistory");
+  if (!pt || !ta) return;
 
- const lines = parseHistoryLinesList(ta.value);
- const target = lines[idx];
- if (!target) return;
+  const lines = parseHistoryLinesList(ta.value);
+  const target = lines[idx];
+  if (!target) return;
 
- askConfirm("Xóa bệnh tiền sử", `Xóa "${target}" khỏi tiền sử bệnh?`, () => {
- pushUndoSnapshot();
- lines.splice(idx, 1);
- const joined = lines.join("\n");
- ta.value = joined;
- pt.history_tags = [];
- pt.other_history_text = joined;
- uiState.expandedHistoryIdx = null;
- saveDb(pt.id);
- renderHistoryItemsList(pt);
- renderMedicalRecordViewMode(pt);
- showToast("Đã xóa bệnh khỏi tiền sử");
- }, true);
+  askConfirm("Xóa bệnh tiền sử", `Xóa "${target}" khỏi tiền sử bệnh?`, () => {
+    pushUndoSnapshot();
+    lines.splice(idx, 1);
+    const joined = lines.join("\n");
+    ta.value = joined;
+    pt.history_tags = [];
+    pt.other_history_text = joined;
+    uiState.expandedHistoryIdx = null;
+    saveDb(pt.id);
+    renderHistoryItemsList(pt);
+    renderMedicalRecordViewMode(pt);
+    showToast("Đã xóa bệnh khỏi tiền sử");
+  }, true);
 }
 
 (function attachHistorySyncHooks() {
- if (typeof window.confirmHistorySchemaEntry === "function" && !window.confirmHistorySchemaEntry.__histHooked) {
- const _origConfirmHist = window.confirmHistorySchemaEntry;
- const wrappedConfirm = function (...args) {
- const res = _origConfirmHist.apply(this, args);
- const pt = getCurrentPatient();
- if (pt) {
- renderHistoryItemsList(pt);
- renderMedicalRecordViewMode(pt);
- }
- return res;
- };
- wrappedConfirm.__histHooked = true;
- window.confirmHistorySchemaEntry = wrappedConfirm;
- }
+  if (typeof window.confirmHistorySchemaEntry === "function" && !window.confirmHistorySchemaEntry.__histHooked) {
+    const _origConfirmHist = window.confirmHistorySchemaEntry;
+    const wrappedConfirm = function (...args) {
+      const res = _origConfirmHist.apply(this, args);
+      const pt = getCurrentPatient();
+      if (pt) {
+        renderHistoryItemsList(pt);
+        renderMedicalRecordViewMode(pt);
+      }
+      return res;
+    };
+    wrappedConfirm.__histHooked = true;
+    window.confirmHistorySchemaEntry = wrappedConfirm;
+  }
 
- if (typeof window.saveDb === "function" && !window.saveDb.__histHooked) {
- const _origSaveDb = window.saveDb;
- const wrappedSaveDb = function (...args) {
- const res = _origSaveDb.apply(this, args);
- try {
- if (typeof uiState !== "undefined" && uiState.activeSection === "intake" && uiState.medicalRecordMode === "edit") {
- const pt = getCurrentPatient();
- const ta = document.getElementById("txtOtherHistory");
- if (pt && ta && typeof pt.other_history_text === "string" && ta.value.trim() !== pt.other_history_text.trim()) {
- ta.value = pt.other_history_text;
- renderHistoryItemsList(pt);
- } else if (pt && ta) {
- const listEl = document.getElementById("historyItemsList");
- const curCount = listEl ? listEl.querySelectorAll(".hist-item-card").length : 0;
- const lineCount = parseHistoryLinesList(ta.value).length;
- if (curCount !== lineCount) renderHistoryItemsList(pt);
- }
- }
- } catch (_) {}
- return res;
- };
- wrappedSaveDb.__histHooked = true;
- window.saveDb = wrappedSaveDb;
- }
+  if (typeof window.saveDb === "function" && !window.saveDb.__histHooked) {
+    const _origSaveDb = window.saveDb;
+    const wrappedSaveDb = function (...args) {
+      const res = _origSaveDb.apply(this, args);
+      try {
+        if (typeof uiState !== "undefined" && uiState.activeSection === "intake" && uiState.medicalRecordMode === "edit") {
+          const pt = getCurrentPatient();
+          const ta = document.getElementById("txtOtherHistory");
+          if (pt && ta && typeof pt.other_history_text === "string" && ta.value.trim() !== pt.other_history_text.trim()) {
+            ta.value = pt.other_history_text;
+            renderHistoryItemsList(pt);
+          } else if (pt && ta) {
+            const listEl = document.getElementById("historyItemsList");
+            const curCount = listEl ? listEl.querySelectorAll(".hist-item-card").length : 0;
+            const lineCount = parseHistoryLinesList(ta.value).length;
+            if (curCount !== lineCount) renderHistoryItemsList(pt);
+          }
+        }
+      } catch (_) {}
+      return res;
+    };
+    wrappedSaveDb.__histHooked = true;
+    window.saveDb = wrappedSaveDb;
+  }
 })();
