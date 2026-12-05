@@ -3255,7 +3255,7 @@ function renderRepositoryIntoTarget(container) {
 
       <div style="margin-bottom:10px;">
         <input type="text" id="repoSearchInput" value="${(uiState.repoSearchQuery || "").replace(/"/g, "&quot;")}"
-          placeholder="Tìm mục trong kho gợi ý..."
+          placeholder="Tìm thuốc, mã/tên CLS, nhóm hoặc chẩn đoán trong kho..."
           oninput="uiState.repoSearchQuery = this.value; renderRepositoryBodyOnly();" />
       </div>
 
@@ -3822,14 +3822,121 @@ const BULK_INTERNAL_MED_DRUGS_PRESET = [
   { name: "Albumin 20% 100ml", dose: "1 chai/ngày TTM XX giọt/phút (Hội chẩn)", group: "Tiêu hóa - Hô hấp - Khác" }
 ];
 
+function classifyRepoDrugGroup(drugName) {
+  const raw = String(drugName || "").trim();
+  const low = raw.toLowerCase();
+  const norm = low.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+  const tag = (rulePack.drugAuditTags && rulePack.drugAuditTags[low]) ? String(rulePack.drugAuditTags[low]).toLowerCase() : "";
+
+  if (
+    ["bb", "acei_arb", "mra"].includes(tag) ||
+    /(bisoprolol|concor|carvedilol|metoprolol|betaloc|nebivolol|perindopril|coversyl|enalapril|lisinopril|captopril|losartan|telmisartan|valsartan|exforge|twynsta|irbesartan|candesartan|sacubitril|entresto|amlodipin|nifedipin|spironolacton|aldactone|furosemid|lasix|indapamid|digoxin|amiodaron|ivabradin|isosorbid|trimetazidin|nicardipin|noradrenalin|adrenalin|dobutamin|dopamin)/.test(norm)
+  ) return "Tim mạch - Huyết áp - Suy tim";
+
+  if (
+    ["statin", "antiplatelet", "doac", "anticoagulant"].includes(tag) ||
+    /(atorvastatin|rosuvastatin|simvastatin|pravastatin|lipitor|crestor|fenofibrat|aspirin|clopidogrel|plavix|ticagrelor|brilinta|rivaroxaban|xarelto|apixaban|eliquis|dabigatran|pradaxa|enoxaparin|lovenox|acenocoumarol|sintrom|warfarin|heparin)/.test(norm)
+  ) return "Lipid & Chống huyết khối";
+
+  if (
+    ["metformin", "sglt2i", "dpp4i", "dm_other", "allopurinol"].includes(tag) ||
+    /(metformin|glucophage|panfor|empagliflozin|jardiance|dapagliflozin|forxiga|sitagliptin|januvia|vildagliptin|galvus|linagliptin|trajenta|saxagliptin|gliclazid|diamicron|glimepirid|insulin|lantus|novorapid|mixtard|levothyrox|allopurinol|zyloric|colchicin)/.test(norm)
+  ) return "Đái tháo đường - Nội tiết - Gút";
+
+  if (
+    /(ceftriaxon|cefotaxim|cefoperazon|ceftazidim|cefuroxim|zinnat|amoxicillin|augmentin|piperacillin|levofloxacin|tavanic|moxifloxacin|ciprofloxacin|azithromycin|clarithromycin|metronidazol|meropenem|imipenem|ertapenem|doripenem|vancomycin|teicoplanin|linezolid|colistin|fluconazol|voriconazol|caspofungin|micafungin)/.test(norm)
+  ) return "Kháng sinh - Kháng nấm";
+
+  if (
+    ["ppi", "ppi_eso_ome"].includes(tag) ||
+    /(omeprazol|esomeprazol|nexium|pantoprazol|controloc|rabeprazol|pariet|lansoprazol|domperidon|lactulose|ornithin|salbutamol|ipratropium|berodual|budesonid|pulmicort|formoterol|acetylcystein)/.test(norm)
+  ) return "Tiêu hóa - Hô hấp";
+
+  if (
+    ["nsaid", "steroid"].includes(tag) ||
+    /(meloxicam|mobic|celecoxib|celebrex|etoricoxib|arcoxia|diclofenac|ibuprofen|piroxicam|ketorolac|naproxen|paracetamol|methylprednisolon|medrol|prednisolon|dexamethason|hydrocortison|diazepam|seduxen|clonazepam|clorpheniramin|diphenhydramin)/.test(norm)
+  ) return "Giảm đau - Corticoid - Thần kinh";
+
+  if (
+    ["k_supp", "hoi_chan_bhyt"].includes(tag) ||
+    /(kalium|kali|kaleorid|kcl|nacl|ringer|glucose|albumin)/.test(norm)
+  ) return "Dịch truyền - Điện giải - Khác";
+
+  return "Thuốc khác";
+}
+
+function toggleRepoDrugGroup(groupName) {
+  uiState.openRepoDrugGroups = uiState.openRepoDrugGroups || {};
+  uiState.openRepoDrugGroups[groupName] = !uiState.openRepoDrugGroups[groupName];
+  renderRepositoryBodyOnly();
+}
+
+function toggleRepoDoseHistorySection() {
+  uiState.openRepoDoseHistory = !uiState.openRepoDoseHistory;
+  renderRepositoryBodyOnly();
+}
+
 function renderRepoDrugsTab(body, q) {
   const customDrugs = (rulePack.customDrugCatalog || [])
     .map(d => typeof d === "string" ? d : (d.name || d.drugName || ""))
     .filter(Boolean);
   const hiddenSet = new Set((rulePack.hiddenBaseDrugs || []).map(x => String(x).toLowerCase()));
   const visibleBase = BASE_DRUG_SUGGESTIONS.filter(d => !hiddenSet.has(String(d).toLowerCase()));
-  const allDrugs = Array.from(new Set([...customDrugs, ...visibleBase])).filter(d => !q || d.toLowerCase().includes(q));
+  const allDrugs = Array.from(new Set([...customDrugs, ...visibleBase]));
+  const filteredDrugs = allDrugs.filter(d => !q || d.toLowerCase().includes(q) || classifyRepoDrugGroup(d).toLowerCase().includes(q));
   const doseKeys = Object.keys(doseHistoryMap || {}).filter(k => k !== "__all__" && (!q || k.toLowerCase().includes(q)));
+
+  const groupOrder = [
+    "Tim mạch - Huyết áp - Suy tim",
+    "Lipid & Chống huyết khối",
+    "Đái tháo đường - Nội tiết - Gút",
+    "Kháng sinh - Kháng nấm",
+    "Tiêu hóa - Hô hấp",
+    "Giảm đau - Corticoid - Thần kinh",
+    "Dịch truyền - Điện giải - Khác",
+    "Thuốc khác"
+  ];
+  const grouped = new Map();
+  groupOrder.forEach(g => grouped.set(g, []));
+  filteredDrugs.forEach(d => {
+    const g = classifyRepoDrugGroup(d);
+    if (!grouped.has(g)) grouped.set(g, []);
+    grouped.get(g).push(d);
+  });
+
+  const openMap = uiState.openRepoDrugGroups || {};
+  const isSearching = !!q;
+  const openDose = isSearching || !!uiState.openRepoDoseHistory;
+
+  const groupHtml = Array.from(grouped.entries())
+    .filter(([, list]) => list.length > 0)
+    .map(([gName, list]) => {
+      const isOpen = isSearching || !!openMap[gName];
+      const safeGroupAttr = escapeHtmlBasic(gName);
+      return `
+        <div class="repo-item-card" style="padding:8px 10px; margin-bottom:8px;">
+          <div data-drug-group="${safeGroupAttr}" onclick="toggleRepoDrugGroup(this.dataset.drugGroup)"
+            style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+            <strong style="color:#0b2545; font-size:13.5px;">${isOpen ? "▾" : "▸"} ${escapeHtmlBasic(gName)}</strong>
+            <span class="badge">${list.length} thuốc</span>
+          </div>
+          ${isOpen ? `
+            <div class="tag-pool" style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0;">
+              ${list.map(d => {
+                const safeDrug = escapeHtmlBasic(d);
+                const hasTag = rulePack.drugAuditTags && rulePack.drugAuditTags[d.trim().toLowerCase()];
+                return `
+                  <span class="repo-field-chip" style="padding:6px 10px; font-size:13px; cursor:pointer;" data-drug-name="${safeDrug}" title="Chạm để sửa tên hoặc nhóm duyệt đơn" onclick="openEditRepoDrugModal(this.dataset.drugName)">
+                    <span>${safeDrug}${hasTag ? ` <span style="opacity:.65; font-size:11px;">[${escapeHtmlBasic(hasTag)}]</span>` : ""}</span>
+                    <button type="button" class="btn-xs btn-danger" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="event.stopPropagation(); deleteRepoDrug(this.parentElement.dataset.drugName)" title="Xóa khỏi kho">×</button>
+                  </span>
+                `;
+              }).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
 
   body.innerHTML = `
     <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
@@ -3837,39 +3944,38 @@ function renderRepoDrugsTab(body, q) {
         onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoDrugItem();}" />
       <button type="button" class="btn-primary" onclick="addRepoDrugItem()">+ Thêm thuốc</button>
     </div>
-    <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+    <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
       <button type="button" class="btn-sm btn-primary" onclick="importAuditDrugsPreset()">⚡ Nạp gói thuốc Nội khoa (Duyệt đơn)</button>
       <button type="button" class="btn-sm" onclick="openBulkImportDrugsModal()">📋 Nhập hàng loạt thuốc</button>
     </div>
 
-    <div style="margin-bottom:12px;">
-      <strong style="display:block; margin-bottom:6px;">Danh mục thuốc gợi ý (${allDrugs.length})</strong>
-      <div class="tag-pool">
-        ${allDrugs.map(d => {
-          const safeDrug = escapeHtmlBasic(d);
-          return `
-            <span class="repo-field-chip" style="padding:6px 10px; font-size:13px; cursor:pointer;" data-drug-name="${safeDrug}" title="Chạm để sửa tên thuốc" onclick="openEditRepoDrugModal(this.dataset.drugName)">
-              <span>${safeDrug}</span>
-              <button type="button" class="btn-xs btn-danger" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="event.stopPropagation(); deleteRepoDrug(this.parentElement.dataset.drugName)" title="Xóa khỏi kho">×</button>
-            </span>
-          `;
-        }).join("")}
+    <div style="margin-bottom:10px;">
+      <div class="muted" style="font-size:12.5px; margin-bottom:6px;">
+        Tổng ${filteredDrugs.length} thuốc được phân theo nhóm — bấm vào từng mục để mở xem hoặc gõ ô tìm kiếm phía trên.
       </div>
+      ${groupHtml || `<div class="muted">Không tìm thấy thuốc phù hợp.</div>`}
     </div>
 
-    <div>
-      <strong style="display:block; margin-bottom:6px;">Lịch sử liều dùng theo thuốc</strong>
-      ${doseKeys.length === 0 ? `<div class="muted">Chưa có liều dùng theo từng thuốc.</div>` : doseKeys.map(k => `
-        <div class="repo-item-card" style="cursor:pointer;" title="Chạm để sửa lịch sử liều" data-dose-key="${escapeHtmlBasic(k)}" onclick="openEditDoseHistoryModal(this.dataset.doseKey)">
-          <div class="prob-top">
-            <strong>${escapeHtmlBasic(k)}</strong>
-            <div style="display:flex; gap:4px; flex-shrink:0;">
-              <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteDoseHistoryEntry(this.closest('[data-dose-key]').dataset.doseKey)">×</button>
+    <div class="repo-item-card" style="padding:8px 10px;">
+      <div onclick="toggleRepoDoseHistorySection()" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+        <strong style="color:#0b2545; font-size:13.5px;">${openDose ? "▾" : "▸"} Lịch sử liều dùng theo thuốc</strong>
+        <span class="badge">${doseKeys.length} mục</span>
+      </div>
+      ${openDose ? `
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0;">
+          ${doseKeys.length === 0 ? `<div class="muted">Chưa có liều dùng theo từng thuốc.</div>` : doseKeys.map(k => `
+            <div style="padding:6px 4px; border-bottom:1px dashed #e2e8f0; cursor:pointer;" title="Chạm để sửa lịch sử liều" data-dose-key="${escapeHtmlBasic(k)}" onclick="openEditDoseHistoryModal(this.dataset.doseKey)">
+              <div class="prob-top">
+                <strong>${escapeHtmlBasic(k)}</strong>
+                <div style="display:flex; gap:4px; flex-shrink:0;">
+                  <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteDoseHistoryEntry(this.closest('[data-dose-key]').dataset.doseKey)">×</button>
+                </div>
+              </div>
+              <div class="muted" style="margin-top:3px;">${(doseHistoryMap[k] || []).map(x => escapeHtmlBasic(x)).join(" • ")}</div>
             </div>
-          </div>
-          <div class="muted" style="margin-top:3px;">${(doseHistoryMap[k] || []).map(x => escapeHtmlBasic(x)).join(" • ")}</div>
+          `).join("")}
         </div>
-      `).join("")}
+      ` : ""}
     </div>
   `;
 }
@@ -4219,6 +4325,17 @@ const BULK_NEXT_LABS_AUDIT_PRESET = [
   "Siêu âm tim / Siêu âm bụng"
 ];
 
+function toggleRepoLabGroup(groupName) {
+  uiState.openRepoLabGroups = uiState.openRepoLabGroups || {};
+  uiState.openRepoLabGroups[groupName] = !uiState.openRepoLabGroups[groupName];
+  renderRepositoryBodyOnly();
+}
+
+function toggleRepoNextLabsListSection() {
+  uiState.openRepoNextLabsList = !uiState.openRepoNextLabsList;
+  renderRepositoryBodyOnly();
+}
+
 function renderRepoNextLabsTab(body, q) {
   if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
   const arr = (rulePack.customSuggestions && Array.isArray(rulePack.customSuggestions.rnd_next_labs))
@@ -4234,23 +4351,30 @@ function renderRepoNextLabsTab(body, q) {
     String(c.group || "").toLowerCase().includes(q)
   );
 
-  body.innerHTML = `
-    <div class="repo-item-card" style="margin-bottom:12px;">
-      <div class="prob-top" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
-        <strong style="color:#0b2545;">Danh mục Xét nghiệm / CLS (${catalog.length})</strong>
-        <div style="display:flex; gap:5px; flex-wrap:wrap;">
-          <button type="button" class="btn-xs btn-primary" onclick="importAuditLabCatalogPreset()">⚡ Nạp gói CLS Duyệt đơn</button>
-          <button type="button" class="btn-xs" onclick="openBulkImportLabCatalogModal()">📋 Nhập hàng loạt CLS</button>
-          <button type="button" class="btn-xs" onclick="openAddCustomLabModal()">+ Thêm 1 XN</button>
+  const labGrouped = new Map();
+  filteredCatalog.forEach(c => {
+    const g = String(c.group || "Tùy chỉnh").trim() || "Tùy chỉnh";
+    if (!labGrouped.has(g)) labGrouped.set(g, []);
+    labGrouped.get(g).push(c);
+  });
+
+  const isSearching = !!q;
+  const openLabMap = uiState.openRepoLabGroups || {};
+  const openNextList = isSearching || !!uiState.openRepoNextLabsList;
+
+  const labGroupsHtml = Array.from(labGrouped.entries()).map(([gName, items]) => {
+    const isOpen = isSearching || !!openLabMap[gName];
+    const safeGroupAttr = escapeHtmlBasic(gName);
+    return `
+      <div class="repo-item-card" style="padding:8px 10px; margin-bottom:8px;">
+        <div data-lab-group="${safeGroupAttr}" onclick="toggleRepoLabGroup(this.dataset.labGroup)"
+          style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+          <strong style="color:#0b2545; font-size:13.5px;">${isOpen ? "▾" : "▸"} ${escapeHtmlBasic(gName)}</strong>
+          <span class="badge">${items.length} XN</span>
         </div>
-      </div>
-      <div class="muted" style="font-size:12px; margin-bottom:6px;">
-        Danh mục này dùng khi nhập kết quả CLS và được Duyệt đơn BHYT tự động nhận diện (eGFR, Creatinin, Kali, AST/ALT, HbA1c, LDL...). Chạm vào mục để sửa.
-      </div>
-      <div class="tag-pool">
-        ${filteredCatalog.length === 0
-          ? `<div class="muted" style="padding:4px 0;">Chưa có chỉ số CLS phù hợp.</div>`
-          : filteredCatalog.map(c => {
+        ${isOpen ? `
+          <div class="tag-pool" style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0;">
+            ${items.map(c => {
               const idx = catalog.indexOf(c);
               const rangeTxt = (c.low !== undefined || c.high !== undefined) ? ` [${c.low ?? ""}–${c.high ?? ""}]` : "";
               return `
@@ -4259,35 +4383,56 @@ function renderRepoNextLabsTab(body, q) {
                   <button type="button" class="btn-xs btn-danger" style="min-height:18px; padding:0 5px; margin-left:4px;" onclick="event.stopPropagation(); deleteRepoLabCatalogItem(${idx})" title="Xóa khỏi danh mục">×</button>
                 </span>
               `;
-            }).join("")
-        }
+            }).join("")}
+          </div>
+        ` : ""}
       </div>
+    `;
+  }).join("");
+
+  body.innerHTML = `
+    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">
+      <button type="button" class="btn-sm btn-primary" onclick="importAuditLabCatalogPreset()">⚡ Nạp gói CLS Duyệt đơn</button>
+      <button type="button" class="btn-sm" onclick="openBulkImportLabCatalogModal()">📋 Nhập hàng loạt CLS</button>
+      <button type="button" class="btn-sm" onclick="openAddCustomLabModal()">+ Thêm 1 XN</button>
     </div>
 
-    <div class="repo-item-card">
-      <div class="prob-top" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
-        <strong style="color:#0b2545;">Đề nghị Cận lâm sàng tiếp theo (${arr.length})</strong>
-        <div style="display:flex; gap:5px; flex:1; min-width:220px; justify-content:flex-end; flex-wrap:wrap;">
-          <input type="text" id="newRepoNextLabVal" placeholder="Thêm đề nghị CLS mới (VD: Troponin T hs, D-dimer...)" style="min-height:32px; font-size:13px; flex:1; min-width:160px;"
-            onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoNextLabItem();}" />
-          <button type="button" class="btn-xs btn-primary" onclick="addRepoNextLabItem()">+ Thêm</button>
-          <button type="button" class="btn-xs" onclick="openBulkImportNextLabsModal()">📋 Hàng loạt</button>
-        </div>
+    <div style="margin-bottom:12px;">
+      <div class="muted" style="font-size:12.5px; margin-bottom:6px;">
+        Danh mục Xét nghiệm / CLS (${filteredCatalog.length}) — bấm vào từng nhóm để mở xem, hoặc gõ ô tìm kiếm phía trên.
       </div>
-      ${filteredNext.length === 0
-        ? `<div class="muted" style="padding:4px 0;">Chưa có đề nghị CLS phù hợp.</div>`
-        : filteredNext.map(val => {
-            const realIdx = arr.indexOf(val);
-            return `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editRepoNextLabItem(${realIdx})">
-                <span style="flex:1;">• ${escapeHtmlBasic(val)}</span>
-                <div style="display:flex; gap:4px; flex-shrink:0;">
-                  <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoNextLabItem(${realIdx})">×</button>
-                </div>
-              </div>
-            `;
-          }).join("")
-      }
+      ${labGroupsHtml || `<div class="muted">Chưa có chỉ số CLS phù hợp.</div>`}
+    </div>
+
+    <div class="repo-item-card" style="padding:8px 10px;">
+      <div onclick="toggleRepoNextLabsListSection()" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+        <strong style="color:#0b2545; font-size:13.5px;">${openNextList ? "▾" : "▸"} Đề nghị Cận lâm sàng tiếp theo (khi đi buồng)</strong>
+        <span class="badge">${filteredNext.length} mẫu</span>
+      </div>
+      ${openNextList ? `
+        <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0;">
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+            <input type="text" id="newRepoNextLabVal" placeholder="Thêm đề nghị CLS mới (VD: Troponin T hs, D-dimer...)" style="min-height:32px; font-size:13px; flex:1; min-width:160px;"
+              onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoNextLabItem();}" />
+            <button type="button" class="btn-xs btn-primary" onclick="addRepoNextLabItem()">+ Thêm</button>
+            <button type="button" class="btn-xs" onclick="openBulkImportNextLabsModal()">📋 Hàng loạt</button>
+          </div>
+          ${filteredNext.length === 0
+            ? `<div class="muted" style="padding:4px 0;">Chưa có đề nghị CLS phù hợp.</div>`
+            : filteredNext.map(val => {
+                const realIdx = arr.indexOf(val);
+                return `
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editRepoNextLabItem(${realIdx})">
+                    <span style="flex:1;">• ${escapeHtmlBasic(val)}</span>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                      <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoNextLabItem(${realIdx})">×</button>
+                    </div>
+                  </div>
+                `;
+              }).join("")
+          }
+        </div>
+      ` : ""}
     </div>
   `;
 }
