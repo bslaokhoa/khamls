@@ -362,7 +362,7 @@ function buildPrescriptionAuditPrompt(ctx) {
     lines.push(`  ${i + 1}. ${o.drugName} (${o.route || "PO"}) — ${o.regimen || o.dose || ""}`);
   });
 
-  lines.push("\nHãy trả lời ngắn gọn, trực diện theo đúng 4 mục:");
+  lines.push("\nHãy trả lời ngắn gọn, trực diện, xuống dòng rõ ràng theo đúng 4 mục (mỗi ý 1 gạch đầu dòng, KHÔNG viết liền thành 1 đoạn, KHÔNG dùng ký hiệu LaTeX như $K^+$, hãy viết K+, Na+, eGFR bình thường):");
   lines.push("1. [AN TOÀN & LIỀU THẬN/GAN]");
   lines.push("2. [TƯƠNG TÁC & TRÙNG NHÓM]");
   lines.push("3. [CHỐNG BỎ SÓT PHÁC ĐỒ]");
@@ -492,11 +492,77 @@ async function runGeminiDeepPrescriptionAudit() {
     }
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Không nhận được phản hồi từ Gemini.";
     if (outBox) {
-      outBox.innerHTML = `<div class="rx-audit-ai-box"><strong>✨ Nhận định từ Gemini AI:</strong>\n\n${escapeHtml(reply)}</div>`;
+      outBox.innerHTML = `<div class="rx-audit-ai-box" style="white-space:normal; line-height:1.55; font-size:13.5px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-top:8px;">
+        <div style="font-weight:700; color:#0f172a; margin-bottom:8px; font-size:14px;">✨ Nhận định từ Gemini AI</div>
+        ${formatRxAuditAiHtml(reply)}
+      </div>`;
     }
   } catch (err) {
     if (outBox) {
       outBox.innerHTML = `<div class="rx-audit-ai-box" style="color:var(--danger);">Lỗi kết nối Gemini AI: ${escapeHtml(err.message || String(err))}</div>`;
     }
   }
+}
+
+function formatRxAuditAiHtml(rawText) {
+  let clean = String(rawText || "").trim();
+  // Strip LaTeX math wrappers like $K^+$, $Na^+$, $Cl^-$
+  clean = clean
+    .replace(/\$([^$]+)\$/g, (_, inner) => inner.replace(/\^\{?([+-]|\d+[+-]?)\}?/g, "$1").replace(/_\{?([^}]+)\}?/g, "$1"))
+    .replace(/\r\n/g, "\n");
+
+  // If AI returned a single long line with inline section markers like "**1. [AN TOÀN...]" or "1. [AN TOÀN...]", insert line breaks
+  clean = clean
+    .replace(/\s+(?=\*{0,2}\d+\.\s*\[)/g, "\n\n")
+    .replace(/\s+-\s+(?=\*{1,2}[^*]+\*{1,2})/g, "\n- ");
+
+  const safe = escapeHtml(clean);
+  const applyInline = (s) => s
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  const lines = safe.split("\n");
+  const out = [];
+  let inList = false;
+
+  const closeList = () => {
+    if (inList) {
+      out.push("</ul>");
+      inList = false;
+    }
+  };
+
+  lines.forEach(rawLine => {
+    const line = rawLine.trim();
+    if (!line) {
+      closeList();
+      return;
+    }
+
+    // Section heading: "1. [AN TOÀN...]" or "### ..." or "**1. ...**"
+    const isSectionHead = /^(\*\*)?(?:#{1,4}\s*)?\d+\.\s*\[[^\]]+\]/.test(line) || /^#{1,4}\s+/.test(line);
+    if (isSectionHead) {
+      closeList();
+      const headText = applyInline(line.replace(/^#{1,4}\s*/, ""));
+      out.push(`<div style="margin-top:10px; margin-bottom:4px; padding:5px 8px; background:#e0f2fe; border-left:3px solid #0284c7; border-radius:6px; font-weight:700; color:#0c4a6e;">${headText}</div>`);
+      return;
+    }
+
+    // Bullet item: "- ...", "* ...", "• ..."
+    const bulletMatch = line.match(/^(?:-|•|\*(?!\*))\s+(.*)$/);
+    if (bulletMatch) {
+      if (!inList) {
+        out.push(`<ul style="margin:4px 0 8px 18px; padding:0;">`);
+        inList = true;
+      }
+      out.push(`<li style="margin-bottom:4px;">${applyInline(bulletMatch[1])}</li>`);
+      return;
+    }
+
+    closeList();
+    out.push(`<p style="margin:4px 0 6px 0;">${applyInline(line)}</p>`);
+  });
+
+  closeList();
+  return out.join("");
 }
