@@ -11,16 +11,17 @@ function normalizeAuditText(str) {
     .trim();
 }
 
-function getLatestLabValueByKeywords(pt, keywords) {
+function getLatestLabValueByKeywords(pt, keywords, exactCodes = []) {
   if (!pt || !Array.isArray(pt.lab_results) || pt.lab_results.length === 0) return null;
   const kwList = keywords.map(normalizeAuditText);
+  const exactList = exactCodes.map(normalizeAuditText);
   const matched = pt.lab_results
     .filter(r => {
       const codeN = normalizeAuditText(r.code);
       const nameN = normalizeAuditText(r.name);
-      return kwList.some(k => codeN.includes(k) || nameN.includes(k));
+      return exactList.includes(codeN) || kwList.some(k => codeN.includes(k) || nameN.includes(k));
     })
-    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    .sort((a, b) => `${b.date || ""} ${b.time || "00:00"}`.localeCompare(`${a.date || ""} ${a.time || "00:00"}`));
   if (!matched.length) return null;
   const top = matched[0];
   const num = parseFloat(String(top.value).replace(",", "."));
@@ -61,7 +62,7 @@ function collectPrescriptionAuditContext(pt) {
     .map(d => (typeof formatDiagnosisLineText === "function" ? formatDiagnosisLineText(d) : (d.label || d.name || String(d))));
 
   const egfrInfo = estimatePatientEgfrForAudit(pt);
-  const kLab = getLatestLabValueByKeywords(pt, ["kali", "k+", "potassium"]);
+  const kLab = getLatestLabValueByKeywords(pt, ["kali", "k+", "potassium"], ["k"]);
   const astLab = getLatestLabValueByKeywords(pt, ["ast", "sgot"]);
   const altLab = getLatestLabValueByKeywords(pt, ["alt", "sgpt"]);
   const hba1cLab = getLatestLabValueByKeywords(pt, ["hba1c"]);

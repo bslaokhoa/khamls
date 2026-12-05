@@ -187,11 +187,11 @@ function renderChecklistToolsListOnly(pt) {
       return `
         <div class="short-tool-row ${isAbn ? "is-abnormal-eval" : ""}" onclick="${s.onClick}">
           <div class="short-tool-left">
-            <span class="short-tool-title">${s.title}</span>
+            <span class="short-tool-title">${escapeHtml(s.title)}</span>
             ${badgeHtml}
           </div>
           <div class="short-tool-right" onclick="event.stopPropagation();">
-            <span class="badge badge-info" style="font-size:11px;">${s.tag}</span>
+            <span class="badge badge-info" style="font-size:11px;">${escapeHtml(s.tag)}</span>
           </div>
         </div>
       `;
@@ -221,7 +221,7 @@ function renderChecklistToolsListOnly(pt) {
     return `
       <div class="short-tool-row ${isAbn ? "is-abnormal-eval" : ""}" onclick="openToolEvaluatorModal('${t.id}')">
         <div class="short-tool-left">
-          <span class="short-tool-title">${t.name}</span>
+          <span class="short-tool-title">${escapeHtml(t.name)}</span>
           ${evalBadgeHtml}
         </div>
         <div class="short-tool-right" onclick="event.stopPropagation();">
@@ -2778,7 +2778,7 @@ function renderRoundSection(pt) {
     rpContainer.innerHTML = pt.problems.map((prb, idx) => `
       <div class="prob-item round-press-item" data-round-prob-idx="${idx}" style="background:#fff; cursor:pointer;" title="Ấn giữ để sửa hoặc xóa vấn đề">
         <div class="prob-top">
-          <strong>${prb.title}</strong>
+          <strong>${escapeHtml(prb.title)}</strong>
           <div style="display:flex; gap:5px; align-items:center;">
             <span class="muted" style="font-size:11px;">giữ để sửa/xóa</span>
             <select id="rndTrend_${idx}" style="width:auto; min-height:34px; font-size:13px;" onclick="event.stopPropagation()">
@@ -2788,8 +2788,8 @@ function renderRoundSection(pt) {
             </select>
           </div>
         </div>
-        <div class="muted" style="margin:4px 0;">Mục tiêu: ${prb.target || "-"}</div>
-        <input type="text" id="rndNote_${idx}" value="${prb.note || ""}" placeholder="Ghi chú diễn tiến hôm nay cho vấn đề này..." onclick="event.stopPropagation()" />
+        <div class="muted" style="margin:4px 0;">Mục tiêu: ${escapeHtml(prb.target || "-")}</div>
+        <input type="text" id="rndNote_${idx}" value="${escapeHtml(prb.note || "")}" placeholder="Ghi chú diễn tiến hôm nay cho vấn đề này..." onclick="event.stopPropagation()" />
       </div>
     `).join("");
 
@@ -2822,13 +2822,13 @@ function renderRoundSection(pt) {
           title="Ấn giữ tiêu đề triệu chứng để sửa tên hoặc xóa">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
             <span style="flex:1; font-weight:700; color:${isNew ? "#78350f" : "#0b2545"};">
-              ${isNew ? `<span class="badge badge-warn" style="margin-right:4px;">Mới</span>` : ""}${parsed.name}
+              ${isNew ? `<span class="badge badge-warn" style="margin-right:4px;">Mới</span>` : ""}${escapeHtml(parsed.name)}
             </span>
             <span class="muted" style="font-size:11px;">giữ để sửa/xóa</span>
           </div>
           <div class="ac-wrap" onclick="event.stopPropagation()">
-            <input type="text" id="${inpId}" value="${parsed.detail.replace(/"/g, "&quot;")}"
-              placeholder="Nhập đánh giá chi tiết cho '${parsed.name.replace(/"/g, "&quot;")}' (VD: Giảm rõ so với hôm qua...) rồi ấn Enter..."
+            <input type="text" id="${inpId}" value="${escapeHtml(parsed.detail)}"
+              placeholder="Nhập đánh giá chi tiết cho '${escapeHtml(parsed.name)}' (VD: Giảm rõ so với hôm qua...) rồi ấn Enter..."
               onfocus="openSymptomDetailAc('${inpId}', '')"
               oninput="openSymptomDetailAc('${inpId}', '')"
               onchange="saveRoundSymptomInlineDetail('${type}', ${idx}, this.value)"
@@ -2899,7 +2899,7 @@ function renderRoundSection(pt) {
             <div class="dx-line-item dblclick-edit-hint" data-dx-idx="${i}" ondblclick="openEditDiagnosisLineModal('current', ${i})" title="Double click để sửa • Ấn giữ ☰ và kéo để đổi thứ tự">
               <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                 <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi thứ tự">☰</span>
-                <span style="font-size:14px; font-weight:700; color:#0b2545;">${i + 1}. ${formatDiagnosisLineText(dx)}</span>
+                <span style="font-size:14px; font-weight:700; color:#0b2545;">${i + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</span>
               </div>
               <div style="display:flex; gap:4px; flex-shrink:0;">
                 <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); removeRoundDiagnosis(${i})" title="Xóa chẩn đoán">×</button>
@@ -2980,14 +2980,14 @@ function renderRoundSection(pt) {
           </div>
           ${isExpanded ? `
             <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);" onclick="event.stopPropagation();">
-              ${admList.length ? `<div class="round-summary-para"><b>Diễn tiến triệu chứng:</b> ${admList.join(" • ")}</div>` : ""}
-              ${newList.length ? `<div class="round-summary-para new-sym-para"><b>Triệu chứng mới xuất hiện:</b> ${newList.join(" • ")}</div>` : ""}
-              ${fnParts.length ? `<div class="round-summary-para"><b>Sinh hoạt:</b> ${fnParts.join(" • ")}</div>` : ""}
-              ${(r.problemUpdates || []).map(u => `<div class="round-summary-para"><b>${u.title}</b> [${u.trend}]${u.note ? ` — ${u.note}` : ""}</div>`).join("")}
-              ${organParas.length ? organParas.map(para => `<div class="round-organ-para">${para}</div>`).join("") : ""}
-              ${(r.diagnosesSnapshot && r.diagnosesSnapshot.length) ? `<div class="round-summary-para"><b>Chẩn đoán tại phiếu:</b> ${r.diagnosesSnapshot.map((d, i) => `${i + 1}. ${formatDiagnosisLineText(d)}`).join("; ")}</div>` : ""}
-              ${(r.nextLabs && r.nextLabs.length) ? `<div class="round-summary-para"><b>Đề nghị CLS tiếp theo:</b> ${r.nextLabs.join(", ")}</div>` : ""}
-              ${r.handover ? `<div class="round-summary-para"><b>Bàn giao:</b> ${r.handover}</div>` : ""}
+              ${admList.length ? `<div class="round-summary-para"><b>Diễn tiến triệu chứng:</b> ${admList.map(escapeHtml).join(" • ")}</div>` : ""}
+              ${newList.length ? `<div class="round-summary-para new-sym-para"><b>Triệu chứng mới xuất hiện:</b> ${newList.map(escapeHtml).join(" • ")}</div>` : ""}
+              ${fnParts.length ? `<div class="round-summary-para"><b>Sinh hoạt:</b> ${fnParts.map(escapeHtml).join(" • ")}</div>` : ""}
+              ${(r.problemUpdates || []).map(u => `<div class="round-summary-para"><b>${escapeHtml(u.title)}</b> [${escapeHtml(u.trend)}]${u.note ? ` — ${escapeHtml(u.note)}` : ""}</div>`).join("")}
+              ${organParas.length ? organParas.map(para => `<div class="round-organ-para">${escapeHtml(para)}</div>`).join("") : ""}
+              ${(r.diagnosesSnapshot && r.diagnosesSnapshot.length) ? `<div class="round-summary-para"><b>Chẩn đoán tại phiếu:</b> ${r.diagnosesSnapshot.map((d, i) => `${i + 1}. ${escapeHtml(formatDiagnosisLineText(d))}`).join("; ")}</div>` : ""}
+              ${(r.nextLabs && r.nextLabs.length) ? `<div class="round-summary-para"><b>Đề nghị CLS tiếp theo:</b> ${r.nextLabs.map(escapeHtml).join(", ")}</div>` : ""}
+              ${r.handover ? `<div class="round-summary-para"><b>Bàn giao:</b> ${escapeHtml(r.handover)}</div>` : ""}
             </div>
           ` : ""}
         </div>
@@ -4317,7 +4317,11 @@ function closeModal() {
   const backdrop = document.getElementById("modalBackdrop");
   if (backdrop) backdrop.classList.remove("open");
   const modalContent = document.getElementById("modalContent");
-  if (modalContent) modalContent.innerHTML = "";
+  if (modalContent) {
+    modalContent.style.maxWidth = "";
+    modalContent.style.width = "";
+    modalContent.innerHTML = "";
+  }
   if (wasStandaloneTools && uiState.activeSection === "tools") {
     const pt = getCurrentPatient();
     if (pt) renderToolsSection(pt);

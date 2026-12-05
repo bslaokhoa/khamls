@@ -106,16 +106,6 @@ function ensureFunctionalSuggestionsInit() {
 }
 ensureFunctionalSuggestionsInit();
 
-const DEFAULT_NEXT_LAB_SUGGESTIONS = [
-  "Ion đồ (Na+, K+, Cl-)",
-  "Ure, Creatinin, eGFR",
-  "Công thức máu",
-  "CRP / Procalcitonin",
-  "NT-proBNP",
-  "ECG 12 chuyển đạo",
-  "X-quang ngực thẳng",
-  "Siêu âm tim / Siêu âm bụng"
-];
 function ensureNextLabSuggestionsInit() {
   rulePack.customSuggestions = rulePack.customSuggestions || {};
   if (!Array.isArray(rulePack.customSuggestions.rnd_next_labs) || rulePack.customSuggestions.rnd_next_labs.length === 0) {
@@ -644,15 +634,23 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.dataset.enterSaveBound = "1";
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
-          if (el.id === "historyQuickDxInput" || el.id === "intakeSingleDxInput") return;
+          if (
+            el.id === "historyQuickDxInput" ||
+            el.id === "intakeSingleDxInput" ||
+            (el.id && (
+              el.id.startsWith("organQuick_") ||
+              el.id.startsWith("histEditName_") ||
+              el.id.startsWith("histEditExtra_")
+            )) ||
+            (el.className && el.className.includes("hist-edit-field-"))
+          ) return;
           ev.preventDefault();
+          ev.stopPropagation();
           if (el.id && (el.id.startsWith("intakeDxField_") || el.id.startsWith("histSchemaField_"))) {
             hideMobileKeyboard(el);
             return;
           }
-          if (el.id && el.id.startsWith("organQuick_")) {
-            commitIntakeOrganQuickEntry(el.id.replace("organQuick_", ""));
-          } else if (el.id && el.id.startsWith("organNote_")) {
+          if (el.id && el.id.startsWith("organNote_")) {
             saveSingleIntakeOrganNote(el.id.replace("organNote_", ""));
           } else if (el.id && el.id.startsWith("func")) {
             const inferredCtx = sugCtx || ({
@@ -673,8 +671,17 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.dataset.enterSaveBound = "1";
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
-          if (el.id === "rndAdmSymInput" || el.id === "rndAdmSymDetailInput" || el.id === "roundSingleDxInput") return;
+          if (
+            el.id === "rndAdmSymInput" ||
+            el.id === "rndAdmSymDetailInput" ||
+            el.id === "roundSingleDxInput" ||
+            (el.id && (
+              el.id.startsWith("rndOrganQuick_") ||
+              el.id.startsWith("rndSymInlineDetail_")
+            ))
+          ) return;
           ev.preventDefault();
+          ev.stopPropagation();
           if (el.id && el.id.startsWith("roundDxField_")) {
             hideMobileKeyboard(el);
             return;
@@ -731,6 +738,26 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
     wrap.appendChild(ctrls);
     el.dataset.clearEnhanced = "1";
   });
+}
+
+function handleOrganQuickSubmit(scope, sysCode) {
+  if (scope === "round") {
+    if (typeof commitRoundOrganQuickEntry === "function") commitRoundOrganQuickEntry(sysCode);
+  } else {
+    if (typeof commitIntakeOrganQuickEntry === "function") commitIntakeOrganQuickEntry(sysCode);
+  }
+}
+
+function handleOrganQuickKeydown(event, scope, sysCode) {
+  if (event && (event.key === "Enter" || event.keyCode === 13) && !event.shiftKey) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === "function") {
+      event.stopImmediatePropagation();
+    }
+    closeAllFocusAc();
+    handleOrganQuickSubmit(scope, sysCode);
+  }
 }
 
 function addCustomSuggestionToRulePack(sugCtx, rawVal) {
@@ -1820,10 +1847,10 @@ function renderWardList() {
     return `
       <div class="pt-card acuity-${pt.acuity_level} ${isSelected ? "selected" : ""}" onclick="selectPatient('${pt.id}')">
         <div class="pt-card-top">
-          <span class="pt-room">${pt.room_bed || "Chưa xếp giường"}</span>
-          <span class="muted">${pt.code} • ${pt.sync_meta?.sync_status === "synced" ? "Cloud ✓" : "Local"}</span>
+          <span class="pt-room">${escapeHtml(pt.room_bed || "Chưa xếp giường")}</span>
+          <span class="muted">${escapeHtml(pt.code)} • ${pt.sync_meta?.sync_status === "synced" ? "Cloud ✓" : "Local"}</span>
         </div>
-        <div class="pt-name">${pt.display_name} (${pt.age}T, ${pt.sex})</div>
+        <div class="pt-name">${escapeHtml(pt.display_name)} (${pt.age}T, ${escapeHtml(pt.sex)})</div>
         <div class="pt-dx" style="font-weight:700; color:#0b2545;">${dxLinesHtml}</div>
         <div class="badge-row">
           ${latestV ? `<span class="badge">HA ${latestV.sbp}/${latestV.dbp} • M ${latestV.hr} • SpO2 ${latestV.spo2}%</span>` : ""}

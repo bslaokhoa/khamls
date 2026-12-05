@@ -30,7 +30,7 @@ function renderPatientWorkspace() {
 
   const allergyEl = document.getElementById("ptAllergyBanner");
   allergyEl.innerHTML = (pt.allergies && pt.allergies.length)
-    ? `<span class="badge badge-danger">DỊ ỨNG: ${pt.allergies.join(", ")}</span>`
+    ? `<span class="badge badge-danger">DỊ ỨNG: ${pt.allergies.map(escapeHtml).join(", ")}</span>`
     : `<span class="muted">Dị ứng: Chưa ghi nhận</span>`;
 
   const btnArch = document.getElementById("btnArchivePatient");
@@ -141,9 +141,9 @@ function renderOverviewSection(pt) {
       abnToolsBox.innerHTML = abnormalAssessments.map(a => `
         <div class="alert-box alert-danger" style="margin-bottom:6px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
           <div>
-            <strong>${a.toolName}</strong> <span class="badge badge-danger">Bất thường</span>
-            <div style="margin-top:3px;">${a.summary}</div>
-            <div class="muted" style="font-size:11.5px; margin-top:2px;">Thời điểm: ${a.timestamp}</div>
+            <strong>${escapeHtml(a.toolName)}</strong> <span class="badge badge-danger">Bất thường</span>
+            <div style="margin-top:3px;">${escapeHtml(a.summary)}</div>
+            <div class="muted" style="font-size:11.5px; margin-top:2px;">Thời điểm: ${escapeHtml(a.timestamp)}</div>
           </div>
           <button class="btn-xs" onclick="detachAssessmentFromOverview('${a.id}')">Gỡ</button>
         </div>
@@ -160,15 +160,15 @@ function renderOverviewSection(pt) {
       return `
         <div class="prob-item">
           <div class="prob-top">
-            <strong>${prb.title}</strong>
+            <strong>${escapeHtml(prb.title)}</strong>
             <div style="display:flex; gap:5px; align-items:center;">
-              <span class="badge ${trBadge}">${prb.trend}</span>
+              <span class="badge ${trBadge}">${escapeHtml(prb.trend)}</span>
               <button class="btn-xs" onclick="openEditProblemModal(${idx})">Sửa</button>
               <button class="btn-xs" onclick="deleteProblemWithConfirm(${idx})">Xóa</button>
             </div>
           </div>
-          <div style="margin-top:4px; font-size:13px;"><b>Mục tiêu:</b> ${prb.target || "-"}</div>
-          ${prb.note ? `<div class="muted" style="margin-top:2px;">${prb.note}</div>` : ""}
+          <div style="margin-top:4px; font-size:13px;"><b>Mục tiêu:</b> ${escapeHtml(prb.target || "-")}</div>
+          ${prb.note ? `<div class="muted" style="margin-top:2px;">${escapeHtml(prb.note)}</div>` : ""}
         </div>
       `;
     }).join("");
@@ -193,17 +193,17 @@ function renderOverviewSection(pt) {
   const hoEl = document.getElementById("overviewHandoverBox");
   const curStatusHtml = `
     <div style="margin-bottom:8px;">
-      <strong>Triệu chứng hiện tại:</strong> ${symSummary.length ? symSummary.join(" • ") : `<span class="muted">Chưa ghi nhận</span>`}
+      <strong>Triệu chứng hiện tại:</strong> ${symSummary.length ? symSummary.map(escapeHtml).join(" • ") : `<span class="muted">Chưa ghi nhận</span>`}
     </div>
-    ${fnSummary.length ? `<div style="margin-bottom:8px;"><strong>Sinh hoạt hiện tại:</strong> ${fnSummary.join(" • ")}</div>` : ""}
-    ${organSummary.length ? `<div style="margin-bottom:8px;"><strong>Khám thực thể hiện tại:</strong><br/>${organSummary.map(p => `<div class="round-organ-para" style="margin-top:4px; margin-bottom:4px;">${p}</div>`).join("")}</div>` : ""}
-    <div><strong>Bàn giao ca:</strong> ${pt.handover_note || "Chưa có ghi chú bàn giao ca."}</div>
+    ${fnSummary.length ? `<div style="margin-bottom:8px;"><strong>Sinh hoạt hiện tại:</strong> ${fnSummary.map(escapeHtml).join(" • ")}</div>` : ""}
+    ${organSummary.length ? `<div style="margin-bottom:8px;"><strong>Khám thực thể hiện tại:</strong><br/>${organSummary.map(p => `<div class="round-organ-para" style="margin-top:4px; margin-bottom:4px;">${escapeHtml(p)}</div>`).join("")}</div>` : ""}
+    <div><strong>Bàn giao ca:</strong> ${pt.handover_note ? escapeHtml(pt.handover_note) : "Chưa có ghi chú bàn giao ca."}</div>
   `;
   hoEl.innerHTML = curStatusHtml;
   if (pt.status === "archived" && pt.archive_summary) {
     hoEl.innerHTML = `
-      <strong>Tóm tắt kết hồ sơ (${pt.archive_summary.endDate}):</strong> ${pt.archive_summary.outcome}<br/>
-      <span class="muted">${pt.archive_summary.summaryNote || ""}</span>
+      <strong>Tóm tắt kết hồ sơ (${escapeHtml(pt.archive_summary.endDate)}):</strong> ${escapeHtml(pt.archive_summary.outcome)}<br/>
+      <span class="muted">${escapeHtml(pt.archive_summary.summaryNote || "")}</span>
     `;
   }
 }
@@ -595,7 +595,7 @@ function openEditDiagnosisLineModal(listType, idx) {
   modal.innerHTML = `
     <div class="modal-header"><strong style="font-size:16px;">Sửa chẩn đoán</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>
     <label style="font-size:14px; margin-bottom:6px;">Nội dung chẩn đoán</label>
-    <textarea id="edtDxLineInput" rows="5" style="width:100%; min-height:125px; font-size:15.5px; line-height:1.55; padding:10px 12px; resize:vertical;">${formatDiagnosisLineText(dx)}</textarea>
+    <textarea id="edtDxLineInput" rows="5" style="width:100%; min-height:125px; font-size:15.5px; line-height:1.55; padding:10px 12px; resize:vertical;">${escapeHtml(formatDiagnosisLineText(dx))}</textarea>
     <div style="margin-top:12px;"><button type="button" class="btn-primary" style="width:100%; padding:10px; font-size:15px;" onclick="saveEditedDiagnosisLine('${listType}', ${idx})">Lưu thay đổi</button></div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
@@ -758,7 +758,7 @@ function renderPressureUlcerCardsHtml(sites, prefix = "pu") {
         </div>
         <div>
           <label>Kích thước (dài × rộng × sâu)</label>
-          <input type="text" data-pu-field="size" value="${site.size || ""}" placeholder="VD: 3.5 × 2.5 × 0.5 cm" />
+          <input type="text" data-pu-field="size" value="${escapeHtml(site.size || "")}" placeholder="VD: 3.5 × 2.5 × 0.5 cm" />
         </div>
         <div>
           <label>Dịch tiết</label>
@@ -867,16 +867,16 @@ function openSymptom7Modal(isEdit = false, editIdx = -1) {
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <label>Tên triệu chứng phụ</label>
-    <input type="text" id="s7Name" value="${existing?.name || ""}" placeholder="VD: Ho khan, Chóng mặt, Buồn nôn..." />
+    <input type="text" id="s7Name" value="${escapeHtml(existing?.name || "")}" placeholder="VD: Ho khan, Chóng mặt, Buồn nôn..." />
     <div class="grid-2" style="margin-top:8px;">
-      <div><label>1. Vị trí</label><input type="text" id="s7Loc" value="${existing?.location || ""}" /></div>
-      <div><label>2. Hướng lan</label><input type="text" id="s7Rad" value="${existing?.radiation || ""}" /></div>
-      <div><label>3. Tính chất &amp; Mức độ</label><input type="text" id="s7Char" value="${existing?.character || ""}" /></div>
-      <div><label>4. Hoàn cảnh khởi phát</label><input type="text" id="s7Onset" value="${existing?.onset || ""}" /></div>
-      <div><label>5. Thời gian &amp; Tần suất</label><input type="text" id="s7Dur" value="${existing?.duration || ""}" /></div>
-      <div><label>6. Yếu tố tăng/giảm</label><input type="text" id="s7Agg" value="${existing?.aggravating || ""}" /></div>
+      <div><label>1. Vị trí</label><input type="text" id="s7Loc" value="${escapeHtml(existing?.location || "")}" /></div>
+      <div><label>2. Hướng lan</label><input type="text" id="s7Rad" value="${escapeHtml(existing?.radiation || "")}" /></div>
+      <div><label>3. Tính chất &amp; Mức độ</label><input type="text" id="s7Char" value="${escapeHtml(existing?.character || "")}" /></div>
+      <div><label>4. Hoàn cảnh khởi phát</label><input type="text" id="s7Onset" value="${escapeHtml(existing?.onset || "")}" /></div>
+      <div><label>5. Thời gian &amp; Tần suất</label><input type="text" id="s7Dur" value="${escapeHtml(existing?.duration || "")}" /></div>
+      <div><label>6. Yếu tố tăng/giảm</label><input type="text" id="s7Agg" value="${escapeHtml(existing?.aggravating || "")}" /></div>
     </div>
-    <div style="margin-top:8px;"><label>7. Triệu chứng đi kèm / Ghi chú</label><input type="text" id="s7Assoc" value="${existing?.associated || ""}" /></div>
+    <div style="margin-top:8px;"><label>7. Triệu chứng đi kèm / Ghi chú</label><input type="text" id="s7Assoc" value="${escapeHtml(existing?.associated || "")}" /></div>
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveSymptom7(${isEdit}, ${editIdx})">${isEdit ? "Cập nhật triệu chứng" : "Lưu triệu chứng phụ"}</button></div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");

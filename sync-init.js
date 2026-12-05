@@ -550,6 +550,8 @@ async function pullSharedRulePackFromFirestore(cfg, headers) {
           rulePack = parsedRule;
           normalizeToolsPack();
           ensureFunctionalSuggestionsInit();
+          if (typeof ensureNextLabSuggestionsInit === "function") ensureNextLabSuggestionsInit();
+          if (typeof ensureAttrSuggestionsInit === "function") ensureAttrSuggestionsInit();
           changed = true;
         }
       }
@@ -1175,7 +1177,7 @@ function renderLabsByDateList(pt, filterDate) {
 
   const bodyRowsHtml = metricOrder.map(mKey => {
     const meta = metricMeta.get(mKey);
-    const unitSuffix = meta.unit && meta.unit !== "mô tả" ? ` <span class="muted" style="font-size:10.5px;">(${meta.unit})</span>` : "";
+    const unitSuffix = meta.unit && meta.unit !== "mô tả" ? ` <span class="muted" style="font-size:10.5px;">(${escapeHtml(meta.unit)})</span>` : "";
     const cellsHtml = sortedDates.map(d => {
       const dayItems = (byDate[d] || []).filter(x => (x.code || x.name) === mKey);
       if (!dayItems.length) return `<td style="color:#94a3b8;">-</td>`;
@@ -1191,7 +1193,7 @@ function renderLabsByDateList(pt, filterDate) {
 
     return `
       <tr>
-        <td class="cls-name-col">${meta.name}${unitSuffix}</td>
+        <td class="cls-name-col">${escapeHtml(meta.name)}${unitSuffix}</td>
         ${cellsHtml}
       </tr>
     `;
@@ -1386,7 +1388,7 @@ function renderRoundTodayLabsPreview(pt) {
     <div style="display:flex; flex-wrap:wrap; gap:5px;">
       ${todayLabs.map(r => `
         <span class="lab-pill ${isLabAbnormal(r) ? "abnormal" : ""}" style="font-size:12px; padding:4px 8px;">
-          ${r.name}: <strong>${r.value}</strong> ${r.unit !== "mô tả" ? r.unit : ""}
+          ${escapeHtml(r.name)}: <strong>${escapeHtml(r.value)}</strong> ${r.unit !== "mô tả" ? escapeHtml(r.unit) : ""}
         </span>
       `).join("")}
     </div>
@@ -1868,6 +1870,7 @@ function initGlobalSectionEnterSave() {
       return;
     }
 
+    if (el.dataset.enterSaveBound === "1") return;
     e.preventDefault();
     e.stopPropagation();
     document.querySelectorAll(".ac-menu.open").forEach(m => m.classList.remove("open"));
