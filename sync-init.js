@@ -550,6 +550,7 @@ async function pullSharedRulePackFromFirestore(cfg, headers) {
           rulePack = parsedRule;
           normalizeToolsPack();
           ensureFunctionalSuggestionsInit();
+          if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
           changed = true;
         }
       }
@@ -1182,7 +1183,7 @@ function renderLabsByDateList(pt, filterDate) {
       return `<td>` + dayItems.map(item => {
         const abn = isLabAbnormal(item);
         return `
-          <div class="cls-cell-item ${abn ? "abnormal" : ""}" data-lab-id="${item.id}" data-longpress-key="${item.code}" data-allow-tap="true" style="display:inline-flex; align-items:center; gap:3px; padding:3px 7px; border-radius:6px; margin:1px; background:${abn ? "#fef2f2" : "#f1f5f9"}; border:1px solid ${abn ? "#fca5a5" : "#cbd5e1"}; cursor:pointer; user-select:none; -webkit-user-select:none;" title="Nhấn giữ để xem biểu đồ • Chạm 2 lần để sửa hoặc xóa">
+          <div class="cls-cell-item ${abn ? "abnormal" : ""}" data-lab-id="${item.id}" data-lab-code="${item.code}" style="display:inline-flex; align-items:center; gap:3px; padding:3px 7px; border-radius:6px; margin:1px; background:${abn ? "#fef2f2" : "#f1f5f9"}; border:1px solid ${abn ? "#fca5a5" : "#cbd5e1"}; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;" title="Ấn giữ để sửa hoặc xóa CLS • Chạm 2 lần để sửa nhanh">
             <strong style="color:${abn ? "#dc2626" : "#0f172a"};">${escapeHtml(item.value)}</strong>
           </div>
         `;
@@ -1213,7 +1214,9 @@ function renderLabsByDateList(pt, filterDate) {
     </div>
   `;
 
-  bindLongPressHandlers(container, openSingleLabTrendModal);
+  if (typeof bindLabLongPressHandlers === "function") {
+    bindLabLongPressHandlers(pt);
+  }
   bindLabCellDoubleTapHandlers(container);
 }
 

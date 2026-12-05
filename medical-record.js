@@ -970,8 +970,170 @@ function renderLabsSection(pt) {
       dateFilter.value = curFilterVal;
     }
     renderLabsByDateList(pt, dateFilter.value);
+    bindLabLongPressHandlers(pt);
   }
 }
+
+function extractLabIdFromElement(el, pt) {
+  if (!el) return "";
+  const direct = el.dataset?.labId || (el.dataset?.id && String(el.dataset.id).startsWith("LAB-") ? el.dataset.id : "");
+  if (direct) return direct;
+
+  const inspectAttrs = [el.getAttribute("onclick"), el.getAttribute("ondblclick")];
+  el.querySelectorAll("[onclick], [ondblclick]").forEach(ch => {
+    inspectAttrs.push(ch.getAttribute("onclick"), ch.getAttribute("ondblclick"));
+  });
+  for (const attr of inspectAttrs) {
+    if (!attr) continue;
+    const m = attr.match(/(?:openEditLabModal|deleteLabEntry|openLabActionSheet)\(['"]([^'"]+)['"]\)/);
+    if (m && m[1]) return m[1];
+  }
+
+  if (pt && Array.isArray(pt.lab_results)) {
+    const code = el.dataset?.longpressKey || "";
+    const txt = (el.textContent || "").toLowerCase();
+    const candidates = code
+      ? pt.lab_results.filter(r => r.code === code)
+      : pt.lab_results;
+    for (const r of candidates) {
+      const rName = String(r.name || "").toLowerCase();
+      const rVal = String(r.value || "").toLowerCase();
+      if (rName && rVal && txt.includes(rName) && txt.includes(rVal)) {
+        return r.id;
+      }
+    }
+    if (code && candidates.length === 1) return candidates[0].id;
+  }
+  return "";
+}
+
+function bindLabLongPressHandlers(pt) {
+  const secLabs = document.getElementById("sec-labs");
+  if (!secLabs || !pt) return;
+
+  const pool = document.getElementById("labMultiSelectPool");
+  const candidateSet = new Set();
+
+  secLabs.querySelectorAll("[data-lab-id], [data-id^='LAB-'], [onclick*='openEditLabModal'], [ondblclick*='openEditLabModal'], [onclick*='deleteLabEntry']").forEach(node => {
+    if (pool && pool.contains(node)) return;
+    const row = node.closest(".prob-item, .lab-item, .lab-row, tr, .lab-pill") || node;
+    if (pool && pool.contains(row)) return;
+    candidateSet.add(row);
+  });
+
+  secLabs.querySelectorAll(".prob-item, .lab-item, .lab-row, .lab-pill, tbody tr").forEach(node => {
+    if (pool && pool.contains(node)) return;
+    if (node.querySelector("select, input, textarea")) return;
+    candidateSet.add(node);
+  });
+
+  candidateSet.forEach(rawRow => {
+    const labId = extractLabIdFromElement(rawRow, pt);
+    if (!labId) return;
+
+    let row = rawRow;
+    if (row.hasAttribute("data-longpress-key") && row.dataset.labLpCloned !== "1") {
+      const cloned = row.cloneNode(true);
+      cloned.dataset.labLpCloned = "1";
+      row.parentNode.replaceChild(cloned, row);
+      row = cloned;
+    }
+    if (row.dataset.labLongPressBound === "1") return;
+    row.dataset.labLongPressBound = "1";
+    row.dataset.labId = labId;
+    row.style.cursor = "pointer";
+    if (!row.title) row.title = "Ấn giữ để sửa hoặc xóa CLS";
+
+    let timer = null;
+    let startX = 0;
+    let startY = 0;
+    let triggered = false;
+
+    const clearTimer = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      row.classList.remove("press-hold-active", "pressing");
+    };
+
+    row.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) return;
+      if (e.target && e.target.closest("button, a, input, select, textarea")) return;
+      startX = e.clientX;
+      startY = e.clientY;
+      triggered = false;
+      row.classList.add("press-hold-active");
+      timer = setTimeout(() => {
+        triggered = true;
+        row.classList.remove("press-hold-active");
+        if (navigator.vibrate) navigator.vibrate(25);
+        openLabActionSheet(labId);
+      }, 420);
+    });
+
+    row.addEventListener("pointermove", (e) => {
+      if (!timer) return;
+      if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+        clearTimer();
+      }
+    });
+
+    row.addEventListener("pointerup", clearTimer);
+    row.addEventListener("pointercancel", clearTimer);
+    row.addEventListener("pointerleave", clearTimer);
+    row.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      clearTimer();
+      if (!triggered) openLabActionSheet(labId);
+    });
+  });
+}
+
+function openLabActionSheet(labId) {
+  const pt = getCurrentPatient();
+  const item = (pt?.lab_results || []).find(r => r.id === labId);
+  if (!item) return;
+
+  const modal = document.getElementById("modalContent");
+  modal.style.maxWidth = "440px";
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Thao tác Cận lâm sàng</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div style="margin-bottom:14px;">
+      <div style="font-size:16px; font-weight:700; color:#0b2545;">${escapeHtml(item.name)}</div>
+      <div style="margin-top:4px; font-size:15px;">
+        Kết quả: <strong>${escapeHtml(item.value)}</strong> ${item.unit && item.unit !== "mô tả" ? escapeHtml(item.unit) : ""}
+      </div>
+      <div class="muted" style="margin-top:3px;">Ngày: ${escapeHtml(item.date || "-")}${item.time ? ` • ${escapeHtml(item.time)}` : ""}</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="closeModal(); openEditLabModal('${labId}');">✎ Sửa kết quả CLS</button>
+      <button type="button" class="btn-sm" style="width:100%;" onclick="closeModal(); openSingleLabTrendModal('${escapeHtml(item.code)}');">📈 Xem biểu đồ diễn tiến</button>
+      <button type="button" class="btn-danger" style="width:100%;" onclick="closeModal(); deleteLabEntry('${labId}');">🗑 Xóa kết quả CLS</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+(function attachLabListHook() {
+  const hook = () => {
+    if (typeof window.renderLabsByDateList === "function" && !window.renderLabsByDateList.__labLpHooked) {
+      const orig = window.renderLabsByDateList;
+      const wrapped = function (pt, filterVal) {
+        const res = orig.apply(this, arguments);
+        try { bindLabLongPressHandlers(pt || getCurrentPatient()); } catch (_) {}
+        return res;
+      };
+      wrapped.__labLpHooked = true;
+      window.renderLabsByDateList = wrapped;
+    }
+  };
+  hook();
+  document.addEventListener("DOMContentLoaded", hook);
+})();
 
 function openAddLabEntryModal() {
   const pt = getCurrentPatient();

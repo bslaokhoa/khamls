@@ -3236,7 +3236,7 @@ function renderRepositoryIntoTarget(container) {
   container.innerHTML = `
     <div class="card">
       <div class="card-title">
-        <span>📦 Kho gợi ý (Chẩn đoán, Tiền sử, Lý do vào viện, Sinh hoạt, Thuốc, Khám cơ quan)</span>
+        <span>📦 Kho gợi ý (Chẩn đoán, Tiền sử, Lý do vào viện, Sinh hoạt, Thuốc, Khám cơ quan, Đề nghị CLS)</span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-sm" onclick="downloadCurrentRulePack()">⬇ Xuất JSON</button>
           <button type="button" class="btn-sm" onclick="openRuleImportModal()">⬆ Nạp JSON</button>
@@ -3250,6 +3250,7 @@ function renderRepositoryIntoTarget(container) {
         <button type="button" class="chip ${sub === "functional" ? "active" : ""}" onclick="switchRepoSubTab('functional')">Sinh hoạt</button>
         <button type="button" class="chip ${sub === "drugs" ? "active" : ""}" onclick="switchRepoSubTab('drugs')">Thuốc &amp; Liều</button>
         <button type="button" class="chip ${sub === "organs" ? "active" : ""}" onclick="switchRepoSubTab('organs')">Khám cơ quan</button>
+        <button type="button" class="chip ${sub === "next_labs" ? "active" : ""}" onclick="switchRepoSubTab('next_labs')">Đề nghị CLS</button>
       </div>
 
       <div style="margin-bottom:10px;">
@@ -3281,6 +3282,7 @@ function renderRepositoryBodyOnly(container) {
   else if (sub === "functional") renderRepoFunctionalTab(body, q);
   else if (sub === "drugs") renderRepoDrugsTab(body, q);
   else if (sub === "organs") renderRepoOrgansTab(body, q);
+  else if (sub === "next_labs") renderRepoNextLabsTab(body, q);
 
   enhanceAllInputsWithClearAndSuggest(body);
 }
@@ -3761,13 +3763,18 @@ function deleteRepoFunctionalItem(funcKey, idx) {
 }
 
 function renderRepoDrugsTab(body, q) {
-  const customDrugs = (rulePack.customDrugCatalog || []).map(d => typeof d === "string" ? d : (d.name || ""));
-  const allDrugs = Array.from(new Set([...customDrugs, ...BASE_DRUG_SUGGESTIONS])).filter(d => !q || d.toLowerCase().includes(q));
-  const doseKeys = Object.keys(doseHistoryMap || {}).filter(k => k !== "__all__" && (!q || k.includes(q)));
+  const customDrugs = (rulePack.customDrugCatalog || [])
+    .map(d => typeof d === "string" ? d : (d.name || d.drugName || ""))
+    .filter(Boolean);
+  const hiddenSet = new Set((rulePack.hiddenBaseDrugs || []).map(x => String(x).toLowerCase()));
+  const visibleBase = BASE_DRUG_SUGGESTIONS.filter(d => !hiddenSet.has(String(d).toLowerCase()));
+  const allDrugs = Array.from(new Set([...customDrugs, ...visibleBase])).filter(d => !q || d.toLowerCase().includes(q));
+  const doseKeys = Object.keys(doseHistoryMap || {}).filter(k => k !== "__all__" && (!q || k.toLowerCase().includes(q)));
 
   body.innerHTML = `
     <div style="display:flex; gap:6px; margin-bottom:12px;">
-      <input type="text" id="newRepoDrugName" placeholder="Thêm tên thuốc mới vào kho gợi ý..." style="flex:1;" />
+      <input type="text" id="newRepoDrugName" placeholder="Thêm tên thuốc mới vào kho gợi ý..." style="flex:1;"
+        onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoDrugItem();}" />
       <button type="button" class="btn-primary" onclick="addRepoDrugItem()">+ Thêm thuốc</button>
     </div>
 
@@ -3775,11 +3782,12 @@ function renderRepoDrugsTab(body, q) {
       <strong style="display:block; margin-bottom:6px;">Danh mục thuốc gợi ý (${allDrugs.length})</strong>
       <div class="tag-pool">
         ${allDrugs.map(d => {
-          const isCustom = customDrugs.includes(d);
+          const safeDrug = escapeHtmlBasic(d);
           return `
-            <span class="repo-field-chip" style="padding:6px 10px; font-size:13px;">
-              ${d}
-              ${isCustom ? `<button type="button" class="btn-xs" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="deleteCustomDrug('${d.replace(/'/g, "\\'")}')">×</button>` : ""}
+            <span class="repo-field-chip" style="padding:6px 10px; font-size:13px;" data-drug-name="${safeDrug}">
+              <span>${safeDrug}</span>
+              <button type="button" class="btn-xs" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="openEditRepoDrugModal(this.parentElement.dataset.drugName)" title="Sửa tên thuốc">✎</button>
+              <button type="button" class="btn-xs btn-danger" style="min-height:20px; padding:0 5px; margin-left:2px;" onclick="deleteRepoDrug(this.parentElement.dataset.drugName)" title="Xóa khỏi kho">×</button>
             </span>
           `;
         }).join("")}
@@ -3789,9 +3797,15 @@ function renderRepoDrugsTab(body, q) {
     <div>
       <strong style="display:block; margin-bottom:6px;">Lịch sử liều dùng theo thuốc</strong>
       ${doseKeys.length === 0 ? `<div class="muted">Chưa có liều dùng theo từng thuốc.</div>` : doseKeys.map(k => `
-        <div class="repo-item-card">
-          <strong>${k}</strong>
-          <div class="muted" style="margin-top:3px;">${(doseHistoryMap[k] || []).join(" • ")}</div>
+        <div class="repo-item-card" data-dose-key="${escapeHtmlBasic(k)}">
+          <div class="prob-top">
+            <strong>${escapeHtmlBasic(k)}</strong>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button type="button" class="btn-xs" onclick="openEditDoseHistoryModal(this.closest('[data-dose-key]').dataset.doseKey)">✎ Sửa</button>
+              <button type="button" class="btn-xs btn-danger" onclick="deleteDoseHistoryEntry(this.closest('[data-dose-key]').dataset.doseKey)">×</button>
+            </div>
+          </div>
+          <div class="muted" style="margin-top:3px;">${(doseHistoryMap[k] || []).map(x => escapeHtmlBasic(x)).join(" • ")}</div>
         </div>
       `).join("")}
     </div>
@@ -3799,20 +3813,260 @@ function renderRepoDrugsTab(body, q) {
 }
 
 function addRepoDrugItem() {
-  const name = (document.getElementById("newRepoDrugName")?.value || "").trim();
+  const inp = document.getElementById("newRepoDrugName");
+  const name = (inp?.value || "").trim();
   if (!name) return;
   pushUndoSnapshot();
   rulePack.customDrugCatalog = rulePack.customDrugCatalog || [];
-  if (!rulePack.customDrugCatalog.includes(name)) rulePack.customDrugCatalog.unshift(name);
+  const exists = rulePack.customDrugCatalog.some(d => (typeof d === "string" ? d : (d.name || d.drugName || "")).toLowerCase() === name.toLowerCase());
+  if (!exists) rulePack.customDrugCatalog.unshift(name);
+  if (Array.isArray(rulePack.hiddenBaseDrugs)) {
+    rulePack.hiddenBaseDrugs = rulePack.hiddenBaseDrugs.filter(x => String(x).toLowerCase() !== name.toLowerCase());
+  }
+  hideMobileKeyboard(inp);
   saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   rerenderActiveRepo();
+  showToast("Đã thêm thuốc vào Kho gợi ý");
+}
+
+function openEditRepoDrugModal(oldName) {
+  if (!oldName) return;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa tên thuốc trong Kho</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <label>Tên thuốc</label>
+    <input type="text" id="edtRepoDrugName" value="${escapeHtmlBasic(oldName)}" data-old-name="${escapeHtmlBasic(oldName)}"
+      onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedRepoDrug();}" />
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoDrug()">Lưu thay đổi</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
+  setTimeout(() => document.getElementById("edtRepoDrugName")?.focus(), 40);
+}
+
+function saveEditedRepoDrug() {
+  const inp = document.getElementById("edtRepoDrugName");
+  const oldName = (inp?.dataset.oldName || "").trim();
+  const newName = (inp?.value || "").trim();
+  if (!oldName || !newName) return;
+
+  pushUndoSnapshot();
+  rulePack.customDrugCatalog = rulePack.customDrugCatalog || [];
+  const oldLower = oldName.toLowerCase();
+  const newLower = newName.toLowerCase();
+
+  let replaced = false;
+  rulePack.customDrugCatalog = rulePack.customDrugCatalog.map(d => {
+    const val = typeof d === "string" ? d : (d.name || d.drugName || "");
+    if (val.toLowerCase() === oldLower) {
+      replaced = true;
+      return newName;
+    }
+    return d;
+  });
+
+  if (!replaced) {
+    rulePack.hiddenBaseDrugs = rulePack.hiddenBaseDrugs || [];
+    if (!rulePack.hiddenBaseDrugs.some(x => String(x).toLowerCase() === oldLower)) {
+      rulePack.hiddenBaseDrugs.push(oldName);
+    }
+    if (!rulePack.customDrugCatalog.some(d => (typeof d === "string" ? d : (d.name || d.drugName || "")).toLowerCase() === newLower)) {
+      rulePack.customDrugCatalog.unshift(newName);
+    }
+  }
+
+  if (doseHistoryMap && doseHistoryMap[oldLower] && oldLower !== newLower) {
+    const existingNew = Array.isArray(doseHistoryMap[newLower]) ? doseHistoryMap[newLower] : [];
+    doseHistoryMap[newLower] = Array.from(new Set([...doseHistoryMap[oldLower], ...existingNew]));
+    delete doseHistoryMap[oldLower];
+  }
+
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast("Đã cập nhật tên thuốc trong Kho");
+}
+
+function deleteRepoDrug(name) {
+  if (!name) return;
+  askConfirm("Xóa thuốc khỏi Kho", `Xóa "${name}" khỏi Danh mục thuốc gợi ý?`, () => {
+    pushUndoSnapshot();
+    const targetLower = name.toLowerCase();
+    rulePack.customDrugCatalog = (rulePack.customDrugCatalog || []).filter(d => {
+      const val = typeof d === "string" ? d : (d.name || d.drugName || "");
+      return val.toLowerCase() !== targetLower;
+    });
+    if (BASE_DRUG_SUGGESTIONS.some(d => String(d).toLowerCase() === targetLower)) {
+      rulePack.hiddenBaseDrugs = rulePack.hiddenBaseDrugs || [];
+      if (!rulePack.hiddenBaseDrugs.some(x => String(x).toLowerCase() === targetLower)) {
+        rulePack.hiddenBaseDrugs.push(name);
+      }
+    }
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+    rerenderActiveRepo();
+    showToast("Đã xóa thuốc khỏi Kho");
+  }, true);
 }
 
 function deleteCustomDrug(name) {
+  deleteRepoDrug(name);
+}
+
+function openEditDoseHistoryModal(drugKey) {
+  if (!drugKey || !doseHistoryMap[drugKey]) return;
+  const lines = (doseHistoryMap[drugKey] || []).join("\n");
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa lịch sử liều — ${escapeHtmlBasic(drugKey)}</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <label>Danh sách liều gợi ý (mỗi dòng 1 liều)</label>
+    <textarea id="edtDoseHistoryLines" rows="6" data-drug-key="${escapeHtmlBasic(drugKey)}">${escapeHtmlBasic(lines)}</textarea>
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedDoseHistory()">Lưu thay đổi</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
+}
+
+function saveEditedDoseHistory() {
+  const ta = document.getElementById("edtDoseHistoryLines");
+  const drugKey = ta?.dataset.drugKey || "";
+  if (!drugKey) return;
+  const items = (ta.value || "")
+    .split(/\\r?\n/)
+    .map(s => s.trim())
+    .filter(Boolean);
   pushUndoSnapshot();
-  rulePack.customDrugCatalog = (rulePack.customDrugCatalog || []).filter(d => d !== name);
+  if (items.length === 0) {
+    delete doseHistoryMap[drugKey];
+  } else {
+    doseHistoryMap[drugKey] = Array.from(new Set(items));
+  }
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast("Đã cập nhật lịch sử liều dùng");
+}
+
+function deleteDoseHistoryEntry(drugKey) {
+  if (!drugKey) return;
+  askConfirm("Xóa lịch sử liều dùng", `Xóa toàn bộ gợi ý liều của "${drugKey}"?`, () => {
+    pushUndoSnapshot();
+    delete doseHistoryMap[drugKey];
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+    rerenderActiveRepo();
+    showToast("Đã xóa lịch sử liều dùng");
+  }, true);
+}
+
+function renderRepoNextLabsTab(body, q) {
+  if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
+  const arr = (rulePack.customSuggestions && Array.isArray(rulePack.customSuggestions.rnd_next_labs))
+    ? rulePack.customSuggestions.rnd_next_labs
+    : [];
+  const filtered = arr.filter(item => !q || String(item).toLowerCase().includes(q));
+
+  body.innerHTML = `
+    <div class="repo-item-card">
+      <div class="prob-top" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+        <strong style="color:#0b2545;">Đề nghị Cận lâm sàng tiếp theo (${arr.length})</strong>
+        <div style="display:flex; gap:5px; flex:1; min-width:220px; justify-content:flex-end;">
+          <input type="text" id="newRepoNextLabVal" placeholder="Thêm đề nghị CLS mới (VD: Troponin T hs, D-dimer...)" style="min-height:32px; font-size:13px;"
+            onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoNextLabItem();}" />
+          <button type="button" class="btn-xs btn-primary" onclick="addRepoNextLabItem()">+ Thêm</button>
+        </div>
+      </div>
+      ${filtered.length === 0
+        ? `<div class="muted" style="padding:4px 0;">Chưa có đề nghị CLS phù hợp.</div>`
+        : filtered.map(val => {
+            const realIdx = arr.indexOf(val);
+            return `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
+                <span style="flex:1;">• ${escapeHtmlBasic(val)}</span>
+                <div style="display:flex; gap:4px; flex-shrink:0;">
+                  <button type="button" class="btn-xs" onclick="editRepoNextLabItem(${realIdx})">✎</button>
+                  <button type="button" class="btn-xs btn-danger" onclick="deleteRepoNextLabItem(${realIdx})">×</button>
+                </div>
+              </div>
+            `;
+          }).join("")
+      }
+    </div>
+  `;
+}
+
+function addRepoNextLabItem() {
+  const inp = document.getElementById("newRepoNextLabVal");
+  const val = (inp?.value || "").trim();
+  if (!val) return;
+  pushUndoSnapshot();
+  if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
+  rulePack.customSuggestions = rulePack.customSuggestions || {};
+  const arr = rulePack.customSuggestions.rnd_next_labs || [];
+  if (!arr.some(x => String(x).toLowerCase() === val.toLowerCase())) {
+    arr.unshift(val);
+  }
+  rulePack.customSuggestions.rnd_next_labs = arr;
+  hideMobileKeyboard(inp);
   saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   rerenderActiveRepo();
+  showToast("Đã thêm đề nghị CLS vào Kho");
+}
+
+function editRepoNextLabItem(idx) {
+  if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
+  const arr = rulePack.customSuggestions?.rnd_next_labs || [];
+  const cur = arr[idx];
+  if (cur === undefined) return;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa đề nghị Cận lâm sàng</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <label>Nội dung đề nghị CLS</label>
+    <input type="text" id="edtRepoNextLabVal" value="${escapeHtmlBasic(cur)}"
+      onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedRepoNextLabItem(${idx});}" />
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoNextLabItem(${idx})">Lưu thay đổi</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
+  setTimeout(() => document.getElementById("edtRepoNextLabVal")?.focus(), 40);
+}
+
+function saveEditedRepoNextLabItem(idx) {
+  const arr = rulePack.customSuggestions?.rnd_next_labs || [];
+  const next = (document.getElementById("edtRepoNextLabVal")?.value || "").trim();
+  if (!next || arr[idx] === undefined) return;
+  pushUndoSnapshot();
+  arr[idx] = next;
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast("Đã cập nhật đề nghị CLS");
+}
+
+function deleteRepoNextLabItem(idx) {
+  const arr = rulePack.customSuggestions?.rnd_next_labs || [];
+  const cur = arr[idx];
+  if (cur === undefined) return;
+  askConfirm("Xóa đề nghị CLS", `Xóa "${cur}" khỏi Kho gợi ý?`, () => {
+    pushUndoSnapshot();
+    arr.splice(idx, 1);
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+    rerenderActiveRepo();
+    showToast("Đã xóa đề nghị CLS khỏi Kho");
+  }, true);
 }
 
 function renderRepoOrgansTab(body, q) {

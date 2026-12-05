@@ -106,6 +106,24 @@ function ensureFunctionalSuggestionsInit() {
 }
 ensureFunctionalSuggestionsInit();
 
+const DEFAULT_NEXT_LABS_SUGGESTIONS = [
+  "Ion đồ (Na+, K+, Cl-)",
+  "Ure, Creatinin, eGFR",
+  "Công thức máu",
+  "CRP / Procalcitonin",
+  "NT-proBNP",
+  "ECG 12 chuyển đạo",
+  "X-quang ngực thẳng",
+  "Siêu âm tim / Siêu âm bụng"
+];
+function ensureNextLabsSuggestionsInit() {
+  rulePack.customSuggestions = rulePack.customSuggestions || {};
+  if (!Array.isArray(rulePack.customSuggestions.rnd_next_labs) || rulePack.customSuggestions.rnd_next_labs.length === 0) {
+    rulePack.customSuggestions.rnd_next_labs = [...DEFAULT_NEXT_LABS_SUGGESTIONS];
+  }
+}
+ensureNextLabsSuggestionsInit();
+
 // Merge default schemas & Musculoskeletal (msk) organ system if user had an older rulePack stored in localStorage
 (function mergeDefaultSchemasIntoRulePack() {
   const defDxMap = new Map(DEFAULT_RULE_PACK.diagnosisRules.map(d => [d.label.toLowerCase(), d]));
@@ -261,6 +279,7 @@ function performUndo() {
   rulePack = prev.rulePack;
   normalizeToolsPack();
   ensureFunctionalSuggestionsInit();
+  ensureNextLabsSuggestionsInit();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   localStorage.setItem(RULES_KEY, JSON.stringify(rulePack));
   if (!db.patients.some(p => p.id === uiState.selectedPatientId)) {
@@ -281,6 +300,7 @@ function performRedo() {
   rulePack = next.rulePack;
   normalizeToolsPack();
   ensureFunctionalSuggestionsInit();
+  ensureNextLabsSuggestionsInit();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   localStorage.setItem(RULES_KEY, JSON.stringify(rulePack));
   if (!db.patients.some(p => p.id === uiState.selectedPatientId)) {
@@ -973,15 +993,21 @@ function getSuggestionItemsForContext(contextType, filterText) {
     ].map(s => ({ label: s, mode: "replace" }));
     list = [...progressBase, ...ccBase];
   } else if (contextType === "rnd_next_labs") {
-    list = ["Ion đồ (Na+, K+, Cl-)", "Ure, Creatinin, eGFR", "Công thức máu", "CRP / Procalcitonin", "NT-proBNP", "ECG 12 chuyển đạo", "X-quang ngực thẳng", "Siêu âm tim / Siêu âm bụng"].map(s => ({ label: s, mode: "append_comma" }));
+    ensureNextLabsSuggestionsInit();
+    const arr = (rulePack.customSuggestions && Array.isArray(rulePack.customSuggestions.rnd_next_labs))
+      ? rulePack.customSuggestions.rnd_next_labs
+      : DEFAULT_NEXT_LABS_SUGGESTIONS;
+    list = arr.map(s => ({ label: s, mode: "append_comma" }));
   } else if (contextType === "rx_drug") {
     const extraDrugs = (rulePack.customDrugCatalog || [])
       .map(d => typeof d === "string" ? d : (d.name || d.drugName || ""))
       .filter(Boolean);
+    const hiddenSet = new Set((rulePack.hiddenBaseDrugs || []).map(x => String(x).toLowerCase()));
+    const visibleBase = BASE_DRUG_SUGGESTIONS.filter(d => !hiddenSet.has(String(d).toLowerCase()));
     const historyDrugs = Object.keys(doseHistoryMap || {})
-      .filter(k => k !== "__all__")
+      .filter(k => k !== "__all__" && !hiddenSet.has(String(k).toLowerCase()))
       .map(k => k.charAt(0).toUpperCase() + k.slice(1));
-    const allDrugs = Array.from(new Set([...extraDrugs, ...BASE_DRUG_SUGGESTIONS, ...historyDrugs]));
+    const allDrugs = Array.from(new Set([...extraDrugs, ...visibleBase, ...historyDrugs]));
     list = allDrugs.map(d => ({ label: d, mode: "replace_drug" }));
   } else if (contextType === "rx_route") {
     list = [
@@ -1011,7 +1037,7 @@ function getSuggestionItemsForContext(contextType, filterText) {
     }));
   }
 
-  if (!["cc", "history_schema", "dx_intake", "dx_round", "rx_drug", "rx_dose", "func_appetite", "func_stool", "func_urine", "func_sleep",
+  if (!["cc", "history_schema", "dx_intake", "dx_round", "rx_drug", "rx_dose", "rnd_next_labs", "func_appetite", "func_stool", "func_urine", "func_sleep",
         "attr_loc", "attr_rad", "attr_char", "attr_onset", "attr_dur", "attr_agg", "attr_assoc"].includes(contextType)
       && !contextType.startsWith("organ_")) {
     const defaultMode = contextType === "prior_tx" ? "append_textarea" : (contextType === "rnd_symptom" ? "replace" : "append_comma");
