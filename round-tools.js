@@ -3757,6 +3757,71 @@ function deleteRepoFunctionalItem(funcKey, idx) {
   }, true);
 }
 
+const BULK_INTERNAL_MED_DRUGS_PRESET = [
+  // Tim mạch - Huyết áp - Suy tim
+  { name: "Bisoprolol 2.5mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Bisoprolol 5mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Carvedilol 6.25mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Tim mạch" },
+  { name: "Metoprolol succinat 50mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Perindopril 5mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Enalapril 5mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Tim mạch" },
+  { name: "Losartan 50mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Telmisartan 40mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Valsartan 80mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Sacubitril/Valsartan 50mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Tim mạch" },
+  { name: "Amlodipin 5mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Spironolacton 25mg", dose: "1 viên/ngày (sáng)", group: "Tim mạch" },
+  { name: "Furosemide 40mg", dose: "1 viên/ngày (8h sáng)", group: "Tim mạch" },
+  { name: "Furosemide 20mg/2ml", dose: "1 ống x 2 lần/ngày (TMC)", group: "Tim mạch" },
+  // Rối loạn lipid - Chống huyết khối
+  { name: "Atorvastatin 20mg", dose: "1 viên/ngày (tối)", group: "Lipid & Huyết khối" },
+  { name: "Rosuvastatin 10mg", dose: "1 viên/ngày (tối)", group: "Lipid & Huyết khối" },
+  { name: "Rosuvastatin 20mg", dose: "1 viên/ngày (tối)", group: "Lipid & Huyết khối" },
+  { name: "Aspirin 81mg", dose: "1 viên/ngày (sau ăn sáng)", group: "Lipid & Huyết khối" },
+  { name: "Clopidogrel 75mg", dose: "1 viên/ngày (sáng)", group: "Lipid & Huyết khối" },
+  { name: "Ticagrelor 90mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Lipid & Huyết khối" },
+  { name: "Rivaroxaban 15mg", dose: "1 viên/ngày (cùng bữa ăn chiều)", group: "Lipid & Huyết khối" },
+  { name: "Rivaroxaban 20mg", dose: "1 viên/ngày (cùng bữa ăn chiều)", group: "Lipid & Huyết khối" },
+  { name: "Apixaban 5mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Lipid & Huyết khối" },
+  { name: "Dabigatran 110mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Lipid & Huyết khối" },
+  { name: "Enoxaparin 40mg/0.4ml", dose: "1 bơm tiêm/ngày (TDD bụng)", group: "Lipid & Huyết khối" },
+  { name: "Acenocoumarol 4mg", dose: "1/4 - 1/2 viên/ngày (tối, chỉnh theo INR)", group: "Lipid & Huyết khối" },
+  // Đái tháo đường - Gút
+  { name: "Metformin 850mg", dose: "1 viên x 2 lần/ngày (sau ăn sáng - chiều)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Metformin 1000mg", dose: "1 viên/ngày (sau ăn tối)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Empagliflozin 10mg", dose: "1 viên/ngày (sáng)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Dapagliflozin 10mg", dose: "1 viên/ngày (sáng)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Sitagliptin 100mg", dose: "1 viên/ngày (sáng)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Linagliptin 5mg", dose: "1 viên/ngày (sáng)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Gliclazid MR 30mg", dose: "1 viên/ngày (trước ăn sáng)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Glimepirid 2mg", dose: "1 viên/ngày (trước ăn sáng)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Insulin glargine 100UI/ml", dose: "10 - 16 UI/ngày (TDD 21h)", group: "Nội tiết & Chuyển hóa" },
+  { name: "Allopurinol 300mg", dose: "1 viên/ngày (sau ăn)", group: "Nội tiết & Chuyển hóa" },
+  // Kháng sinh (bao gồm kháng sinh cần hội chẩn theo BHYT)
+  { name: "Ceftriaxone 1g", dose: "1 lọ x 2 lần/ngày pha NaCl 0.9% 100ml TTM", group: "Kháng sinh" },
+  { name: "Cefoperazone/Sulbactam 1g/1g", dose: "1 lọ x 2 lần/ngày pha NaCl 0.9% 100ml TTM", group: "Kháng sinh" },
+  { name: "Amoxicillin/Clavulanat 1g", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Kháng sinh" },
+  { name: "Levofloxacin 500mg", dose: "1 chai/ngày TTM XXX giọt/phút", group: "Kháng sinh" },
+  { name: "Azithromycin 500mg", dose: "1 viên/ngày (trước ăn 1h)", group: "Kháng sinh" },
+  { name: "Clarithromycin 500mg", dose: "1 viên x 2 lần/ngày (sáng - chiều)", group: "Kháng sinh" },
+  { name: "Meropenem 1g", dose: "1 lọ x 3 lần/ngày pha NaCl 0.9% 100ml TTM (Hội chẩn)", group: "Kháng sinh" },
+  { name: "Imipenem/Cilastatin 500mg", dose: "1 lọ x 3 lần/ngày pha NaCl 0.9% 100ml TTM (Hội chẩn)", group: "Kháng sinh" },
+  { name: "Vancomycin 1g", dose: "1 lọ x 2 lần/ngày pha NaCl 0.9% 200ml TTM chậm (Hội chẩn)", group: "Kháng sinh" },
+  { name: "Linezolid 600mg", dose: "1 túi x 2 lần/ngày TTM (Hội chẩn)", group: "Kháng sinh" },
+  // Tiêu hóa - Hô hấp - Giảm đau - Khác
+  { name: "Omeprazol 20mg", dose: "1 viên/ngày (trước ăn sáng 30p)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Esomeprazol 40mg", dose: "1 lọ/ngày (TMC)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Pantoprazol 40mg", dose: "1 viên/ngày (trước ăn sáng 30p)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Methylprednisolone 16mg", dose: "1 viên/ngày (8h sáng sau ăn)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Methylprednisolone 40mg", dose: "1 lọ/ngày (8h sáng TMC)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Meloxicam 7.5mg", dose: "1 viên/ngày (sau ăn)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Celecoxib 200mg", dose: "1 viên/ngày (sau ăn)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Paracetamol 500mg", dose: "1 viên khi sốt >= 38.5°C hoặc đau", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Salbutamol 5mg/2.5ml", dose: "1 tép khí dung x 3 lần/ngày", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Kalium clorid 600mg", dose: "1 viên x 2 lần/ngày (sau ăn)", group: "Tiêu hóa - Hô hấp - Khác" },
+  { name: "Albumin 20% 100ml", dose: "1 chai/ngày TTM XX giọt/phút (Hội chẩn)", group: "Tiêu hóa - Hô hấp - Khác" }
+];
+
 function renderRepoDrugsTab(body, q) {
   const customDrugs = (rulePack.customDrugCatalog || [])
     .map(d => typeof d === "string" ? d : (d.name || d.drugName || ""))
@@ -3767,10 +3832,14 @@ function renderRepoDrugsTab(body, q) {
   const doseKeys = Object.keys(doseHistoryMap || {}).filter(k => k !== "__all__" && (!q || k.toLowerCase().includes(q)));
 
   body.innerHTML = `
-    <div style="display:flex; gap:6px; margin-bottom:12px;">
-      <input type="text" id="newRepoDrugName" placeholder="Thêm tên thuốc mới vào kho gợi ý..." style="flex:1;"
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+      <input type="text" id="newRepoDrugName" placeholder="Thêm tên thuốc mới vào kho gợi ý..." style="flex:1; min-width:190px;"
         onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoDrugItem();}" />
       <button type="button" class="btn-primary" onclick="addRepoDrugItem()">+ Thêm thuốc</button>
+    </div>
+    <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+      <button type="button" class="btn-sm btn-primary" onclick="importAuditDrugsPreset()">⚡ Nạp gói thuốc Nội khoa (Duyệt đơn)</button>
+      <button type="button" class="btn-sm" onclick="openBulkImportDrugsModal()">📋 Nhập hàng loạt thuốc</button>
     </div>
 
     <div style="margin-bottom:12px;">
@@ -3822,17 +3891,44 @@ function addRepoDrugItem() {
   showToast("Đã thêm thuốc vào Kho gợi ý");
 }
 
+const AUDIT_DRUG_GROUP_OPTIONS = [
+  { value: "", label: "-- Tự nhận diện theo tên thuốc --" },
+  { value: "acei_arb", label: "ACEi / ARB / ARNI (Ức chế men chuyển / Thụ thể)" },
+  { value: "bb", label: "Chẹn beta (Suy tim / Tim mạch)" },
+  { value: "mra", label: "MRA (Kháng Aldosterone)" },
+  { value: "sglt2i", label: "SGLT2i (Empagliflozin / Dapagliflozin)" },
+  { value: "dpp4i", label: "DPP-4i (Cần lý do nếu đơn trị theo BHYT)" },
+  { value: "metformin", label: "Metformin (Kiểm tra eGFR)" },
+  { value: "dm_other", label: "Thuốc ĐTĐ khác (SU / Insulin)" },
+  { value: "statin", label: "Statin (Cần Bilan Lipid / ICD tim mạch)" },
+  { value: "antiplatelet", label: "Kháng kết tập tiểu cầu" },
+  { value: "doac", label: "DOAC (Chống đông thế hệ mới - kiểm tra eGFR)" },
+  { value: "anticoagulant", label: "Kháng đông (Warfarin / Heparin)" },
+  { value: "nsaid", label: "NSAIDs (Beers / XHTH / Cần mã cơ xương khớp)" },
+  { value: "steroid", label: "Corticoid" },
+  { value: "ppi", label: "PPI (Pantoprazol/Rabeprazol - cần mã DD-TT hoặc dự phòng)" },
+  { value: "ppi_eso_ome", label: "PPI Omeprazol / Esomeprazol (Tương tác Clopidogrel)" },
+  { value: "allopurinol", label: "Allopurinol (Chỉnh liều theo eGFR)" },
+  { value: "k_supp", label: "Bổ sung Kali" },
+  { value: "hoi_chan_bhyt", label: "Thuốc bắt buộc Hội chẩn (TT 20/2022/TT-BYT)" }
+];
+
 function openEditRepoDrugModal(oldName) {
   if (!oldName) return;
+  const curTag = (rulePack.drugAuditTags && rulePack.drugAuditTags[oldName.trim().toLowerCase()]) || "";
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Sửa tên thuốc trong Kho</strong>
+      <strong>Sửa thuốc trong Kho</strong>
       <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <label>Tên thuốc</label>
     <input type="text" id="edtRepoDrugName" value="${escapeHtmlBasic(oldName)}" data-old-name="${escapeHtmlBasic(oldName)}"
       onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditedRepoDrug();}" />
+    <label style="margin-top:8px; display:block;">Nhóm Duyệt đơn BHYT (dùng khi tên biệt dược không chứa tên hoạt chất)</label>
+    <select id="edtRepoDrugAuditTag">
+      ${AUDIT_DRUG_GROUP_OPTIONS.map(opt => `<option value="${opt.value}" ${curTag === opt.value ? "selected" : ""}>${escapeHtmlBasic(opt.label)}</option>`).join("")}
+    </select>
     <div style="margin-top:12px;">
       <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoDrug()">Lưu thay đổi</button>
     </div>
@@ -3878,6 +3974,14 @@ function saveEditedRepoDrug() {
     doseHistoryMap[newLower] = Array.from(new Set([...doseHistoryMap[oldLower], ...existingNew]));
     delete doseHistoryMap[oldLower];
   }
+
+  const auditTag = (document.getElementById("edtRepoDrugAuditTag")?.value || "").trim();
+  rulePack.drugAuditTags = rulePack.drugAuditTags || {};
+  if (oldLower !== newLower && rulePack.drugAuditTags[oldLower]) {
+    delete rulePack.drugAuditTags[oldLower];
+  }
+  if (auditTag) rulePack.drugAuditTags[newLower] = auditTag;
+  else delete rulePack.drugAuditTags[newLower];
 
   saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   closeModal();
@@ -3960,26 +4064,219 @@ function deleteDoseHistoryEntry(drugKey) {
   }, true);
 }
 
+function mergeBulkDrugsIntoRepo(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return { added: 0, doseAdded: 0 };
+  rulePack.customDrugCatalog = rulePack.customDrugCatalog || [];
+  rulePack.hiddenBaseDrugs = rulePack.hiddenBaseDrugs || [];
+  let added = 0;
+  let doseAdded = 0;
+
+  const existingLower = new Set(
+    rulePack.customDrugCatalog.map(d => (typeof d === "string" ? d : (d.name || d.drugName || "")).trim().toLowerCase()).filter(Boolean)
+  );
+  BASE_DRUG_SUGGESTIONS.forEach(d => {
+    const low = String(d).trim().toLowerCase();
+    if (!rulePack.hiddenBaseDrugs.some(h => String(h).toLowerCase() === low)) {
+      existingLower.add(low);
+    }
+  });
+
+  rulePack.drugAuditTags = rulePack.drugAuditTags || {};
+  entries.forEach(item => {
+    const name = (typeof item === "string" ? item : (item?.name || "")).trim();
+    const dose = (typeof item === "string" ? "" : (item?.dose || "")).trim();
+    const auditTag = (typeof item === "string" ? "" : (item?.auditTag || item?.tag || "")).trim();
+    if (!name) return;
+    const low = name.toLowerCase();
+
+    rulePack.hiddenBaseDrugs = rulePack.hiddenBaseDrugs.filter(x => String(x).toLowerCase() !== low);
+    if (!existingLower.has(low)) {
+      rulePack.customDrugCatalog.unshift(name);
+      existingLower.add(low);
+      added++;
+    }
+    if (dose) {
+      doseHistoryMap[low] = doseHistoryMap[low] || [];
+      if (!doseHistoryMap[low].some(x => x.toLowerCase() === dose.toLowerCase())) {
+        doseHistoryMap[low].unshift(dose);
+        doseAdded++;
+      }
+    }
+    if (auditTag) {
+      rulePack.drugAuditTags[low] = auditTag;
+    }
+  });
+
+  return { added, doseAdded };
+}
+
+function importAuditDrugsPreset() {
+  askConfirm(
+    "Nạp gói thuốc Nội khoa (Duyệt đơn)",
+    `Tự động thêm ${BULK_INTERNAL_MED_DRUGS_PRESET.length} thuốc thường dùng (chuẩn tên hoạt chất tương thích Duyệt đơn BHYT & kèm liều gợi ý) vào Kho? Thuốc đã có sẽ được giữ nguyên.`,
+    () => {
+      pushUndoSnapshot();
+      const res = mergeBulkDrugsIntoRepo(BULK_INTERNAL_MED_DRUGS_PRESET);
+      saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+      rerenderActiveRepo();
+      showToast(`Đã nạp ${res.added} thuốc mới & ${res.doseAdded} liều gợi ý`);
+    }
+  );
+}
+
+function openBulkImportDrugsModal() {
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Nhập hàng loạt thuốc vào Kho</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px; line-height:1.45;">
+      Nhập mỗi dòng 1 thuốc. Hỗ trợ định dạng:<br/>
+      • Chỉ tên thuốc: <code>Atorvastatin 20mg</code><br/>
+      • Kèm liều gợi ý: <code>Bisoprolol 2.5mg | 1 viên/ngày (sáng)</code><br/>
+      • Kèm nhóm duyệt đơn (tùy chọn cho biệt dược): <code>Concor 2.5mg | 1 viên/ngày (sáng) | bb</code><br/>
+      <span style="font-size:11.5px;">Mã nhóm: <code>acei_arb, bb, mra, sglt2i, dpp4i, metformin, dm_other, statin, antiplatelet, doac, anticoagulant, nsaid, steroid, ppi, ppi_eso_ome, allopurinol, k_supp, hoi_chan_bhyt</code></span>
+    </div>
+    <textarea id="bulkDrugsInput" rows="10" placeholder="Atorvastatin 20mg | 1 viên/ngày (tối)&#10;Metformin 850mg | 1 viên x 2 lần/ngày&#10;Empagliflozin 10mg | 1 viên/ngày (sáng)"></textarea>
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="applyBulkImportDrugs()">Nạp vào Kho thuốc</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  setTimeout(() => document.getElementById("bulkDrugsInput")?.focus(), 40);
+}
+
+function applyBulkImportDrugs() {
+  const raw = (document.getElementById("bulkDrugsInput")?.value || "").trim();
+  if (!raw) return alert("Vui lòng nhập danh sách thuốc.");
+  let entries = [];
+  if (raw.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) entries = parsed;
+    } catch (e) {
+      return alert("JSON không hợp lệ: " + e.message);
+    }
+  } else {
+    entries = raw.split(/\r?\n/).map(line => {
+      const clean = line.replace(/^[-•*\d.)\s]+/, "").trim();
+      if (!clean) return null;
+      const parts = clean.split("|");
+      return {
+        name: (parts[0] || "").trim(),
+        dose: (parts[1] || "").trim(),
+        auditTag: (parts[2] || "").trim()
+      };
+    }).filter(x => x && x.name);
+  }
+  if (!entries.length) return alert("Không tìm thấy thuốc hợp lệ.");
+  pushUndoSnapshot();
+  const res = mergeBulkDrugsIntoRepo(entries);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast(`Đã nạp ${res.added} thuốc mới & ${res.doseAdded} liều gợi ý`);
+}
+
+const BULK_AUDIT_LAB_CATALOG_PRESET = [
+  { code: "CRE", name: "Creatinin máu", unit: "µmol/L", group: "Thận - Điện giải", low: 44, high: 106, isNumeric: true },
+  { code: "EGFR", name: "eGFR (Mức lọc cầu thận)", unit: "mL/phút/1.73m²", group: "Thận - Điện giải", low: 60, high: 150, isNumeric: true },
+  { code: "URE", name: "Ure máu", unit: "mmol/L", group: "Thận - Điện giải", low: 2.5, high: 7.5, isNumeric: true },
+  { code: "NA", name: "Natri (Na+)", unit: "mmol/L", group: "Thận - Điện giải", low: 135, high: 145, isNumeric: true },
+  { code: "K", name: "Kali (K+)", unit: "mmol/L", group: "Thận - Điện giải", low: 3.5, high: 5.0, isNumeric: true },
+  { code: "CL", name: "Clo (Cl-)", unit: "mmol/L", group: "Thận - Điện giải", low: 98, high: 106, isNumeric: true },
+  { code: "AST", name: "AST (SGOT)", unit: "U/L", group: "Gan - Mật", low: 0, high: 40, isNumeric: true },
+  { code: "ALT", name: "ALT (SGPT)", unit: "U/L", group: "Gan - Mật", low: 0, high: 40, isNumeric: true },
+  { code: "HBA1C", name: "HbA1c", unit: "%", group: "Nội tiết - Chuyển hóa", low: 4.0, high: 6.4, isNumeric: true },
+  { code: "GLU", name: "Glucose máu", unit: "mmol/L", group: "Nội tiết - Chuyển hóa", low: 3.9, high: 6.4, isNumeric: true },
+  { code: "CHOL", name: "Cholesterol toàn phần", unit: "mmol/L", group: "Lipid máu", low: 0, high: 5.2, isNumeric: true },
+  { code: "LDL", name: "LDL-Cholesterol", unit: "mmol/L", group: "Lipid máu", low: 0, high: 3.4, isNumeric: true },
+  { code: "HDL", name: "HDL-Cholesterol", unit: "mmol/L", group: "Lipid máu", low: 1.0, high: 3.0, isNumeric: true },
+  { code: "TG", name: "Triglycerid", unit: "mmol/L", group: "Lipid máu", low: 0, high: 1.7, isNumeric: true },
+  { code: "INR", name: "INR", unit: "", group: "Đông máu", low: 0.8, high: 1.2, isNumeric: true },
+  { code: "PT", name: "PT (%)", unit: "%", group: "Đông máu", low: 70, high: 140, isNumeric: true },
+  { code: "WBC", name: "Bạch cầu (WBC)", unit: "G/L", group: "Huyết học", low: 4.0, high: 10.0, isNumeric: true },
+  { code: "HGB", name: "Hemoglobin (Hb)", unit: "g/L", group: "Huyết học", low: 120, high: 170, isNumeric: true },
+  { code: "PLT", name: "Tiểu cầu (PLT)", unit: "G/L", group: "Huyết học", low: 150, high: 450, isNumeric: true },
+  { code: "CRP", name: "CRP định lượng", unit: "mg/L", group: "Viêm - Nhiễm trùng", low: 0, high: 5, isNumeric: true },
+  { code: "PCT", name: "Procalcitonin (PCT)", unit: "ng/mL", group: "Viêm - Nhiễm trùng", low: 0, high: 0.5, isNumeric: true },
+  { code: "NTPROBNP", name: "NT-proBNP", unit: "pg/mL", group: "Tim mạch", low: 0, high: 300, isNumeric: true },
+  { code: "TROPONIN", name: "Troponin T hs", unit: "ng/L", group: "Tim mạch", low: 0, high: 14, isNumeric: true }
+];
+
+const BULK_NEXT_LABS_AUDIT_PRESET = [
+  "Creatinin, eGFR (theo dõi chức năng thận trước/sau chỉnh liều)",
+  "Ion đồ (Na+, K+, Cl-)",
+  "Men gan AST, ALT",
+  "HbA1c, Glucose máu đói",
+  "Bilan Lipid máu (Cholesterol, LDL-C, HDL-C, Triglycerid)",
+  "Đông máu toàn bộ (PT, INR, aPTT)",
+  "Công thức máu, CRP / Procalcitonin",
+  "NT-proBNP / Troponin T hs",
+  "ECG 12 chuyển đạo",
+  "X-quang ngực thẳng",
+  "Siêu âm tim / Siêu âm bụng"
+];
+
 function renderRepoNextLabsTab(body, q) {
   if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
   const arr = (rulePack.customSuggestions && Array.isArray(rulePack.customSuggestions.rnd_next_labs))
     ? rulePack.customSuggestions.rnd_next_labs
     : [];
-  const filtered = arr.filter(item => !q || String(item).toLowerCase().includes(q));
+  const filteredNext = arr.filter(item => !q || String(item).toLowerCase().includes(q));
+
+  const catalog = Array.isArray(rulePack.labCatalog) ? rulePack.labCatalog : [];
+  const filteredCatalog = catalog.filter(c =>
+    !q ||
+    String(c.code || "").toLowerCase().includes(q) ||
+    String(c.name || "").toLowerCase().includes(q) ||
+    String(c.group || "").toLowerCase().includes(q)
+  );
 
   body.innerHTML = `
+    <div class="repo-item-card" style="margin-bottom:12px;">
+      <div class="prob-top" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+        <strong style="color:#0b2545;">Danh mục Xét nghiệm / CLS (${catalog.length})</strong>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn-xs btn-primary" onclick="importAuditLabCatalogPreset()">⚡ Nạp gói CLS Duyệt đơn</button>
+          <button type="button" class="btn-xs" onclick="openBulkImportLabCatalogModal()">📋 Nhập hàng loạt CLS</button>
+          <button type="button" class="btn-xs" onclick="openAddCustomLabModal()">+ Thêm 1 XN</button>
+        </div>
+      </div>
+      <div class="muted" style="font-size:12px; margin-bottom:6px;">
+        Danh mục này dùng khi nhập kết quả CLS và được Duyệt đơn BHYT tự động nhận diện (eGFR, Creatinin, Kali, AST/ALT, HbA1c, LDL...). Chạm vào mục để sửa.
+      </div>
+      <div class="tag-pool">
+        ${filteredCatalog.length === 0
+          ? `<div class="muted" style="padding:4px 0;">Chưa có chỉ số CLS phù hợp.</div>`
+          : filteredCatalog.map(c => {
+              const idx = catalog.indexOf(c);
+              const rangeTxt = (c.low !== undefined || c.high !== undefined) ? ` [${c.low ?? ""}–${c.high ?? ""}]` : "";
+              return `
+                <span class="repo-field-chip" style="padding:5px 9px; font-size:12.5px; cursor:pointer;" title="Chạm để sửa thông số CLS" onclick="openEditRepoLabCatalogModal(${idx})">
+                  <span><strong>${escapeHtmlBasic(c.code)}</strong> · ${escapeHtmlBasic(c.name)}${c.unit ? ` (${escapeHtmlBasic(c.unit)})` : ""}${escapeHtmlBasic(rangeTxt)}</span>
+                  <button type="button" class="btn-xs btn-danger" style="min-height:18px; padding:0 5px; margin-left:4px;" onclick="event.stopPropagation(); deleteRepoLabCatalogItem(${idx})" title="Xóa khỏi danh mục">×</button>
+                </span>
+              `;
+            }).join("")
+        }
+      </div>
+    </div>
+
     <div class="repo-item-card">
       <div class="prob-top" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
         <strong style="color:#0b2545;">Đề nghị Cận lâm sàng tiếp theo (${arr.length})</strong>
-        <div style="display:flex; gap:5px; flex:1; min-width:220px; justify-content:flex-end;">
-          <input type="text" id="newRepoNextLabVal" placeholder="Thêm đề nghị CLS mới (VD: Troponin T hs, D-dimer...)" style="min-height:32px; font-size:13px;"
+        <div style="display:flex; gap:5px; flex:1; min-width:220px; justify-content:flex-end; flex-wrap:wrap;">
+          <input type="text" id="newRepoNextLabVal" placeholder="Thêm đề nghị CLS mới (VD: Troponin T hs, D-dimer...)" style="min-height:32px; font-size:13px; flex:1; min-width:160px;"
             onkeydown="if(event.key==='Enter'){event.preventDefault(); addRepoNextLabItem();}" />
           <button type="button" class="btn-xs btn-primary" onclick="addRepoNextLabItem()">+ Thêm</button>
+          <button type="button" class="btn-xs" onclick="openBulkImportNextLabsModal()">📋 Hàng loạt</button>
         </div>
       </div>
-      ${filtered.length === 0
+      ${filteredNext.length === 0
         ? `<div class="muted" style="padding:4px 0;">Chưa có đề nghị CLS phù hợp.</div>`
-        : filtered.map(val => {
+        : filteredNext.map(val => {
             const realIdx = arr.indexOf(val);
             return `
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editRepoNextLabItem(${realIdx})">
@@ -4059,6 +4356,230 @@ function deleteRepoNextLabItem(idx) {
     rerenderActiveRepo();
     showToast("Đã xóa đề nghị CLS khỏi Kho");
   }, true);
+}
+
+function mergeBulkLabCatalog(items) {
+  if (!Array.isArray(items) || !items.length) return { added: 0, updated: 0 };
+  rulePack.labCatalog = rulePack.labCatalog || [];
+  let added = 0;
+  let updated = 0;
+  items.forEach(it => {
+    const name = String(it?.name || "").trim();
+    if (!name) return;
+    let code = String(it?.code || "").trim().toUpperCase().replace(/\s+/g, "_");
+    if (!code) {
+      code = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "").toUpperCase().slice(0, 14) || ("LAB_" + Date.now());
+    }
+    const unit = String(it?.unit ?? "").trim();
+    const group = String(it?.group || "Tùy chỉnh").trim();
+    const low = (it?.low !== undefined && it?.low !== "" && !isNaN(Number(it.low))) ? Number(it.low) : undefined;
+    const high = (it?.high !== undefined && it?.high !== "" && !isNaN(Number(it.high))) ? Number(it.high) : undefined;
+    const isNumeric = it?.isNumeric !== undefined ? !!it.isNumeric : (unit.toLowerCase() !== "mô tả");
+
+    const idx = rulePack.labCatalog.findIndex(x => String(x.code || "").toUpperCase() === code);
+    const record = { code, name, unit, group, isNumeric };
+    if (low !== undefined) record.low = low;
+    if (high !== undefined) record.high = high;
+
+    if (idx >= 0) {
+      rulePack.labCatalog[idx] = { ...rulePack.labCatalog[idx], ...record };
+      updated++;
+    } else {
+      rulePack.labCatalog.push(record);
+      added++;
+    }
+  });
+  return { added, updated };
+}
+
+function importAuditLabCatalogPreset() {
+  askConfirm(
+    "Nạp gói CLS Duyệt đơn (Nội khoa)",
+    `Tự động nạp ${BULK_AUDIT_LAB_CATALOG_PRESET.length} xét nghiệm thường dùng (eGFR, Creatinin, Ion đồ, AST/ALT, HbA1c, Lipid, Đông máu, CTM, CRP/PCT, NT-proBNP...) và bổ sung các đề nghị CLS tương ứng?`,
+    () => {
+      pushUndoSnapshot();
+      const res = mergeBulkLabCatalog(BULK_AUDIT_LAB_CATALOG_PRESET);
+      if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
+      rulePack.customSuggestions = rulePack.customSuggestions || {};
+      const nextArr = rulePack.customSuggestions.rnd_next_labs || [];
+      BULK_NEXT_LABS_AUDIT_PRESET.forEach(s => {
+        if (!nextArr.some(x => String(x).toLowerCase() === s.toLowerCase())) {
+          nextArr.push(s);
+        }
+      });
+      rulePack.customSuggestions.rnd_next_labs = nextArr;
+      saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+      rerenderActiveRepo();
+      showToast(`CLS: thêm mới ${res.added}, cập nhật ${res.updated}`);
+    }
+  );
+}
+
+function openBulkImportLabCatalogModal() {
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Nhập hàng loạt Danh mục CLS</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px; line-height:1.45;">
+      Mỗi dòng 1 xét nghiệm theo dạng:<br/>
+      <code>MÃ | Tên xét nghiệm | Đơn vị | Nhóm | Ngưỡng thấp | Ngưỡng cao</code><br/>
+      Hoặc chỉ cần nhập <code>Tên xét nghiệm</code> (tự tạo mã).
+    </div>
+    <textarea id="bulkLabCatalogInput" rows="10" placeholder="CRE | Creatinin máu | µmol/L | Thận - Điện giải | 44 | 106&#10;K | Kali (K+) | mmol/L | Thận - Điện giải | 3.5 | 5.0&#10;HbA1c | HbA1c | % | Nội tiết | 4.0 | 6.4"></textarea>
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="applyBulkImportLabCatalog()">Nạp vào Danh mục CLS</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  setTimeout(() => document.getElementById("bulkLabCatalogInput")?.focus(), 40);
+}
+
+function applyBulkImportLabCatalog() {
+  const raw = (document.getElementById("bulkLabCatalogInput")?.value || "").trim();
+  if (!raw) return alert("Vui lòng nhập danh sách xét nghiệm.");
+  let items = [];
+  if (raw.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) items = parsed;
+    } catch (e) {
+      return alert("JSON không hợp lệ: " + e.message);
+    }
+  } else {
+    items = raw.split(/\r?\n/).map(line => {
+      const clean = line.trim();
+      if (!clean) return null;
+      const parts = clean.split("|").map(s => s.trim());
+      if (parts.length === 1) {
+        return { name: parts[0], unit: "", group: "Tùy chỉnh" };
+      }
+      return {
+        code: parts[0],
+        name: parts[1] || parts[0],
+        unit: parts[2] ?? "",
+        group: parts[3] || "Tùy chỉnh",
+        low: parts[4],
+        high: parts[5]
+      };
+    }).filter(Boolean);
+  }
+  if (!items.length) return alert("Không tìm thấy xét nghiệm hợp lệ.");
+  pushUndoSnapshot();
+  const res = mergeBulkLabCatalog(items);
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast(`CLS: thêm mới ${res.added}, cập nhật ${res.updated}`);
+}
+
+function openEditRepoLabCatalogModal(idx) {
+  const item = (rulePack.labCatalog || [])[idx];
+  if (!item) return;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa chỉ số CLS — ${escapeHtmlBasic(item.code)}</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div><label>Mã viết tắt</label><input type="text" id="edtLabCatCode" value="${escapeHtmlBasic(item.code)}" /></div>
+      <div><label>Nhóm</label><input type="text" id="edtLabCatGroup" value="${escapeHtmlBasic(item.group || "Tùy chỉnh")}" /></div>
+      <div style="grid-column:1 / -1;"><label>Tên xét nghiệm</label><input type="text" id="edtLabCatName" value="${escapeHtmlBasic(item.name || "")}" /></div>
+      <div><label>Đơn vị</label><input type="text" id="edtLabCatUnit" value="${escapeHtmlBasic(item.unit || "")}" /></div>
+      <div><label>Kiểu giá trị</label>
+        <select id="edtLabCatNumeric">
+          <option value="1" ${item.isNumeric !== false ? "selected" : ""}>Số (có ngưỡng & biểu đồ)</option>
+          <option value="0" ${item.isNumeric === false ? "selected" : ""}>Mô tả (chữ)</option>
+        </select>
+      </div>
+      <div><label>Ngưỡng thấp</label><input type="number" step="any" id="edtLabCatLow" value="${item.low !== undefined ? escapeHtmlBasic(String(item.low)) : ""}" /></div>
+      <div><label>Ngưỡng cao</label><input type="number" step="any" id="edtLabCatHigh" value="${item.high !== undefined ? escapeHtmlBasic(String(item.high)) : ""}" /></div>
+    </div>
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoLabCatalog(${idx})">Lưu thay đổi</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
+}
+
+function saveEditedRepoLabCatalog(idx) {
+  const item = (rulePack.labCatalog || [])[idx];
+  if (!item) return;
+  const code = (document.getElementById("edtLabCatCode")?.value || "").trim().toUpperCase().replace(/\s+/g, "_");
+  const name = (document.getElementById("edtLabCatName")?.value || "").trim();
+  const unit = (document.getElementById("edtLabCatUnit")?.value || "").trim();
+  const group = (document.getElementById("edtLabCatGroup")?.value || "").trim() || "Tùy chỉnh";
+  const isNumeric = document.getElementById("edtLabCatNumeric")?.value !== "0";
+  const lowRaw = document.getElementById("edtLabCatLow")?.value;
+  const highRaw = document.getElementById("edtLabCatHigh")?.value;
+  if (!code || !name) return alert("Cần nhập mã và tên xét nghiệm.");
+
+  pushUndoSnapshot();
+  const next = { ...item, code, name, unit, group, isNumeric };
+  if (lowRaw !== "" && !isNaN(Number(lowRaw))) next.low = Number(lowRaw);
+  else delete next.low;
+  if (highRaw !== "" && !isNaN(Number(highRaw))) next.high = Number(highRaw);
+  else delete next.high;
+  rulePack.labCatalog[idx] = next;
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast("Đã cập nhật chỉ số CLS");
+}
+
+function deleteRepoLabCatalogItem(idx) {
+  const item = (rulePack.labCatalog || [])[idx];
+  if (!item) return;
+  askConfirm("Xóa chỉ số CLS", `Xóa "${item.code} - ${item.name}" khỏi Danh mục CLS?`, () => {
+    pushUndoSnapshot();
+    rulePack.labCatalog.splice(idx, 1);
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+    rerenderActiveRepo();
+    showToast("Đã xóa chỉ số CLS");
+  }, true);
+}
+
+function openBulkImportNextLabsModal() {
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Nhập hàng loạt Đề nghị CLS</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">Mỗi dòng 1 đề nghị CLS (hệ thống tự lọc trùng):</div>
+    <textarea id="bulkNextLabsInput" rows="8" placeholder="Creatinin, eGFR&#10;Ion đồ (Na+, K+, Cl-)&#10;Men gan AST, ALT"></textarea>
+    <div style="margin-top:12px;">
+      <button type="button" class="btn-primary" style="width:100%;" onclick="applyBulkImportNextLabs()">Nạp vào Đề nghị CLS</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  setTimeout(() => document.getElementById("bulkNextLabsInput")?.focus(), 40);
+}
+
+function applyBulkImportNextLabs() {
+  const raw = (document.getElementById("bulkNextLabsInput")?.value || "").trim();
+  if (!raw) return alert("Vui lòng nhập danh sách đề nghị CLS.");
+  const lines = raw.split(/\r?\n/).map(s => s.replace(/^[-•*\d.)\s]+/, "").trim()).filter(Boolean);
+  if (!lines.length) return;
+  pushUndoSnapshot();
+  if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
+  rulePack.customSuggestions = rulePack.customSuggestions || {};
+  const arr = rulePack.customSuggestions.rnd_next_labs || [];
+  let added = 0;
+  lines.forEach(val => {
+    if (!arr.some(x => String(x).toLowerCase() === val.toLowerCase())) {
+      arr.push(val);
+      added++;
+    }
+  });
+  rulePack.customSuggestions.rnd_next_labs = arr;
+  saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
+  closeModal();
+  rerenderActiveRepo();
+  showToast(`Đã nạp ${added} đề nghị CLS mới`);
 }
 
 function renderRepoOrgansTab(body, q) {

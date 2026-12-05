@@ -18,7 +18,10 @@ function getLatestLabValueByKeywords(pt, keywords) {
     .filter(r => {
       const codeN = normalizeAuditText(r.code);
       const nameN = normalizeAuditText(r.name);
-      return kwList.some(k => codeN.includes(k) || nameN.includes(k));
+      return kwList.some(k => {
+        if (k === "k+" && codeN === "k") return true;
+        return codeN.includes(k) || nameN.includes(k);
+      });
     })
     .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
   if (!matched.length) return null;
@@ -91,12 +94,61 @@ function runLocalPrescriptionAudit(ctx) {
 
   const age = Number(pt.age || 0);
   const dxNorm = normalizeAuditText(dxList.join(" | "));
-  const drugs = activeOrders.map(o => ({
-    raw: `${o.drugName} (${o.route || "PO"}) — ${o.regimen || o.dose || ""}`,
-    name: o.drugName || "",
-    norm: normalizeAuditText(`${o.drugName} ${o.regimen || o.dose || ""}`),
-    route: normalizeAuditText(o.route || "PO")
-  }));
+  const DRUG_AUDIT_TAG_ALIASES = {
+    acei_arb: "perindopril losartan",
+    mra: "spironolacton",
+    bb: "bisoprolol",
+    sglt2i: "empagliflozin",
+    dpp4i: "sitagliptin",
+    metformin: "metformin",
+    dm_other: "gliclazid",
+    statin: "atorvastatin",
+    antiplatelet: "clopidogrel",
+    doac: "rivaroxaban",
+    anticoagulant: "warfarin",
+    nsaid: "meloxicam",
+    steroid: "methylprednisolon",
+    ppi: "pantoprazol",
+    ppi_eso_ome: "omeprazol",
+    allopurinol: "allopurinol",
+    k_supp: "kaliclorid",
+    hoi_chan_bhyt: "meropenem"
+  };
+
+  const tagMap = (typeof rulePack !== "undefined" && rulePack && rulePack.drugAuditTags && typeof rulePack.drugAuditTags === "object")
+    ? rulePack.drugAuditTags
+    : {};
+
+  const resolveTagAliases = (drugName) => {
+    const rawKey = String(drugName || "").trim().toLowerCase();
+    const normKey = normalizeAuditText(drugName);
+    let tagVal = tagMap[rawKey] || tagMap[normKey] || "";
+    if (!tagVal && normKey) {
+      for (const [k, v] of Object.entries(tagMap)) {
+        const kn = normalizeAuditText(k);
+        if (kn && (normKey === kn || normKey.includes(kn))) {
+          tagVal = v;
+          break;
+        }
+      }
+    }
+    if (!tagVal) return "";
+    const parts = Array.isArray(tagVal) ? tagVal : String(tagVal).split(/[,;|\s]+/);
+    return parts.map(t => {
+      const tn = normalizeAuditText(t);
+      return DRUG_AUDIT_TAG_ALIASES[tn] ? `${tn} ${DRUG_AUDIT_TAG_ALIASES[tn]}` : tn;
+    }).join(" ");
+  };
+
+  const drugs = activeOrders.map(o => {
+    const extraTags = resolveTagAliases(o.drugName);
+    return {
+      raw: `${o.drugName} (${o.route || "PO"}) — ${o.regimen || o.dose || ""}`,
+      name: o.drugName || "",
+      norm: normalizeAuditText(`${o.drugName} ${o.regimen || o.dose || ""} ${extraTags}`),
+      route: normalizeAuditText(o.route || "PO")
+    };
+  });
 
   const hasDrug = (kws) => drugs.filter(d => kws.some(k => d.norm.includes(normalizeAuditText(k))));
   const hasDx = (kws) => kws.some(k => dxNorm.includes(normalizeAuditText(k)));

@@ -169,8 +169,43 @@ function applyImportedRuleJson() {
       });
     }
 
+    if (Array.isArray(src.customDrugCatalog)) {
+      rulePack.customDrugCatalog = rulePack.customDrugCatalog || [];
+      src.customDrugCatalog.forEach(d => {
+        const name = (typeof d === "string" ? d : (d?.name || d?.drugName || "")).trim();
+        if (!name) return;
+        const exists = rulePack.customDrugCatalog.some(x => (typeof x === "string" ? x : (x?.name || x?.drugName || "")).trim().toLowerCase() === name.toLowerCase());
+        if (!exists) rulePack.customDrugCatalog.push(d);
+      });
+    }
+
+    if (src.drugAuditTags && typeof src.drugAuditTags === "object") {
+      rulePack.drugAuditTags = { ...(rulePack.drugAuditTags || {}), ...src.drugAuditTags };
+    }
+
+    if (Array.isArray(src.hiddenBaseDrugs)) {
+      rulePack.hiddenBaseDrugs = Array.from(new Set([...(rulePack.hiddenBaseDrugs || []), ...src.hiddenBaseDrugs]));
+    }
+
+    if (src.customSuggestions && typeof src.customSuggestions === "object") {
+      rulePack.customSuggestions = rulePack.customSuggestions || {};
+      Object.entries(src.customSuggestions).forEach(([k, arr]) => {
+        if (!Array.isArray(arr)) return;
+        const cur = Array.isArray(rulePack.customSuggestions[k]) ? rulePack.customSuggestions[k] : [];
+        arr.forEach(v => {
+          const val = String(v || "").trim();
+          if (val && !cur.some(x => String(x).toLowerCase() === val.toLowerCase())) {
+            cur.push(val);
+          }
+        });
+        rulePack.customSuggestions[k] = cur;
+      });
+    }
+
     normalizeToolsPack();
-    saveDb(getCurrentPatient()?.id || null);
+    if (typeof ensureFunctionalSuggestionsInit === "function") ensureFunctionalSuggestionsInit();
+    if (typeof ensureNextLabsSuggestionsInit === "function") ensureNextLabsSuggestionsInit();
+    saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
     closeModal();
     renderWardList();
     renderPatientWorkspace();
