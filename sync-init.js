@@ -183,6 +183,28 @@ function applyImportedRuleJson() {
       rulePack.drugAuditTags = { ...(rulePack.drugAuditTags || {}), ...src.drugAuditTags };
     }
 
+    const incomingDoseMap = (parsed.doseHistoryMap && typeof parsed.doseHistoryMap === "object")
+      ? parsed.doseHistoryMap
+      : (src.doseHistoryMap && typeof src.doseHistoryMap === "object" ? src.doseHistoryMap : null);
+    if (incomingDoseMap) {
+      doseHistoryMap = doseHistoryMap || {};
+      Object.entries(incomingDoseMap).forEach(([k, arr]) => {
+        if (!Array.isArray(arr)) return;
+        const key = String(k).trim().toLowerCase();
+        if (!key) return;
+        const cur = Array.isArray(doseHistoryMap[key]) ? doseHistoryMap[key] : [];
+        const merged = [...cur];
+        arr.forEach(v => {
+          const val = String(v || "").trim();
+          if (val && !merged.some(x => x.toLowerCase() === val.toLowerCase())) {
+            merged.push(val);
+          }
+        });
+        doseHistoryMap[key] = merged;
+      });
+      localStorage.setItem(DOSE_HISTORY_KEY, JSON.stringify(doseHistoryMap));
+    }
+
     if (Array.isArray(src.hiddenBaseDrugs)) {
       rulePack.hiddenBaseDrugs = Array.from(new Set([...(rulePack.hiddenBaseDrugs || []), ...src.hiddenBaseDrugs]));
     }
