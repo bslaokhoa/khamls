@@ -3829,38 +3829,51 @@ function classifyRepoDrugGroup(drugName) {
   const tag = (rulePack.drugAuditTags && rulePack.drugAuditTags[low]) ? String(rulePack.drugAuditTags[low]).toLowerCase() : "";
 
   if (
-    ["bb", "acei_arb", "mra"].includes(tag) ||
-    /(bisoprolol|concor|carvedilol|metoprolol|betaloc|nebivolol|perindopril|coversyl|enalapril|lisinopril|captopril|losartan|telmisartan|valsartan|exforge|twynsta|irbesartan|candesartan|sacubitril|entresto|amlodipin|nifedipin|spironolacton|aldactone|furosemid|lasix|indapamid|digoxin|amiodaron|ivabradin|isosorbid|trimetazidin|nicardipin|noradrenalin|adrenalin|dobutamin|dopamin)/.test(norm)
+    /(^|\s)(bb|acei_arb|mra)(\s|$)/.test(tag) ||
+    /(bisoprolol|concor|carvedilol|metoprolol|betaloc|nebivolol|atenolol|propranolol|sotalol|perindopril|coversyl|coveram|enalapril|lisinopril|ramipril|captopril|losartan|telmisartan|micardis|valsartan|diovan|exforge|twynsta|irbesartan|candesartan|olmesartan|azilsartan|sacubitril|entresto|amlodipin|nifedipin|lercanidipin|zanidip|felodipin|plendil|diltiazem|verapamil|methyldopa|dopegyt|doxazosin|spironolacton|aldactone|furosemid|lasix|torasemid|indapamid|hydrochlorothiazid|acetazolamid|mannitol|digoxin|amiodaron|ivabradin|isosorbid|nitroglycerin|glyceril trinitrat|trimetazidin|nicardipin|noradrenalin|adrenalin|dobutamin|dopamin|atropin|lidocain)/.test(norm)
   ) return "Tim mạch - Huyết áp - Suy tim";
 
   if (
-    ["statin", "antiplatelet", "doac", "anticoagulant"].includes(tag) ||
-    /(atorvastatin|rosuvastatin|simvastatin|pravastatin|lipitor|crestor|fenofibrat|aspirin|clopidogrel|plavix|ticagrelor|brilinta|rivaroxaban|xarelto|apixaban|eliquis|dabigatran|pradaxa|enoxaparin|lovenox|acenocoumarol|sintrom|warfarin|heparin)/.test(norm)
-  ) return "Lipid & Chống huyết khối";
+    /(^|\s)(statin|antiplatelet|doac|anticoagulant)(\s|$)/.test(tag) ||
+    /(atorvastatin|rosuvastatin|simvastatin|pravastatin|pitavastatin|livalo|lipitor|crestor|ezetimib|fenofibrat|lipanthyl|aspirin|clopidogrel|plavix|ticagrelor|brilinta|prasugrel|cilostazol|pletaal|rivaroxaban|xarelto|apixaban|eliquis|dabigatran|pradaxa|enoxaparin|lovenox|acenocoumarol|sintrom|warfarin|heparin|fondaparinux|arixtra|tranexamic|vitamin k1|etamsylat)/.test(norm)
+  ) return "Lipid - Huyết khối - Cầm máu";
 
   if (
-    ["metformin", "sglt2i", "dpp4i", "dm_other", "allopurinol"].includes(tag) ||
-    /(metformin|glucophage|panfor|empagliflozin|jardiance|dapagliflozin|forxiga|sitagliptin|januvia|vildagliptin|galvus|linagliptin|trajenta|saxagliptin|gliclazid|diamicron|glimepirid|insulin|lantus|novorapid|mixtard|levothyrox|allopurinol|zyloric|colchicin)/.test(norm)
+    /(^|\s)(metformin|sglt2i|dpp4i|dm_other|allopurinol)(\s|$)/.test(tag) ||
+    /(metformin|glucophage|panfor|empagliflozin|jardiance|dapagliflozin|forxiga|xigduo|sitagliptin|januvia|janumet|vildagliptin|galvus|linagliptin|trajenta|saxagliptin|gliclazid|diamicron|glimepirid|amaryl|pioglitazon|acarbose|glucobay|insulin|lantus|novorapid|mixtard|levemir|tresiba|actrapid|insulatard|levothyrox|thiamazol|thyrozol|propylthiouracil|\bptu\b|allopurinol|zyloric|febuxostat|colchicin|alendronat|calcitriol|calci d3)/.test(norm)
   ) return "Đái tháo đường - Nội tiết - Gút";
 
   if (
-    /(ceftriaxon|cefotaxim|cefoperazon|ceftazidim|cefuroxim|zinnat|amoxicillin|augmentin|piperacillin|levofloxacin|tavanic|moxifloxacin|ciprofloxacin|azithromycin|clarithromycin|metronidazol|meropenem|imipenem|ertapenem|doripenem|vancomycin|teicoplanin|linezolid|colistin|fluconazol|voriconazol|caspofungin|micafungin)/.test(norm)
-  ) return "Kháng sinh - Kháng nấm";
+    /(^|\s)hoi_chan_bhyt(\s|$)/.test(tag) && !/albumin/.test(norm) ||
+    /(ampicillin|unasyn|ceftriaxon|cefotaxim|cefoperazon|ceftazidim|cefuroxim|zinnat|cefazolin|cefalexin|cefaclor|cefixim|cefpodoxim|cefepim|amoxicillin|augmentin|piperacillin|amikacin|gentamicin|levofloxacin|tavanic|moxifloxacin|avelox|ciprofloxacin|ofloxacin|azithromycin|clarithromycin|doxycyclin|clindamycin|metronidazol|meropenem|imipenem|ertapenem|doripenem|vancomycin|teicoplanin|linezolid|colistin|tigecyclin|sulfamethoxazol|biseptol|fosfomycin|rifaximin|fluconazol|itraconazol|voriconazol|caspofungin|micafungin|acyclovir|oseltamivir|tenofovir|entecavir)/.test(norm)
+  ) return "Kháng sinh - Kháng nấm - Virus";
 
   if (
-    ["ppi", "ppi_eso_ome"].includes(tag) ||
-    /(omeprazol|esomeprazol|nexium|pantoprazol|controloc|rabeprazol|pariet|lansoprazol|domperidon|lactulose|ornithin|salbutamol|ipratropium|berodual|budesonid|pulmicort|formoterol|acetylcystein)/.test(norm)
-  ) return "Tiêu hóa - Hô hấp";
+    /(^|\s)(ppi|ppi_eso_ome)(\s|$)/.test(tag) ||
+    /(omeprazol|esomeprazol|nexium|pantoprazol|controloc|rabeprazol|pariet|lansoprazol|dexlansoprazol|famotidin|sucralfat|gaviscon|rebamipid|domperidon|metoclopramid|ondansetron|scopolamin|buscopan|drotaverin|no-spa|trimebutin|loperamid|diosmectit|smecta|oresol|macrogol|forlax|bisacodyl|lactulose|ornithin|ursodeoxycholic|silymarin|octreotid)/.test(norm)
+  ) return "Tiêu hóa - Gan mật";
 
   if (
-    ["nsaid", "steroid"].includes(tag) ||
-    /(meloxicam|mobic|celecoxib|celebrex|etoricoxib|arcoxia|diclofenac|ibuprofen|piroxicam|ketorolac|naproxen|paracetamol|methylprednisolon|medrol|prednisolon|dexamethason|hydrocortison|diazepam|seduxen|clonazepam|clorpheniramin|diphenhydramin)/.test(norm)
-  ) return "Giảm đau - Corticoid - Thần kinh";
+    /(salbutamol|ipratropium|berodual|budesonid|pulmicort|formoterol|fluticason|seretide|symbicort|tiotropium|spiriva|montelukast|singulair|acetylcystein|bromhexin|ambroxol|carbocistein|terpin|fexofenadin|cetirizin|loratadin|desloratadin|clorpheniramin|diphenhydramin|promethazin)/.test(norm)
+  ) return "Hô hấp - Khí dung - Dị ứng";
 
   if (
-    ["k_supp", "hoi_chan_bhyt"].includes(tag) ||
-    /(kalium|kali|kaleorid|kcl|nacl|ringer|glucose|albumin)/.test(norm)
-  ) return "Dịch truyền - Điện giải - Khác";
+    /(^|\s)(nsaid|steroid)(\s|$)/.test(tag) ||
+    /(meloxicam|mobic|celecoxib|celebrex|etoricoxib|arcoxia|diclofenac|ibuprofen|piroxicam|ketorolac|naproxen|paracetamol|ultracet|tramadol|morphin|nefopam|methylprednisolon|medrol|prednisolon|prednison|dexamethason|hydrocortison|eperison|tolperison|diacerein|glucosamin|methotrexat)/.test(norm)
+  ) return "Giảm đau - Xương khớp - Corticoid";
+
+  if (
+    /(piracetam|citicolin|cerebrolysin|betahistin|cinnarizin|flunarizin|gabapentin|pregabalin|lyrica|carbamazepin|levetiracetam|valproat|depakine|diazepam|seduxen|clonazepam|alprazolam|haloperidol|olanzapin|quetiapin|amitriptylin|sertralin)/.test(norm)
+  ) return "Thần kinh - Tâm thần";
+
+  if (
+    /(^|\s)k_supp(\s|$)/.test(tag) ||
+    /(kalium|kali|kaleorid|kcl|nacl|ringer|glucose|bicarbonat|calci clorid|magie sulfat|albumin|aminoleban|lipofundin|sat \(iii\)|sat sucrose|venofer|acid folic|vitamin b12|vitamin 3b|erythropoietin)/.test(norm)
+  ) return "Dịch truyền - Điện giải - Huyết học";
+
+  if (/(tamsulosin|alfuzosin|finasterid)/.test(norm)) {
+    return "Tiết niệu - Khác";
+  }
 
   return "Thuốc khác";
 }
@@ -3888,12 +3901,15 @@ function renderRepoDrugsTab(body, q) {
 
   const groupOrder = [
     "Tim mạch - Huyết áp - Suy tim",
-    "Lipid & Chống huyết khối",
+    "Lipid - Huyết khối - Cầm máu",
     "Đái tháo đường - Nội tiết - Gút",
-    "Kháng sinh - Kháng nấm",
-    "Tiêu hóa - Hô hấp",
-    "Giảm đau - Corticoid - Thần kinh",
-    "Dịch truyền - Điện giải - Khác",
+    "Kháng sinh - Kháng nấm - Virus",
+    "Tiêu hóa - Gan mật",
+    "Hô hấp - Khí dung - Dị ứng",
+    "Giảm đau - Xương khớp - Corticoid",
+    "Thần kinh - Tâm thần",
+    "Dịch truyền - Điện giải - Huyết học",
+    "Tiết niệu - Khác",
     "Thuốc khác"
   ];
   const grouped = new Map();
