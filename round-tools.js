@@ -3326,12 +3326,11 @@ function renderRepoDiagnosesTab(body, q) {
       const realIdx = rulePack.diagnosisRules.indexOf(d);
       const fields = Array.isArray(d.suggestedFields) ? d.suggestedFields : [];
       return `
-        <div class="repo-item-card">
+        <div class="repo-item-card" style="cursor:pointer;" title="Chạm để sửa" onclick="openEditRepoSchemaModal('dx', ${realIdx})">
           <div class="prob-top">
             <strong>${d.label}</strong>
             <div style="display:flex; gap:5px;">
-              <button type="button" class="btn-xs" onclick="openEditRepoSchemaModal('dx', ${realIdx})">Sửa</button>
-              <button type="button" class="btn-xs btn-danger" onclick="deleteRepoSchemaItem('dx', ${realIdx})">Xóa</button>
+              <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoSchemaItem('dx', ${realIdx})">Xóa</button>
             </div>
           </div>
           <div style="margin-top:6px;">
@@ -3393,12 +3392,11 @@ function renderRepoHistoryTab(body, q) {
       const realIdx = rulePack.historyTagSchemas.indexOf(h);
       const fields = Array.isArray(h.suggestedFields) ? h.suggestedFields : [];
       return `
-        <div class="repo-item-card">
+        <div class="repo-item-card" style="cursor:pointer;" title="Chạm để sửa" onclick="openEditRepoSchemaModal('hist', ${realIdx})">
           <div class="prob-top">
             <strong>${h.label}</strong>
             <div style="display:flex; gap:5px;">
-              <button type="button" class="btn-xs" onclick="openEditRepoSchemaModal('hist', ${realIdx})">Sửa</button>
-              <button type="button" class="btn-xs btn-danger" onclick="deleteRepoSchemaItem('hist', ${realIdx})">Xóa</button>
+              <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoSchemaItem('hist', ${realIdx})">Xóa</button>
             </div>
           </div>
           <div style="margin-top:6px;">
@@ -3546,11 +3544,10 @@ function renderRepoCcTab(body, q) {
         : list.map(c => {
             const realIdx = rulePack.chiefComplaints.indexOf(c);
             return `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editSimpleRepoString('cc', ${realIdx})">
                 <span style="flex:1;">• ${c.label}</span>
                 <div style="display:flex; gap:4px; flex-shrink:0;">
-                  <button type="button" class="btn-xs" onclick="editSimpleRepoString('cc', ${realIdx})">✎</button>
-                  <button type="button" class="btn-xs btn-danger" onclick="deleteSimpleRepoString('cc', ${realIdx})">×</button>
+                  <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteSimpleRepoString('cc', ${realIdx})">×</button>
                 </div>
               </div>
             `;
@@ -3577,11 +3574,10 @@ function renderRepoCcTab(body, q) {
           : filtered.map(val => {
               const realIdx = arr.indexOf(val);
               return `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editRepoAttrItem('${grp.key}', ${realIdx})">
                   <span style="flex:1;">• ${val}</span>
                   <div style="display:flex; gap:4px; flex-shrink:0;">
-                    <button type="button" class="btn-xs" onclick="editRepoAttrItem('${grp.key}', ${realIdx})">✎</button>
-                    <button type="button" class="btn-xs btn-danger" onclick="deleteRepoAttrItem('${grp.key}', ${realIdx})">×</button>
+                    <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoAttrItem('${grp.key}', ${realIdx})">×</button>
                   </div>
                 </div>
               `;
@@ -3689,11 +3685,10 @@ function renderRepoFunctionalTab(body, q) {
           : filtered.map(val => {
               const realIdx = arr.indexOf(val);
               return `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editRepoFunctionalItem('${grp.key}', ${realIdx})">
                   <span style="flex:1;">• ${val}</span>
                   <div style="display:flex; gap:4px; flex-shrink:0;">
-                    <button type="button" class="btn-xs" onclick="editRepoFunctionalItem('${grp.key}', ${realIdx})">✎</button>
-                    <button type="button" class="btn-xs btn-danger" onclick="deleteRepoFunctionalItem('${grp.key}', ${realIdx})">×</button>
+                    <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoFunctionalItem('${grp.key}', ${realIdx})">×</button>
                   </div>
                 </div>
               `;
@@ -3784,10 +3779,9 @@ function renderRepoDrugsTab(body, q) {
         ${allDrugs.map(d => {
           const safeDrug = escapeHtmlBasic(d);
           return `
-            <span class="repo-field-chip" style="padding:6px 10px; font-size:13px;" data-drug-name="${safeDrug}">
+            <span class="repo-field-chip" style="padding:6px 10px; font-size:13px; cursor:pointer;" data-drug-name="${safeDrug}" title="Chạm để sửa tên thuốc" onclick="openEditRepoDrugModal(this.dataset.drugName)">
               <span>${safeDrug}</span>
-              <button type="button" class="btn-xs" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="openEditRepoDrugModal(this.parentElement.dataset.drugName)" title="Sửa tên thuốc">✎</button>
-              <button type="button" class="btn-xs btn-danger" style="min-height:20px; padding:0 5px; margin-left:2px;" onclick="deleteRepoDrug(this.parentElement.dataset.drugName)" title="Xóa khỏi kho">×</button>
+              <button type="button" class="btn-xs btn-danger" style="min-height:20px; padding:0 5px; margin-left:4px;" onclick="event.stopPropagation(); deleteRepoDrug(this.parentElement.dataset.drugName)" title="Xóa khỏi kho">×</button>
             </span>
           `;
         }).join("")}
@@ -3797,12 +3791,11 @@ function renderRepoDrugsTab(body, q) {
     <div>
       <strong style="display:block; margin-bottom:6px;">Lịch sử liều dùng theo thuốc</strong>
       ${doseKeys.length === 0 ? `<div class="muted">Chưa có liều dùng theo từng thuốc.</div>` : doseKeys.map(k => `
-        <div class="repo-item-card" data-dose-key="${escapeHtmlBasic(k)}">
+        <div class="repo-item-card" style="cursor:pointer;" title="Chạm để sửa lịch sử liều" data-dose-key="${escapeHtmlBasic(k)}" onclick="openEditDoseHistoryModal(this.dataset.doseKey)">
           <div class="prob-top">
             <strong>${escapeHtmlBasic(k)}</strong>
             <div style="display:flex; gap:4px; flex-shrink:0;">
-              <button type="button" class="btn-xs" onclick="openEditDoseHistoryModal(this.closest('[data-dose-key]').dataset.doseKey)">✎ Sửa</button>
-              <button type="button" class="btn-xs btn-danger" onclick="deleteDoseHistoryEntry(this.closest('[data-dose-key]').dataset.doseKey)">×</button>
+              <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteDoseHistoryEntry(this.closest('[data-dose-key]').dataset.doseKey)">×</button>
             </div>
           </div>
           <div class="muted" style="margin-top:3px;">${(doseHistoryMap[k] || []).map(x => escapeHtmlBasic(x)).join(" • ")}</div>
@@ -3989,11 +3982,10 @@ function renderRepoNextLabsTab(body, q) {
         : filtered.map(val => {
             const realIdx = arr.indexOf(val);
             return `
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editRepoNextLabItem(${realIdx})">
                 <span style="flex:1;">• ${escapeHtmlBasic(val)}</span>
                 <div style="display:flex; gap:4px; flex-shrink:0;">
-                  <button type="button" class="btn-xs" onclick="editRepoNextLabItem(${realIdx})">✎</button>
-                  <button type="button" class="btn-xs btn-danger" onclick="deleteRepoNextLabItem(${realIdx})">×</button>
+                  <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteRepoNextLabItem(${realIdx})">×</button>
                 </div>
               </div>
             `;
@@ -4085,11 +4077,10 @@ function renderRepoOrgansTab(body, q) {
         ${findings.map(f => {
           const fIdx = org.findings.indexOf(f);
           return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-top:1px dashed #e2e8f0; font-size:13.5px;">
-              <span>• ${f.label}</span>
-              <div style="display:flex; gap:4px;">
-                <button type="button" class="btn-xs" onclick="editOrganFinding(${orgIdx}, ${fIdx})">✎</button>
-                <button type="button" class="btn-xs btn-danger" onclick="deleteOrganFinding(${orgIdx}, ${fIdx})">×</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-top:1px dashed #e2e8f0; font-size:13.5px; cursor:pointer;" title="Chạm để sửa" onclick="editOrganFinding(${orgIdx}, ${fIdx})">
+              <span style="flex:1;">• ${f.label}</span>
+              <div style="display:flex; gap:4px; flex-shrink:0;">
+                <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); deleteOrganFinding(${orgIdx}, ${fIdx})">×</button>
               </div>
             </div>
           `;

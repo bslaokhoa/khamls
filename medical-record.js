@@ -1041,13 +1041,18 @@ function bindLabLongPressHandlers(pt) {
     if (row.dataset.labLongPressBound === "1") return;
     row.dataset.labLongPressBound = "1";
     row.dataset.labId = labId;
+    const labItemObj = (pt.lab_results || []).find(r => r.id === labId);
+    const labCode = row.dataset.labCode || (labItemObj && labItemObj.code) || "";
+    if (labCode) row.dataset.labCode = labCode;
     row.style.cursor = "pointer";
-    if (!row.title) row.title = "Ấn giữ để sửa hoặc xóa CLS";
+    row.title = "Chạm để xem biểu đồ • Ấn giữ để sửa hoặc xóa CLS";
 
     let timer = null;
     let startX = 0;
     let startY = 0;
+    let moved = false;
     let triggered = false;
+    let lastLongPressAt = 0;
 
     const clearTimer = () => {
       if (timer) {
@@ -1062,10 +1067,12 @@ function bindLabLongPressHandlers(pt) {
       if (e.target && e.target.closest("button, a, input, select, textarea")) return;
       startX = e.clientX;
       startY = e.clientY;
+      moved = false;
       triggered = false;
       row.classList.add("press-hold-active");
       timer = setTimeout(() => {
         triggered = true;
+        lastLongPressAt = Date.now();
         row.classList.remove("press-hold-active");
         if (navigator.vibrate) navigator.vibrate(25);
         openLabActionSheet(labId);
@@ -1075,6 +1082,7 @@ function bindLabLongPressHandlers(pt) {
     row.addEventListener("pointermove", (e) => {
       if (!timer) return;
       if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+        moved = true;
         clearTimer();
       }
     });
@@ -1082,10 +1090,24 @@ function bindLabLongPressHandlers(pt) {
     row.addEventListener("pointerup", clearTimer);
     row.addEventListener("pointercancel", clearTimer);
     row.addEventListener("pointerleave", clearTimer);
+    row.addEventListener("click", (e) => {
+      if (e.target && e.target.closest("button, a, input, select, textarea")) return;
+      if (triggered || moved || (Date.now() - lastLongPressAt < 450)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (labCode && typeof openSingleLabTrendModal === "function") {
+        openSingleLabTrendModal(labCode);
+      }
+    });
     row.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       clearTimer();
-      if (!triggered) openLabActionSheet(labId);
+      if (!triggered) {
+        lastLongPressAt = Date.now();
+        openLabActionSheet(labId);
+      }
     });
   });
 }
