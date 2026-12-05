@@ -9,3 +9,4 @@ Cấu trúc file hiện tại:
 - `round-tools.js`: Tab Công cụ (thang điểm, bơm tiêm điện, lợi tiểu), tab Đi buồng (`renderRoundSection`, `saveWardRound`), tab Kho gợi ý, các modal (Tiếp nhận, Sinh hiệu, Vấn đề, Kết hồ sơ).
 - `sync-init.js`: Xuất/nhập JSON, Firebase Auth & Firestore REST sync (`syncAllPatientsToFirestore`), bảng ma trận CLS (`renderLabsByDateList`), `showToast`, Enter lưu nhanh (`saveAllIntakeExamSilently`, `saveRoundInlineFieldOnEnter`), sửa phiếu đi buồng (`loadRoundIntoEntryForm`), khởi tạo app.
 - `manifest.json` & `sw.js`: Cấu hình PWA và chạy offline (khi cập nhật code cần tăng `CACHE_NAME` trong `sw.js`).
+- rx-auditor.js: PRESCRIPTION & BHYT AUDITOR module dữ liệu duyệt đơn
