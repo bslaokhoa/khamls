@@ -106,14 +106,6 @@ function ensureFunctionalSuggestionsInit() {
 }
 ensureFunctionalSuggestionsInit();
 
-function ensureNextLabSuggestionsInit() {
-  rulePack.customSuggestions = rulePack.customSuggestions || {};
-  if (!Array.isArray(rulePack.customSuggestions.rnd_next_labs) || rulePack.customSuggestions.rnd_next_labs.length === 0) {
-    rulePack.customSuggestions.rnd_next_labs = [...DEFAULT_NEXT_LAB_SUGGESTIONS];
-  }
-}
-ensureNextLabSuggestionsInit();
-
 // Merge default schemas & Musculoskeletal (msk) organ system if user had an older rulePack stored in localStorage
 (function mergeDefaultSchemasIntoRulePack() {
   const defDxMap = new Map(DEFAULT_RULE_PACK.diagnosisRules.map(d => [d.label.toLowerCase(), d]));
@@ -269,7 +261,6 @@ function performUndo() {
   rulePack = prev.rulePack;
   normalizeToolsPack();
   ensureFunctionalSuggestionsInit();
-  ensureNextLabSuggestionsInit();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   localStorage.setItem(RULES_KEY, JSON.stringify(rulePack));
   if (!db.patients.some(p => p.id === uiState.selectedPatientId)) {
@@ -290,7 +281,6 @@ function performRedo() {
   rulePack = next.rulePack;
   normalizeToolsPack();
   ensureFunctionalSuggestionsInit();
-  ensureNextLabSuggestionsInit();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   localStorage.setItem(RULES_KEY, JSON.stringify(rulePack));
   if (!db.patients.some(p => p.id === uiState.selectedPatientId)) {
@@ -634,23 +624,15 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.dataset.enterSaveBound = "1";
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
-          if (
-            el.id === "historyQuickDxInput" ||
-            el.id === "intakeSingleDxInput" ||
-            (el.id && (
-              el.id.startsWith("organQuick_") ||
-              el.id.startsWith("histEditName_") ||
-              el.id.startsWith("histEditExtra_")
-            )) ||
-            (el.className && el.className.includes("hist-edit-field-"))
-          ) return;
+          if (el.id === "historyQuickDxInput" || el.id === "intakeSingleDxInput") return;
           ev.preventDefault();
-          ev.stopPropagation();
           if (el.id && (el.id.startsWith("intakeDxField_") || el.id.startsWith("histSchemaField_"))) {
             hideMobileKeyboard(el);
             return;
           }
-          if (el.id && el.id.startsWith("organNote_")) {
+          if (el.id && el.id.startsWith("organQuick_")) {
+            commitIntakeOrganQuickEntry(el.id.replace("organQuick_", ""));
+          } else if (el.id && el.id.startsWith("organNote_")) {
             saveSingleIntakeOrganNote(el.id.replace("organNote_", ""));
           } else if (el.id && el.id.startsWith("func")) {
             const inferredCtx = sugCtx || ({
@@ -671,17 +653,8 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.dataset.enterSaveBound = "1";
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
-          if (
-            el.id === "rndAdmSymInput" ||
-            el.id === "rndAdmSymDetailInput" ||
-            el.id === "roundSingleDxInput" ||
-            (el.id && (
-              el.id.startsWith("rndOrganQuick_") ||
-              el.id.startsWith("rndSymInlineDetail_")
-            ))
-          ) return;
+          if (el.id === "rndAdmSymInput" || el.id === "rndAdmSymDetailInput" || el.id === "roundSingleDxInput") return;
           ev.preventDefault();
-          ev.stopPropagation();
           if (el.id && el.id.startsWith("roundDxField_")) {
             hideMobileKeyboard(el);
             return;
@@ -738,26 +711,6 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
     wrap.appendChild(ctrls);
     el.dataset.clearEnhanced = "1";
   });
-}
-
-function handleOrganQuickSubmit(scope, sysCode) {
-  if (scope === "round") {
-    if (typeof commitRoundOrganQuickEntry === "function") commitRoundOrganQuickEntry(sysCode);
-  } else {
-    if (typeof commitIntakeOrganQuickEntry === "function") commitIntakeOrganQuickEntry(sysCode);
-  }
-}
-
-function handleOrganQuickKeydown(event, scope, sysCode) {
-  if (event && (event.key === "Enter" || event.keyCode === 13) && !event.shiftKey) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (typeof event.stopImmediatePropagation === "function") {
-      event.stopImmediatePropagation();
-    }
-    closeAllFocusAc();
-    handleOrganQuickSubmit(scope, sysCode);
-  }
 }
 
 function addCustomSuggestionToRulePack(sugCtx, rawVal) {
@@ -1020,24 +973,15 @@ function getSuggestionItemsForContext(contextType, filterText) {
     ].map(s => ({ label: s, mode: "replace" }));
     list = [...progressBase, ...ccBase];
   } else if (contextType === "rnd_next_labs") {
-    ensureNextLabSuggestionsInit();
-    const arr = (rulePack.customSuggestions && Array.isArray(rulePack.customSuggestions.rnd_next_labs))
-      ? rulePack.customSuggestions.rnd_next_labs
-      : DEFAULT_NEXT_LAB_SUGGESTIONS;
-    list = arr.map(s => ({ label: s, mode: "append_comma" }));
+    list = ["Ion đồ (Na+, K+, Cl-)", "Ure, Creatinin, eGFR", "Công thức máu", "CRP / Procalcitonin", "NT-proBNP", "ECG 12 chuyển đạo", "X-quang ngực thẳng", "Siêu âm tim / Siêu âm bụng"].map(s => ({ label: s, mode: "append_comma" }));
   } else if (contextType === "rx_drug") {
-    const hiddenBaseSet = new Set(
-      (Array.isArray(rulePack.hiddenBaseDrugs) ? rulePack.hiddenBaseDrugs : []).map(x => String(x).toLowerCase())
-    );
     const extraDrugs = (rulePack.customDrugCatalog || [])
       .map(d => typeof d === "string" ? d : (d.name || d.drugName || ""))
       .filter(Boolean);
-    const visibleBaseDrugs = (typeof BASE_DRUG_SUGGESTIONS !== "undefined" ? BASE_DRUG_SUGGESTIONS : [])
-      .filter(d => !hiddenBaseSet.has(String(d).toLowerCase()));
     const historyDrugs = Object.keys(doseHistoryMap || {})
-      .filter(k => k !== "__all__" && !hiddenBaseSet.has(k.toLowerCase()))
+      .filter(k => k !== "__all__")
       .map(k => k.charAt(0).toUpperCase() + k.slice(1));
-    const allDrugs = Array.from(new Set([...extraDrugs, ...visibleBaseDrugs, ...historyDrugs]));
+    const allDrugs = Array.from(new Set([...extraDrugs, ...BASE_DRUG_SUGGESTIONS, ...historyDrugs]));
     list = allDrugs.map(d => ({ label: d, mode: "replace_drug" }));
   } else if (contextType === "rx_route") {
     list = [
@@ -1067,7 +1011,7 @@ function getSuggestionItemsForContext(contextType, filterText) {
     }));
   }
 
-  if (!["cc", "history_schema", "dx_intake", "dx_round", "rx_drug", "rx_dose", "rnd_next_labs", "func_appetite", "func_stool", "func_urine", "func_sleep",
+  if (!["cc", "history_schema", "dx_intake", "dx_round", "rx_drug", "rx_dose", "func_appetite", "func_stool", "func_urine", "func_sleep",
         "attr_loc", "attr_rad", "attr_char", "attr_onset", "attr_dur", "attr_agg", "attr_assoc"].includes(contextType)
       && !contextType.startsWith("organ_")) {
     const defaultMode = contextType === "prior_tx" ? "append_textarea" : (contextType === "rnd_symptom" ? "replace" : "append_comma");
@@ -1847,10 +1791,10 @@ function renderWardList() {
     return `
       <div class="pt-card acuity-${pt.acuity_level} ${isSelected ? "selected" : ""}" onclick="selectPatient('${pt.id}')">
         <div class="pt-card-top">
-          <span class="pt-room">${escapeHtml(pt.room_bed || "Chưa xếp giường")}</span>
-          <span class="muted">${escapeHtml(pt.code)} • ${pt.sync_meta?.sync_status === "synced" ? "Cloud ✓" : "Local"}</span>
+          <span class="pt-room">${pt.room_bed || "Chưa xếp giường"}</span>
+          <span class="muted">${pt.code} • ${pt.sync_meta?.sync_status === "synced" ? "Cloud ✓" : "Local"}</span>
         </div>
-        <div class="pt-name">${escapeHtml(pt.display_name)} (${pt.age}T, ${escapeHtml(pt.sex)})</div>
+        <div class="pt-name">${pt.display_name} (${pt.age}T, ${pt.sex})</div>
         <div class="pt-dx" style="font-weight:700; color:#0b2545;">${dxLinesHtml}</div>
         <div class="badge-row">
           ${latestV ? `<span class="badge">HA ${latestV.sbp}/${latestV.dbp} • M ${latestV.hr} • SpO2 ${latestV.spo2}%</span>` : ""}

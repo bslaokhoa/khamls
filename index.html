@@ -395,7 +395,6 @@
             <div class="card-title">
               <span>Đơn thuốc <span class="muted" style="font-weight:400;">(Ấn giữ thuốc để Sửa / Ngừng)</span></span>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn-sm btn-primary" onclick="openPrescriptionAuditModal()">🩺 Duyệt đơn</button>
                 <button type="button" class="btn-sm btn-success" onclick="saveCurrentPrescriptionSnapshot()">Lưu đơn thuốc</button>
                 <button type="button" class="btn-sm" onclick="openSavedPrescriptionsModal()">📋 Xem đơn theo ngày (<span id="savedRxCountBadge">0</span>)</button>
               </div>
@@ -658,11 +657,28 @@
   <script src="core.js"></script>
   <script src="medical-record.js"></script>
   <script src="round-tools.js"></script>
-  <script src="rx-auditor.js"></script>
   <script src="sync-init.js"></script>
   <script>
+    function applyWardPaneCollapsedState(collapsed) {
+      var val = collapsed ? "1" : "0";
+      document.documentElement.setAttribute("data-ward-collapsed", val);
+      var shell = document.getElementById("appShell");
+      var btn = document.getElementById("btnToggleWardPane");
+      if (shell) shell.classList.toggle("ward-collapsed", !!collapsed);
+      if (btn) {
+        btn.textContent = collapsed ? "☰ Hiện DS" : "☰ Ẩn DS";
+        btn.title = collapsed ? "Hiện danh sách bệnh nhân" : "Ẩn danh sách bệnh nhân";
+      }
+    }
+    function toggleWardPane(forceState) {
+      var cur = document.documentElement.getAttribute("data-ward-collapsed") === "1" ||
+        (document.getElementById("appShell") && document.getElementById("appShell").classList.contains("ward-collapsed"));
+      var next = typeof forceState === "boolean" ? forceState : !cur;
+      applyWardPaneCollapsedState(next);
+      try { localStorage.setItem("ward_pane_collapsed", next ? "1" : "0"); } catch (_) {}
+    }
     try {
-      if (localStorage.getItem("ward_pane_collapsed") === "1" && typeof applyWardPaneCollapsedState === "function") {
+      if (localStorage.getItem("ward_pane_collapsed") === "1") {
         applyWardPaneCollapsedState(true);
       }
     } catch (_) {}

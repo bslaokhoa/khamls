@@ -30,21 +30,6 @@ const DEFAULT_LAB_CATALOG = [
   { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false }
 ];
 
-const DEFAULT_NEXT_LAB_SUGGESTIONS = [
-  "Công thức máu (CTM), CRP định lượng",
-  "Ion đồ (Na+, K+, Cl-), Ure, Creatinin/eGFR",
-  "AST, ALT, Bilirubin TP/TT, Albumin, INR",
-  "Glucose máu đói, HbA1c",
-  "NT-proBNP, Troponin I/T hs, ECG 12 chuyển đạo",
-  "Khí máu động mạch (KMĐM), Lactate máu",
-  "Lipase, Amylase máu, Triglyceride, Canxi",
-  "Tổng phân tích nước tiểu, Cấy nước tiểu",
-  "X-quang ngực thẳng tại giường",
-  "Siêu âm tim Doppler màu",
-  "Siêu âm ổ bụng tổng quát",
-  "Siêu âm Doppler tĩnh mạch chi dưới"
-];
-
 const DEFAULT_CLINICAL_TOOLS = [
   {
     id: "mand_admission_triage",
@@ -377,7 +362,7 @@ const DEFAULT_CLINICAL_TOOLS = [
 ];
 
 const DEFAULT_RULE_PACK = {
-  version: "2026.12.08",
+  version: "2026.12.07",
   labCatalog: DEFAULT_LAB_CATALOG,
   chiefComplaints: [
     { code: "chest_pain", label: "Đau ngực" },
@@ -629,9 +614,7 @@ const DEFAULT_RULE_PACK = {
       ]
     }
   ],
-  customSuggestions: {
-    rnd_next_labs: [...DEFAULT_NEXT_LAB_SUGGESTIONS]
-  },
+  customSuggestions: {},
   clinicalTools: DEFAULT_CLINICAL_TOOLS,
   vasopressorPresets: [
     {
@@ -813,3 +796,8 @@ const DRUG_CLASS_RULES = [
     ]
   }
 ];
+
+
+/* ==========================================================================
+   2. STATE, UNDO / REDO HISTORY STACK & CONFIRMATION MODAL ENGINE
+   ========================================================================== */
