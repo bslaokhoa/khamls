@@ -238,7 +238,7 @@ function applyImportedRuleJson() {
    FIREBASE AUTHENTICATION (EMAIL/PASSWORD + GOOGLE) & FIRESTORE REST SYNC
    ========================================================================== */
 const FB_AUTH_KEY = "wardmate_firebase_auth_v1";
-const ADMIN_EMAIL = "laokhoa25@gmail.com"; // <-- Thay bằng Gmail Admin của bạn
+const ADMIN_EMAIL = "maylangthang1101@gmail.com"; // <-- Thay bằng Gmail Admin của bạn
 
 function isCurrentUserAdmin() {
   const sess = getFirebaseAuthSession();
