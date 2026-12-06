@@ -1,5 +1,8 @@
 // ============================================================================
 // sync-init.js — Đồng bộ Firestore REST API & Google/Email Auth (Phân quyền Cách 2)
+// - Admin (maylangthang1101@gmail.com): Toàn quyền đọc/ghi bệnh nhân toàn khoa & kho meta
+// - User thường: Chỉ tải & đẩy duy nhất bệnh nhân của chính mình (createdBy == uid),
+//   tuyệt đối không ghi đè kho meta/rulePacks chung (vẫn dùng bình thường qua localStorage)
 // ============================================================================
 
 const FB_PROJECT_ID = "kham-lam-sang";
@@ -97,7 +100,7 @@ async function ensureValidIdToken() {
 // 2. Đăng nhập Google Sign-In (Admin) & Email/Password (User thường)
 // ----------------------------------------------------------------------------
 function initGoogleSignInButton() {
-  const container = document.getElementById("googleSignInBtnContainer");
+  const container = document.getElementById("googleSignInBtnContainer") || document.getElementById("googleSignInContainer");
   if (!container) return;
 
   if (!GOOGLE_WEB_CLIENT_ID || GOOGLE_WEB_CLIENT_ID.includes("THAY_")) {
@@ -530,26 +533,28 @@ async function syncAllNow(options = {}) {
 // ----------------------------------------------------------------------------
 function updateAuthUI() {
   const s = getAuthSession();
-  const btn = document.getElementById("btnAuthStatus");
-  if (!btn) return;
+  const label = !s || !s.idToken
+    ? "🔐 Đăng nhập"
+    : isCurrentUserAdmin()
+      ? "👑 Admin"
+      : `🩺 ${s.displayName || "Bác sĩ"}`;
+  const title = !s || !s.idToken
+    ? "Chưa đăng nhập — Dữ liệu đang lưu Offline trên máy"
+    : isCurrentUserAdmin()
+      ? `Đang đăng nhập Admin: ${s.email}`
+      : `Đang đăng nhập User: ${s.email} (Chỉ đồng bộ bệnh nhân cá nhân)`;
 
-  if (!s || !s.idToken) {
-    btn.innerHTML = "🔐 Đăng nhập";
-    btn.title = "Chưa đăng nhập — Dữ liệu đang lưu Offline trên máy";
-    return;
-  }
-
-  if (isCurrentUserAdmin()) {
-    btn.innerHTML = "👑 Admin";
-    btn.title = `Đang đăng nhập Admin: ${s.email}`;
-  } else {
-    btn.innerHTML = `🩺 ${s.displayName || "Bác sĩ"}`;
-    btn.title = `Đang đăng nhập User: ${s.email} (Chỉ đồng bộ bệnh nhân cá nhân)`;
-  }
+  ["btnAuthStatus", "firebaseAuthBtn", "authBtn"].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.innerHTML = label;
+      btn.title = title;
+    }
+  });
 }
 
 function openAuthModal() {
-  const modal = document.getElementById("authModal");
+  const modal = document.getElementById("firebaseAuthModal") || document.getElementById("authModal");
   if (modal) {
     modal.style.display = "flex";
     clearAuthError();
@@ -558,12 +563,12 @@ function openAuthModal() {
 }
 
 function closeAuthModal() {
-  const modal = document.getElementById("authModal");
+  const modal = document.getElementById("firebaseAuthModal") || document.getElementById("authModal");
   if (modal) modal.style.display = "none";
 }
 
 function showAuthError(msg) {
-  const box = document.getElementById("authErrorBox");
+  const box = document.getElementById("firebaseAuthError") || document.getElementById("authErrorBox");
   if (box) {
     box.textContent = msg;
     box.style.display = "block";
@@ -571,7 +576,7 @@ function showAuthError(msg) {
 }
 
 function clearAuthError() {
-  const box = document.getElementById("authErrorBox");
+  const box = document.getElementById("firebaseAuthError") || document.getElementById("authErrorBox");
   if (box) {
     box.textContent = "";
     box.style.display = "none";
@@ -579,22 +584,38 @@ function clearAuthError() {
 }
 
 function setSyncStatus(text, state) {
-  const el = document.getElementById("syncStatusText");
+  const el = document.getElementById("syncStatusText") || document.getElementById("cloudSyncStatus");
   if (!el) return;
   el.textContent = text;
   el.dataset.state = state || "neutral";
 }
 
+// ----------------------------------------------------------------------------
+// 6. Cầu nối tương thích 100% với các hàm onclick trong index.html
+// ----------------------------------------------------------------------------
+window.openFirebaseAuthModal = openAuthModal;
+window.closeFirebaseAuthModal = closeAuthModal;
+window.openAuthModal = openAuthModal;
+window.closeAuthModal = closeAuthModal;
+window.logoutFirebase = logoutFirebase;
+window.syncNow = () => syncAllNow({ silent: false });
+window.syncFirebaseNow = () => syncAllNow({ silent: false });
+window.syncAllNow = syncAllNow;
+
+window.submitFirebaseEmailLogin = function () {
+  const email = document.getElementById("fbLoginEmail")?.value || document.getElementById("authEmailInput")?.value || "";
+  const pass = document.getElementById("fbLoginPassword")?.value || document.getElementById("authPassInput")?.value || "";
+  return loginWithEmailPassword(email, pass);
+};
+
 // Khởi chạy tự động khi mở app
 window.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
-  const form = document.getElementById("emailLoginForm");
+  const form = document.getElementById("emailLoginForm") || document.getElementById("firebaseEmailLoginForm");
   if (form) {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const email = document.getElementById("fbLoginEmail")?.value || "";
-      const pass = document.getElementById("fbLoginPassword")?.value || "";
-      loginWithEmailPassword(email, pass);
+      window.submitFirebaseEmailLogin();
     });
   }
 
