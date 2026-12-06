@@ -1,5 +1,5 @@
 // ============================================================================
-// sync-init.js — Đồng bộ Firestore REST API & Google/Email Auth (Phân quyền Cách 2)
+// sync-init.js — Đồng bộ Firestore REST API, Google/Email Auth & Backup JSON
 // - Admin (maylangthang1101@gmail.com): Toàn quyền đọc/ghi bệnh nhân toàn khoa & kho meta
 // - User thường: Chỉ tải & đẩy duy nhất bệnh nhân của chính mình (createdBy == uid),
 //   tuyệt đối không ghi đè kho meta/rulePacks chung (vẫn dùng bình thường qua localStorage)
@@ -529,7 +529,7 @@ async function syncAllNow(options = {}) {
 }
 
 // ----------------------------------------------------------------------------
-// 5. Cập nhật trạng thái giao diện nút Đăng nhập / Modal
+// 5. Cập nhật trạng thái giao diện nút Đăng nhập / Modal / Cấu hình Sync / Backup
 // ----------------------------------------------------------------------------
 function updateAuthUI() {
   const s = getAuthSession();
@@ -567,6 +567,81 @@ function closeAuthModal() {
   if (modal) modal.style.display = "none";
 }
 
+function openSyncModal() {
+  const modal = document.getElementById("syncModal") || document.getElementById("cloudSyncModal");
+  if (modal) {
+    const wardInput = document.getElementById("syncWardIdInput") || document.getElementById("wardIdInput");
+    if (wardInput) wardInput.value = getActiveWardId();
+    modal.style.display = "flex";
+  } else {
+    // Nếu giao diện dùng chung modal đăng nhập/cấu hình thì mở modal đó
+    openAuthModal();
+  }
+}
+
+function closeSyncModal() {
+  const modal = document.getElementById("syncModal") || document.getElementById("cloudSyncModal");
+  if (modal) modal.style.display = "none";
+}
+
+function saveSyncSettings() {
+  const wardInput = document.getElementById("syncWardIdInput") || document.getElementById("wardIdInput");
+  if (wardInput && wardInput.value.trim()) {
+    localStorage.setItem(WARD_LOCAL_KEY, wardInput.value.trim());
+  }
+  closeSyncModal();
+  syncAllNow({ silent: false });
+}
+
+function exportBackupJson() {
+  try {
+    const backup = {
+      exportedAt: new Date().toISOString(),
+      wardId: getActiveWardId(),
+      patients: JSON.parse(localStorage.getItem(PATIENTS_LOCAL_KEY) || "[]"),
+      meta: JSON.parse(localStorage.getItem(META_LOCAL_KEY) || "{}")
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `khamls-backup-${getActiveWardId()}-${dateStr}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    alert("Lỗi xuất file sao lưu JSON: " + e.message);
+  }
+}
+
+function importBackupJson(fileOrEvent) {
+  const file = fileOrEvent?.target?.files?.[0] || fileOrEvent;
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (Array.isArray(data.patients)) {
+        localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(data.patients));
+      } else if (Array.isArray(data)) {
+        localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(data));
+      }
+      if (data.meta && typeof data.meta === "object") {
+        localStorage.setItem(META_LOCAL_KEY, JSON.stringify(data.meta));
+      }
+      if (typeof window.renderPatientList === "function") {
+        window.renderPatientList();
+      }
+      alert("Đã khôi phục dữ liệu từ file JSON thành công!");
+    } catch (err) {
+      alert("File JSON không hợp lệ: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
 function showAuthError(msg) {
   const box = document.getElementById("firebaseAuthError") || document.getElementById("authErrorBox");
   if (box) {
@@ -597,6 +672,11 @@ window.openFirebaseAuthModal = openAuthModal;
 window.closeFirebaseAuthModal = closeAuthModal;
 window.openAuthModal = openAuthModal;
 window.closeAuthModal = closeAuthModal;
+window.openSyncModal = openSyncModal;
+window.closeSyncModal = closeSyncModal;
+window.saveSyncSettings = saveSyncSettings;
+window.exportBackupJson = exportBackupJson;
+window.importBackupJson = importBackupJson;
 window.logoutFirebase = logoutFirebase;
 window.syncNow = () => syncAllNow({ silent: false });
 window.syncFirebaseNow = () => syncAllNow({ silent: false });
@@ -636,6 +716,10 @@ window.AppSync = {
   logoutFirebase,
   openAuthModal,
   closeAuthModal,
+  openSyncModal,
+  closeSyncModal,
+  exportBackupJson,
+  importBackupJson,
   isCurrentUserAdmin,
   getCurrentUserUid
 };
