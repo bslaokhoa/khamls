@@ -654,14 +654,75 @@ function closeAuthModal() {
   if (modal) modal.style.display = "none";
 }
 
+const WARDS_LIST_KEY = "khamls_wards_list_v1";
+
+function getSavedWardsList() {
+  const defaults = ["khoa-noi-1", "khoa-noi-lao"];
+  try {
+    const saved = JSON.parse(localStorage.getItem(WARDS_LIST_KEY) || "[]");
+    const merged = Array.from(new Set([...defaults, ...(Array.isArray(saved) ? saved : []), getActiveWardId()].filter(Boolean)));
+    return merged;
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function addWardToSavedList(wardId) {
+  const clean = String(wardId || "").trim();
+  if (!clean) return;
+  const list = getSavedWardsList();
+  if (!list.includes(clean)) list.push(clean);
+  localStorage.setItem(WARDS_LIST_KEY, JSON.stringify(list));
+}
+
+function renderWardSelectOptions() {
+  const sel = document.getElementById("syncWardSelect");
+  if (!sel) return;
+  const current = getActiveWardId();
+  const list = getSavedWardsList();
+  sel.innerHTML = "";
+  list.forEach(w => {
+    const opt = document.createElement("option");
+    opt.value = w;
+    opt.textContent = w;
+    if (w === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function onSelectWardChange(val) {
+  const clean = String(val || "").trim();
+  if (!clean) return;
+  const wardInput = document.getElementById("syncWardIdInput") || document.getElementById("wardIdInput");
+  if (wardInput) wardInput.value = clean;
+}
+
+function createAndSwitchWard() {
+  const wardInput = document.getElementById("syncWardIdInput") || document.getElementById("wardIdInput");
+  const raw = wardInput ? wardInput.value.trim() : "";
+  if (!raw) {
+    showToast("Vui lòng nhập mã khoa mới (ví dụ: khoa-noi-2).", "warn");
+    return;
+  }
+  const clean = raw.toLowerCase().replace(/\s+/g, "-");
+  addWardToSavedList(clean);
+  localStorage.setItem(WARD_LOCAL_KEY, clean);
+  if (wardInput) wardInput.value = clean;
+  renderWardSelectOptions();
+  showToast(`Đã chuyển sang khoa: ${clean}`);
+  closeSyncModal();
+  syncAllNow({ silent: false });
+}
+
 function openSyncModal() {
   const modal = document.getElementById("syncModal") || document.getElementById("cloudSyncModal");
   if (modal) {
+    addWardToSavedList(getActiveWardId());
+    renderWardSelectOptions();
     const wardInput = document.getElementById("syncWardIdInput") || document.getElementById("wardIdInput");
     if (wardInput) wardInput.value = getActiveWardId();
     modal.style.display = "flex";
   } else {
-    // Nếu giao diện dùng chung modal đăng nhập/cấu hình thì mở modal đó
     openAuthModal();
   }
 }
@@ -673,8 +734,11 @@ function closeSyncModal() {
 
 function saveSyncSettings() {
   const wardInput = document.getElementById("syncWardIdInput") || document.getElementById("wardIdInput");
-  if (wardInput && wardInput.value.trim()) {
-    localStorage.setItem(WARD_LOCAL_KEY, wardInput.value.trim());
+  const sel = document.getElementById("syncWardSelect");
+  const chosen = (wardInput && wardInput.value.trim()) || (sel && sel.value.trim()) || "";
+  if (chosen) {
+    addWardToSavedList(chosen);
+    localStorage.setItem(WARD_LOCAL_KEY, chosen);
   }
   closeSyncModal();
   syncAllNow({ silent: false });
@@ -762,6 +826,8 @@ window.closeAuthModal = closeAuthModal;
 window.openSyncModal = openSyncModal;
 window.closeSyncModal = closeSyncModal;
 window.saveSyncSettings = saveSyncSettings;
+window.onSelectWardChange = onSelectWardChange;
+window.createAndSwitchWard = createAndSwitchWard;
 window.exportBackupJson = exportBackupJson;
 window.importBackupJson = importBackupJson;
 window.logoutFirebase = logoutFirebase;

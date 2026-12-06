@@ -688,16 +688,24 @@
 
   <!-- SYNC SETTINGS MODAL -->
   <div id="syncModal" class="modal-backdrop" style="display:none; z-index:2100;" onclick="if(event.target===this) closeSyncModal()">
-    <div class="modal" style="max-width:440px;">
+    <div class="modal" style="max-width:460px;">
       <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0; font-size:17px;">☁ Cấu hình đồng bộ &amp; Sao lưu</h3>
+        <h3 style="margin:0; font-size:17px;">☁ Chọn khoa, Tạo khoa &amp; Đồng bộ</h3>
         <button type="button" class="btn-sm" onclick="closeSyncModal()">✕</button>
       </div>
       <div id="syncStatusText" style="padding:8px 12px; border-radius:8px; background:var(--surface-2); font-size:13px; margin-bottom:12px;">Trạng thái: Offline</div>
-      <label for="syncWardIdInput">Mã khoa / Phòng bệnh (Ward ID)</label>
-      <input type="text" id="syncWardIdInput" placeholder="Ví dụ: khoa-noi-1" />
+
+      <label for="syncWardSelect">Chọn khoa đang làm việc</label>
+      <select id="syncWardSelect" onchange="onSelectWardChange(this.value)" style="width:100%; margin-bottom:10px;"></select>
+
+      <label for="syncWardIdInput">Hoặc tạo / nhập mã khoa mới (không dấu, gạch ngang)</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" id="syncWardIdInput" placeholder="Ví dụ: khoa-noi-2" style="flex:1; margin:0;" />
+        <button type="button" class="btn-primary btn-sm" onclick="createAndSwitchWard()">+ Tạo &amp; Chọn</button>
+      </div>
+
       <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
-        <button type="button" class="btn-primary" style="flex:1;" onclick="saveSyncSettings()">Lưu &amp; Đồng bộ</button>
+        <button type="button" class="btn-primary" style="flex:1;" onclick="saveSyncSettings()">🔄 Lưu &amp; Đồng bộ ngay</button>
         <button type="button" class="btn-sm" onclick="closeSyncModal(); openAuthModal();">🔐 Tài khoản</button>
       </div>
       <div class="divider"></div>
