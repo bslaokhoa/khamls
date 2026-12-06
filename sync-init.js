@@ -238,6 +238,12 @@ function applyImportedRuleJson() {
    FIREBASE AUTHENTICATION (EMAIL/PASSWORD + GOOGLE) & FIRESTORE REST SYNC
    ========================================================================== */
 const FB_AUTH_KEY = "wardmate_firebase_auth_v1";
+const ADMIN_EMAIL = "email_cua_ban@gmail.com"; // <-- Thay bằng Gmail Admin của bạn
+
+function isCurrentUserAdmin() {
+  const sess = getFirebaseAuthSession();
+  return Boolean(sess && sess.email && sess.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+}
 
 function getFirebaseAuthSession() {
   try {
@@ -684,6 +690,10 @@ async function syncAllPatientsToFirestore(silent = false) {
         pt.sync_meta = pt.sync_meta || {};
         pt.sync_meta.updated_at = pt.sync_meta.updated_at || new Date().toISOString();
         pt.sync_meta.version = Number(pt.sync_meta.version || 1);
+        const sess = getFirebaseAuthSession();
+        const ownerUid = pt.createdBy || sess?.localId || "";
+        if (!pt.createdBy && ownerUid) pt.createdBy = ownerUid;
+
         const docPath = `wards/${encodeURIComponent(cfg.wardId)}/patients/${encodeURIComponent(pt.id)}`;
         const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/${docPath}`;
         const body = {
@@ -691,7 +701,8 @@ async function syncAllPatientsToFirestore(silent = false) {
             patientJson: { stringValue: JSON.stringify(pt) },
             updatedAt: { stringValue: pt.sync_meta.updated_at },
             version: { integerValue: String(pt.sync_meta.version) },
-            wardId: { stringValue: cfg.wardId }
+            wardId: { stringValue: cfg.wardId },
+            createdBy: { stringValue: ownerUid }
           }
         };
         const res = await fetch(url, {
@@ -711,7 +722,7 @@ async function syncAllPatientsToFirestore(silent = false) {
       }
     }
 
-    if (db.meta?.shared_updated_at) {
+    if (db.meta?.shared_updated_at && isCurrentUserAdmin()) {
       await syncSharedRulePackToFirestore(cfg, headers);
     }
 
@@ -752,14 +763,47 @@ async function syncAllPatientsToFirestore(silent = false) {
 
 async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
   const { renderEvenIfTyping = false, silent = false } = opts || {};
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/wards/${encodeURIComponent(cfg.wardId)}/patients?pageSize=200`;
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    const errTxt = await res.text();
-    throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+  const sess = getFirebaseAuthSession();
+  if (!sess || !sess.localId) {
+    return { ok: false, pulled: 0, hasRemoteChanges: false };
   }
-  const data = await res.json();
-  const docs = data.documents || [];
+
+  let docs = [];
+  if (isCurrentUserAdmin()) {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/wards/${encodeURIComponent(cfg.wardId)}/patients?pageSize=200`;
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      const errTxt = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+    }
+    const data = await res.json();
+    docs = data.documents || [];
+  } else {
+    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/wards/${encodeURIComponent(cfg.wardId)}:runQuery`;
+    const res = await fetch(queryUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "patients" }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "createdBy" },
+              op: "EQUAL",
+              value: { stringValue: sess.localId }
+            }
+          },
+          limit: 200
+        }
+      })
+    });
+    if (!res.ok) {
+      const errTxt = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+    }
+    const rows = await res.json();
+    docs = (Array.isArray(rows) ? rows : []).map(r => r.document).filter(Boolean);
+  }
   const deletedMap = getDeletedPatientsMap();
   let pulled = 0;
   let hasRemoteChanges = false;
