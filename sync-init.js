@@ -376,13 +376,35 @@ function fromFirestoreValue(fv) {
 }
 
 function parseFirestoreDoc(doc) {
-  const obj = {};
+  let obj = {};
   const fields = doc.fields || {};
   for (const [k, v] of Object.entries(fields)) {
     obj[k] = fromFirestoreValue(v);
   }
+  // Tương thích với dữ liệu cũ lưu dạng chuỗi JSON hoặc object lồng nhau (payload_json / data / payload / json...)
+  if (!obj.display_name && !obj.status) {
+    const candidateKeys = ["payload_json", "payload", "data", "json", "patient_json", "patient", "record"];
+    for (const k of [...candidateKeys, ...Object.keys(obj)]) {
+      const val = obj[k];
+      if (typeof val === "string" && val.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(val);
+          if (parsed && typeof parsed === "object" && (parsed.display_name || parsed.status || parsed.id || parsed.name)) {
+            obj = { ...obj, ...parsed };
+            break;
+          }
+        } catch (_) {}
+      } else if (val && typeof val === "object" && !Array.isArray(val) && (val.display_name || val.status || val.name)) {
+        obj = { ...obj, ...val };
+        break;
+      }
+    }
+  }
   if (!obj.id && doc.name) {
     obj.id = doc.name.split("/").pop();
+  }
+  if (!obj.status && (obj.display_name || obj.name)) {
+    obj.status = "active";
   }
   return obj;
 }
@@ -393,16 +415,25 @@ function parseFirestoreDoc(doc) {
 async function pullPatientsFromCloud(wardId, idToken) {
   const baseUrl = `https://firestore.googleapis.com/v1/projects/${FB_PROJECT_ID}/databases/(default)/documents`;
 
-  // LUỒNG ADMIN: Tải toàn bộ danh sách bệnh nhân trong khoa
+  // LUỒNG ADMIN: Tải toàn bộ danh sách bệnh nhân trong khoa (có phân trang)
   if (isCurrentUserAdmin()) {
-    const res = await fetch(`${baseUrl}/wards/${encodeURIComponent(wardId)}/patients?pageSize=300`, {
-      headers: { Authorization: `Bearer ${idToken}` }
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-    }
-    const json = await res.json();
-    return (json.documents || []).map(parseFirestoreDoc);
+    let allDocs = [];
+    let pageToken = "";
+    do {
+      const url = `${baseUrl}/wards/${encodeURIComponent(wardId)}/patients?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${idToken}` }
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+      }
+      const json = await res.json();
+      if (Array.isArray(json.documents)) {
+        allDocs = allDocs.concat(json.documents.map(parseFirestoreDoc));
+      }
+      pageToken = json.nextPageToken || "";
+    } while (pageToken);
+    return allDocs;
   }
 
   // LUỒNG USER THƯỜNG: Chỉ truy vấn bệnh nhân có createdBy == uid hiện tại
@@ -622,11 +653,19 @@ async function syncAllNow(options = {}) {
     }
 
     const roleLabel = isAdmin ? "Admin (Toàn khoa)" : "Bác sĩ (Cá nhân)";
-    setSyncStatus(`Đã đồng bộ • ${roleLabel}`, "success");
+    setSyncStatus(`Đã đồng bộ (${wardId}: ${finalList.length} HS) • ${roleLabel}`, "success");
+    if (!options.silent) {
+      if (isAdmin && cloudPatients.length === 0) {
+        showToast(`Khoa "${wardId}" trên Cloud đang có 0 hồ sơ. Hãy bấm biểu tượng đồng bộ để thử khoa khác (vd: khoa-noi-1).`, "warn");
+      } else {
+        showToast(`Đồng bộ thành công: ${finalList.length} hồ sơ (${wardId})`);
+      }
+    }
   } catch (err) {
     console.error("[Sync Error]", err);
     setSyncStatus(`Lỗi đồng bộ: ${err.message}`, "error");
     if (!options.silent) {
+      showToast(`Lỗi đồng bộ: ${err.message}`, "error");
       showAuthError(err.message);
     }
   }
@@ -773,6 +812,41 @@ function createAndSwitchWard() {
   syncAllNow({ silent: false });
 }
 
+
+async function scanWardsOnCloud() {
+  const idToken = await ensureValidIdToken();
+  if (!idToken) {
+    showToast("Vui lòng đăng nhập trước khi quét khoa trên Cloud.", "warn");
+    return;
+  }
+  const list = getSavedWardsList();
+  setSyncStatus("Đang quét dữ liệu các khoa trên Cloud...", "syncing");
+  const baseUrl = `https://firestore.googleapis.com/v1/projects/${FB_PROJECT_ID}/databases/(default)/documents`;
+  const results = [];
+  for (const w of list) {
+    try {
+      if (isCurrentUserAdmin()) {
+        const res = await fetch(`${baseUrl}/wards/${encodeURIComponent(w)}/patients?pageSize=300`, {
+          headers: { Authorization: `Bearer ${idToken}` }
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const count = (json.documents || []).length;
+          results.push(`${w}: ${count} HS`);
+        } else {
+          results.push(`${w}: Lỗi ${res.status}`);
+        }
+      } else {
+        const pts = await pullPatientsFromCloud(w, idToken);
+        results.push(`${w}: ${pts.length} HS`);
+      }
+    } catch (e) {
+      results.push(`${w}: Lỗi`);
+    }
+  }
+  setSyncStatus("Kết quả trên Cloud → " + results.join(" | "), "neutral");
+}
+
 function openSyncModal() {
   const modal = document.getElementById("syncModal") || document.getElementById("cloudSyncModal");
   if (modal) {
@@ -886,6 +960,7 @@ window.closeAuthModal = closeAuthModal;
 window.openSyncModal = openSyncModal;
 window.closeSyncModal = closeSyncModal;
 window.saveSyncSettings = saveSyncSettings;
+window.scanWardsOnCloud = scanWardsOnCloud;
 window.onSelectWardChange = onSelectWardChange;
 window.createAndSwitchWard = createAndSwitchWard;
 window.exportBackupJson = exportBackupJson;
