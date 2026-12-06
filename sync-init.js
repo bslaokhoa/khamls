@@ -597,9 +597,22 @@ async function syncAllNow(options = {}) {
       localPatients = [];
     }
 
-    // Nếu là User thường: chỉ giữ và đẩy các bệnh nhân thuộc về chính User này (hoặc chưa gắn chủ sở hữu trên máy)
+    const getUpdatedMs = (p) => {
+      if (!p) return 0;
+      if (p.updatedAt) return Number(p.updatedAt) || 0;
+      if (p.sync_meta && p.sync_meta.updated_at) {
+        const t = Date.parse(p.sync_meta.updated_at);
+        return Number.isFinite(t) ? t : 0;
+      }
+      return 0;
+    };
+
+    // Nếu là User thường: chỉ giữ và đẩy các bệnh nhân thuộc về chính User này (bỏ qua bệnh nhân mẫu PT-001 mặc định)
     if (!isAdmin) {
-      localPatients = localPatients.filter(p => !p.createdBy || p.createdBy === uid);
+      localPatients = localPatients.filter(p => {
+        if (String(p.id) === "PT-001" && p.createdBy !== uid) return false;
+        return !p.createdBy || p.createdBy === uid;
+      });
     }
 
     const mergedMap = new Map();
@@ -609,22 +622,28 @@ async function syncAllNow(options = {}) {
       mergedMap.set(String(cp.id), cp);
     }
 
-    // So sánh với dữ liệu Local: bản nào mới hơn (updatedAt lớn hơn) thì giữ và đẩy lên Cloud
+    // So sánh với dữ liệu Local: bản nào mới hơn thì giữ và đẩy lên Cloud
     const toPush = [];
     for (const lp of localPatients) {
       const id = String(lp.id);
       if (!lp.createdBy) lp.createdBy = uid;
 
       const cp = cloudMap.get(id);
-      if (!cp || (Number(lp.updatedAt || 0) > Number(cp.updatedAt || 0))) {
+      if (!cp || (getUpdatedMs(lp) > getUpdatedMs(cp))) {
         mergedMap.set(id, lp);
         toPush.push(lp);
       }
     }
 
-    // 3. Đẩy các hồ sơ bệnh nhân mới/cập nhật lên Cloud
+    // 3. Đẩy các hồ sơ bệnh nhân mới/cập nhật lên Cloud (bỏ qua riêng từng hồ sơ nếu bị 403 để không chặn các hồ sơ khác)
+    const pushWarnings = [];
     for (const item of toPush) {
-      await pushPatientToCloud(wardId, idToken, item);
+      try {
+        await pushPatientToCloud(wardId, idToken, item);
+      } catch (pushErr) {
+        console.warn("[Push skipped]", item.id, pushErr);
+        pushWarnings.push(item.display_name || item.name || item.id);
+      }
     }
 
     // 4. Lưu kết quả đã hợp nhất xuống localStorage và cập nhật giao diện
@@ -655,7 +674,9 @@ async function syncAllNow(options = {}) {
     const roleLabel = isAdmin ? "Admin (Toàn khoa)" : "Bác sĩ (Cá nhân)";
     setSyncStatus(`Đã đồng bộ (${wardId}: ${finalList.length} HS) • ${roleLabel}`, "success");
     if (!options.silent) {
-      if (isAdmin && cloudPatients.length === 0) {
+      if (pushWarnings.length > 0) {
+        showToast(`Đã đồng bộ, nhưng bỏ qua ${pushWarnings.length} hồ sơ không có quyền ghi: ${pushWarnings.join(", ")}`, "warn");
+      } else if (isAdmin && cloudPatients.length === 0) {
         showToast(`Khoa "${wardId}" trên Cloud đang có 0 hồ sơ. Hãy bấm biểu tượng đồng bộ để thử khoa khác (vd: khoa-noi-1).`, "warn");
       } else {
         showToast(`Đồng bộ thành công: ${finalList.length} hồ sơ (${wardId})`);
