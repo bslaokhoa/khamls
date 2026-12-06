@@ -126,6 +126,65 @@ async function ensureValidIdToken() {
 // ----------------------------------------------------------------------------
 // 2. Đăng nhập Google Sign-In (Admin) & Email/Password (User thường)
 // ----------------------------------------------------------------------------
+
+async function loginWithGooglePopup() {
+  clearAuthError();
+  const btn = document.getElementById("btnGooglePopupLogin");
+  if (btn) btn.disabled = true;
+  try {
+    if (!window.firebase || !firebase.auth) {
+      throw new Error("Không tải được thư viện Firebase Auth (kiểm tra kết nối mạng hoặc trình chặn quảng cáo).");
+    }
+    const cfg = (typeof getFirebaseConfig === "function" && getFirebaseConfig()) || {
+      apiKey: getActiveApiKey(),
+      authDomain: "kham-lam-sang.firebaseapp.com",
+      projectId: FB_PROJECT_ID
+    };
+    if (!firebase.apps || !firebase.apps.length) {
+      firebase.initializeApp(cfg);
+    }
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const result = await firebase.auth().signInWithPopup(provider);
+    const user = result.user;
+    if (!user) throw new Error("Không nhận được thông tin tài khoản Google.");
+
+    const email = (user.email || "").toLowerCase();
+    if (email !== ADMIN_EMAIL.toLowerCase()) {
+      await firebase.auth().signOut().catch(() => {});
+      throw new Error(`Tài khoản ${email} không phải Admin (${ADMIN_EMAIL}). Vui lòng dùng Cách 2 nếu bạn là User.`);
+    }
+
+    const idToken = await user.getIdToken(true);
+    handleSwitchAccountCleanup(user.uid);
+    saveAuthSession({
+      idToken,
+      refreshToken: user.refreshToken || "",
+      localId: user.uid,
+      email: user.email,
+      displayName: user.displayName || "Admin",
+      provider: "google",
+      apiKey: cfg.apiKey || getActiveApiKey(),
+      expiresAt: Date.now() + 3500 * 1000
+    });
+
+    closeAuthModal();
+    await syncAllNow({ silent: false });
+  } catch (err) {
+    let msg = err?.message || "Đăng nhập Google thất bại.";
+    if (err?.code === "auth/unauthorized-domain") {
+      msg = `Tên miền "${window.location.hostname}" chưa được cấp phép trong Firebase Console → Authentication → Settings → Authorized domains.`;
+    } else if (err?.code === "auth/popup-blocked") {
+      msg = "Trình duyệt đã chặn cửa sổ Popup đăng nhập Google. Vui lòng cho phép mở Popup rồi thử lại.";
+    } else if (err?.code === "auth/popup-closed-by-user") {
+      msg = "Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất.";
+    }
+    showAuthError(msg);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function initGoogleSignInButton() {
   const container = document.getElementById("googleSignInBtnContainer") || document.getElementById("googleSignInContainer");
   if (!container) return;
@@ -137,8 +196,8 @@ function initGoogleSignInButton() {
     return;
   }
 
+  // Đã có nút Google Popup chính thức (#btnGooglePopupLogin), không cần ép render GSI nếu bị chặn
   if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-    setTimeout(initGoogleSignInButton, 400);
     return;
   }
 
@@ -819,6 +878,7 @@ function setSyncStatus(text, state) {
 // ----------------------------------------------------------------------------
 // 6. Cầu nối tương thích 100% với các hàm onclick trong index.html
 // ----------------------------------------------------------------------------
+window.loginWithGooglePopup = loginWithGooglePopup;
 window.openFirebaseAuthModal = openAuthModal;
 window.closeFirebaseAuthModal = closeAuthModal;
 window.openAuthModal = openAuthModal;
