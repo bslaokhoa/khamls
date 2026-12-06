@@ -4,7 +4,7 @@
 
 const FB_PROJECT_ID = "kham-lam-sang";
 const FB_AUTH_KEY = window.FB_API_KEY || ""; // Tự động lấy từ cấu hình nhúng trong index.html nếu có
-const GOOGLE_WEB_CLIENT_ID = "852354210645-qatfTHAY_PHAN_CON_LAI_CUA_BAN.apps.googleusercontent.com";
+const GOOGLE_WEB_CLIENT_ID = "852354210645-qatfe6r0bbatju4mebvnmr3bf9atngd7.apps.googleusercontent.com";
 const ADMIN_EMAIL = "maylangthang1101@gmail.com";
 
 const SYNC_AUTH_STORAGE_KEY = "khamls_fb_auth_v2";
