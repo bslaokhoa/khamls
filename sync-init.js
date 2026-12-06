@@ -235,15 +235,13 @@ function applyImportedRuleJson() {
 }
 
 /* ==========================================================================
-   FIREBASE AUTHENTICATION (EMAIL/PASSWORD + GOOGLE) & FIRESTORE REST SYNC
+   FIREBASE AUTHENTICATION (GOOGLE SIGN-IN + EMAIL/PASSWORD) & FIRESTORE SYNC
    ========================================================================== */
 const FB_AUTH_KEY = "wardmate_firebase_auth_v1";
-const ADMIN_EMAIL = "maylangthang1101@gmail.com"; // <-- Thay bằng Gmail Admin của bạn
 
-function isCurrentUserAdmin() {
-  const sess = getFirebaseAuthSession();
-  return Boolean(sess && sess.email && sess.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
-}
+// [QUAN TRỌNG] Dán Web Client ID lấy từ Firebase Console > Authentication > Sign-in method > Google > Web SDK configuration
+const GOOGLE_WEB_CLIENT_ID = "THAY_WEB_CLIENT_ID_CUA_BAN.apps.googleusercontent.com";
+const ALLOWED_ADMIN_EMAIL = "maylangthang1101@gmail.com";
 
 function getFirebaseAuthSession() {
   try {
@@ -279,15 +277,16 @@ function updateAuthHeaderUI() {
   if (!btnLogin || !badge) return;
 
   if (sess && (sess.email || sess.localId)) {
+    const isAdm = (sess.email || "").toLowerCase() === ALLOWED_ADMIN_EMAIL;
     const label = sess.email || sess.localId;
-    btnLogin.textContent = "Tài khoản";
+    btnLogin.textContent = isAdm ? "👑 Admin" : "Tài khoản";
     btnLogin.title = `Đã đăng nhập: ${label}`;
     badge.style.display = "inline-flex";
     badge.textContent = `● ${label}`;
     badge.title = `Tài khoản Firebase: ${label} (UID: ${sess.localId || "-"})`;
   } else {
     btnLogin.textContent = "🔐 Đăng nhập";
-    btnLogin.title = "Đăng nhập tài khoản đã tạo trên Firebase";
+    btnLogin.title = "Đăng nhập Google hoặc tài khoản Firebase";
     badge.style.display = "none";
     badge.textContent = "";
   }
@@ -326,6 +325,98 @@ async function refreshFirebaseIdTokenIfNeeded() {
   }
 }
 
+async function signInFirebaseWithGoogleIdToken(googleIdToken) {
+  const cfg = getFirebaseConfig();
+  const cleanKey = sanitizeFirebaseApiKey(cfg.apiKey || firebaseConfig.apiKey);
+  if (!cleanKey) throw new Error("Thiếu Firebase Web API Key.");
+
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${encodeURIComponent(cleanKey)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      postBody: `id_token=${encodeURIComponent(googleIdToken)}&providerId=google.com`,
+      requestUri: window.location.origin,
+      returnIdpCredential: true,
+      returnSecureToken: true
+    })
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = data?.error?.message || `HTTP_${res.status}`;
+    throw new Error(`Đăng nhập Google thất bại (${code}). Kiểm tra Authorized domains trên Firebase.`);
+  }
+
+  const email = (data.email || "").toLowerCase().trim();
+  if (email !== ALLOWED_ADMIN_EMAIL) {
+    throw new Error(`Tài khoản ${email} không nằm trong danh sách Admin (${ALLOWED_ADMIN_EMAIL}).`);
+  }
+
+  const session = {
+    idToken: data.idToken,
+    refreshToken: data.refreshToken,
+    email: email,
+    localId: data.localId,
+    provider: "google.com",
+    expiresIn: Number(data.expiresIn || 3600),
+    expiresAt: Date.now() + Number(data.expiresIn || 3600) * 1000
+  };
+  setFirebaseAuthSession(session);
+  return session;
+}
+
+function renderGoogleSignInButtonInModal(retryCount = 0) {
+  const container = document.getElementById("googleSignInBtnContainer");
+  if (!container) return;
+
+  if (!GOOGLE_WEB_CLIENT_ID || GOOGLE_WEB_CLIENT_ID.startsWith("THAY_WEB_CLIENT_ID")) {
+    container.innerHTML = `<div class="alert-box alert-warn" style="margin-bottom:0; font-size:12.5px;">Chưa điền <code>GOOGLE_WEB_CLIENT_ID</code> trong file <code>sync-init.js</code> nên chưa hiển thị được nút Google Sign-In.</div>`;
+    return;
+  }
+
+  if (!window.google || !google.accounts || !google.accounts.id) {
+    if (retryCount < 6) {
+      container.innerHTML = `<span class="muted" style="font-size:12px;">Đang tải nút đăng nhập Google...</span>`;
+      setTimeout(() => renderGoogleSignInButtonInModal(retryCount + 1), 400);
+    } else {
+      container.innerHTML = `<span class="muted" style="font-size:12px;">Không tải được thư viện Google Sign-In (kiểm tra kết nối mạng).</span>`;
+    }
+    return;
+  }
+
+  container.innerHTML = "";
+  google.accounts.id.initialize({
+    client_id: GOOGLE_WEB_CLIENT_ID,
+    callback: async (response) => {
+      const statusEl = document.getElementById("fbAuthStatusMsg");
+      if (statusEl) {
+        statusEl.innerHTML = `<div class="alert-box alert-info">Đang xác thực tài khoản Google với Firebase...</div>`;
+      }
+      try {
+        const sess = await signInFirebaseWithGoogleIdToken(response.credential);
+        if (statusEl) {
+          statusEl.innerHTML = `<div class="alert-box" style="background:var(--ok-soft); border-color:#6ee7b7; color:var(--ok);">Đăng nhập Admin thành công (<b>${sess.email}</b>)! Đang đồng bộ dữ liệu...</div>`;
+        }
+        updateSyncIndicator();
+        await syncAllPatientsToFirestore(true);
+        setTimeout(() => { closeModal(); }, 650);
+      } catch (err) {
+        if (statusEl) {
+          statusEl.innerHTML = `<div class="alert-box alert-danger">${err.message || "Đăng nhập Google thất bại."}</div>`;
+        }
+      }
+    }
+  });
+
+  google.accounts.id.renderButton(container, {
+    theme: "outline",
+    size: "large",
+    width: Math.min(360, container.offsetWidth || 320),
+    text: "signin_with",
+    locale: "vi"
+  });
+}
+
 async function signInFirebaseWithEmailPassword(apiKey, email, password) {
   const cleanKey = sanitizeFirebaseApiKey(apiKey);
   const cleanEmail = (email || "").trim();
@@ -361,6 +452,7 @@ async function signInFirebaseWithEmailPassword(apiKey, email, password) {
     refreshToken: data.refreshToken,
     email: data.email || cleanEmail,
     localId: data.localId,
+    provider: "password",
     expiresIn: Number(data.expiresIn || 3600),
     expiresAt: Date.now() + Number(data.expiresIn || 3600) * 1000
   };
@@ -370,54 +462,67 @@ async function signInFirebaseWithEmailPassword(apiKey, email, password) {
 
 function signOutFirebaseAccount() {
   setFirebaseAuthSession(null);
+  if (window.google && google.accounts && google.accounts.id) {
+    try { google.accounts.id.disableAutoSelect(); } catch (_) {}
+  }
 }
 
 function openFirebaseAuthModal() {
   const cfg = getFirebaseConfig();
   const sess = getFirebaseAuthSession();
+  const isAdm = (sess?.email || "").toLowerCase() === ALLOWED_ADMIN_EMAIL;
   const modal = document.getElementById("modalContent");
 
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>🔐 Đăng nhập tài khoản Firebase</strong>
+      <strong>🔐 Đăng nhập hệ thống Firebase</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
 
     ${sess ? `
       <div class="alert-box alert-info" style="margin-bottom:12px;">
-        <strong>Đang đăng nhập:</strong> ${sess.email || sess.localId}<br/>
+        <strong>Đang đăng nhập:</strong> ${sess.email || sess.localId} ${isAdm ? `<span class="badge badge-ok">Admin toàn quyền</span>` : `<span class="badge">Tài khoản bác sĩ</span>`}<br/>
         <span class="muted">Project: ${cfg.projectId} • UID: ${sess.localId || "-"}</span>
         <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn-sm btn-primary" onclick="closeModal(); syncAllPatientsToFirestore(false);">☁ Đồng bộ ngay</button>
           <button type="button" class="btn-sm btn-danger" onclick="handleLogoutFromAuthModal()">Đăng xuất</button>
         </div>
       </div>
-    ` : `<div class="muted" style="margin-bottom:10px;">Đăng nhập bằng tài khoản Email/Mật khẩu đã tạo trên Firebase Authentication (Project: <b>${cfg.projectId}</b>).</div>`}
+    ` : `<div class="muted" style="margin-bottom:10px;">Chọn <b>Đăng nhập với Google</b> (dành cho Admin <b>${ALLOWED_ADMIN_EMAIL}</b>) hoặc nhập tài khoản Email/Mật khẩu được cấp (Project: <b>${cfg.projectId}</b>).</div>`}
 
-    <div class="grid-2">
-      <div>
-        <label>Email tài khoản Firebase</label>
-        <input type="email" id="fbAuthEmail" value="${(sess?.email || "").replace(/"/g, "&quot;")}" placeholder="bacsi@example.com" autocomplete="username" />
-      </div>
-      <div>
-        <label>Mật khẩu</label>
-        <input type="password" id="fbAuthPassword" placeholder="Nhập mật khẩu..." autocomplete="current-password" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitFirebaseLoginModal();}" />
+    <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:12px;">
+      <label style="margin-bottom:6px; color:#0b2545;">Cách 1: Đăng nhập nhanh bằng Google (Quản trị viên)</label>
+      <div id="googleSignInBtnContainer" style="display:flex; justify-content:center; min-height:42px;"></div>
+    </div>
+
+    <div style="border-top:1px solid var(--border); padding-top:10px;">
+      <label style="margin-bottom:6px; color:#0b2545;">Cách 2: Đăng nhập bằng Email &amp; Mật khẩu được cấp</label>
+      <div class="grid-2">
+        <div>
+          <label>Email tài khoản Firebase</label>
+          <input type="email" id="fbAuthEmail" value="${(sess?.email || "").replace(/"/g, "&quot;")}" placeholder="bacsi@example.com" autocomplete="username" />
+        </div>
+        <div>
+          <label>Mật khẩu</label>
+          <input type="password" id="fbAuthPassword" placeholder="Nhập mật khẩu..." autocomplete="current-password" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitFirebaseLoginModal();}" />
+        </div>
       </div>
     </div>
 
     <div style="margin-top:8px;">
-      <span class="badge badge-ok">✓ Đã nhúng sẵn cấu hình Firebase (${cfg.projectId}) — chỉ cần nhập Email &amp; Mật khẩu</span>
+      <span class="badge badge-ok">✓ Đã nhúng sẵn cấu hình Firebase (${cfg.projectId})</span>
       <input type="hidden" id="fbAuthApiKey" value="${(cfg.apiKey || firebaseConfig.apiKey).replace(/"/g, "&quot;")}" />
     </div>
 
     <div id="fbAuthStatusMsg" style="margin-top:10px;"></div>
 
     <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn-primary" style="flex:1;" onclick="submitFirebaseLoginModal()">Đăng nhập Firebase</button>
+      <button type="button" class="btn-primary" style="flex:1;" onclick="submitFirebaseLoginModal()">Đăng nhập bằng Email/Mật khẩu</button>
       <button type="button" class="btn-sm" onclick="openSyncModal()">Cấu hình Project &amp; Sync</button>
     </div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
+  renderGoogleSignInButtonInModal();
 }
 
 function handleLogoutFromAuthModal() {
@@ -672,6 +777,7 @@ async function syncAllPatientsToFirestore(silent = false) {
 
     let okCount = 0;
     let lastErr = "";
+    const sess = getFirebaseAuthSession();
     const headers = await getFirestoreAuthHeaders();
 
     // 1. Push local pending patients (and process tombstoned deletions)
@@ -690,25 +796,21 @@ async function syncAllPatientsToFirestore(silent = false) {
         pt.sync_meta = pt.sync_meta || {};
         pt.sync_meta.updated_at = pt.sync_meta.updated_at || new Date().toISOString();
         pt.sync_meta.version = Number(pt.sync_meta.version || 1);
-        const sess = getFirebaseAuthSession();
-        const ownerUid = pt.createdBy || sess?.localId || "";
-        if (!pt.createdBy && ownerUid) pt.createdBy = ownerUid;
-
         const docPath = `wards/${encodeURIComponent(cfg.wardId)}/patients/${encodeURIComponent(pt.id)}`;
         const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/${docPath}`;
-        const body = {
-          fields: {
-            patientJson: { stringValue: JSON.stringify(pt) },
-            updatedAt: { stringValue: pt.sync_meta.updated_at },
-            version: { integerValue: String(pt.sync_meta.version) },
-            wardId: { stringValue: cfg.wardId },
-            createdBy: { stringValue: ownerUid }
-          }
+        const fields = {
+          patientJson: { stringValue: JSON.stringify(pt) },
+          updatedAt: { stringValue: pt.sync_meta.updated_at },
+          version: { integerValue: String(pt.sync_meta.version) },
+          wardId: { stringValue: cfg.wardId }
         };
+        if (sess && sess.localId) {
+          fields.createdBy = { stringValue: sess.localId };
+        }
         const res = await fetch(url, {
           method: "PATCH",
           headers,
-          body: JSON.stringify(body)
+          body: JSON.stringify({ fields })
         });
         if (!res.ok) {
           const errTxt = await res.text();
@@ -722,7 +824,7 @@ async function syncAllPatientsToFirestore(silent = false) {
       }
     }
 
-    if (db.meta?.shared_updated_at && isCurrentUserAdmin()) {
+    if (db.meta?.shared_updated_at) {
       await syncSharedRulePackToFirestore(cfg, headers);
     }
 
@@ -749,7 +851,7 @@ async function syncAllPatientsToFirestore(silent = false) {
       if (lastErr && okCount === 0 && !pullOutcome.ok) {
         const isAuthMissing = !getFirebaseAuthSession();
         const hint403 = (lastErr.includes("403") || lastErr.includes("PERMISSION_DENIED"))
-          ? `<div style="margin-top:6px;"><b>Nguyên nhân &amp; cách xử lý:</b> ${isAuthMissing ? "Bạn chưa đăng nhập tài khoản Firebase — hãy bấm <b>Đăng nhập ngay</b> ở khung phía trên." : "Tài khoản đã đăng nhập nhưng Firestore Rules đang chặn quyền ghi. Vào <b>Firebase Console → Firestore Database → Rules</b> và đặt <code>allow read, write: if request.auth != null;</code> rồi bấm Publish."}</div>`
+          ? `<div style="margin-top:6px;"><b>Nguyên nhân &amp; cách xử lý:</b> ${isAuthMissing ? "Bạn chưa đăng nhập tài khoản Firebase — hãy bấm <b>Đăng nhập ngay</b> ở khung phía trên." : `Tài khoản hiện tại không có quyền ghi theo Firestore Rules (chỉ Admin <b>${ALLOWED_ADMIN_EMAIL}</b> hoặc chủ sở hữu hồ sơ <code>createdBy</code> mới được ghi).`}</div>`
           : "";
         box.innerHTML = `<div class="alert-box alert-danger">Chưa đồng bộ được lên Cloud: ${lastErr}.${hint403}<div style="margin-top:4px;">Dữ liệu vẫn được lưu an toàn trên máy (LocalStorage).</div></div>`;
       } else {
@@ -763,47 +865,14 @@ async function syncAllPatientsToFirestore(silent = false) {
 
 async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
   const { renderEvenIfTyping = false, silent = false } = opts || {};
-  const sess = getFirebaseAuthSession();
-  if (!sess || !sess.localId) {
-    return { ok: false, pulled: 0, hasRemoteChanges: false };
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/wards/${encodeURIComponent(cfg.wardId)}/patients?pageSize=200`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const errTxt = await res.text();
+    throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
   }
-
-  let docs = [];
-  if (isCurrentUserAdmin()) {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/wards/${encodeURIComponent(cfg.wardId)}/patients?pageSize=200`;
-    const res = await fetch(url, { headers });
-    if (!res.ok) {
-      const errTxt = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
-    }
-    const data = await res.json();
-    docs = data.documents || [];
-  } else {
-    const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/wards/${encodeURIComponent(cfg.wardId)}:runQuery`;
-    const res = await fetch(queryUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: "patients" }],
-          where: {
-            fieldFilter: {
-              field: { fieldPath: "createdBy" },
-              op: "EQUAL",
-              value: { stringValue: sess.localId }
-            }
-          },
-          limit: 200
-        }
-      })
-    });
-    if (!res.ok) {
-      const errTxt = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
-    }
-    const rows = await res.json();
-    docs = (Array.isArray(rows) ? rows : []).map(r => r.document).filter(Boolean);
-  }
+  const data = await res.json();
+  const docs = data.documents || [];
   const deletedMap = getDeletedPatientsMap();
   let pulled = 0;
   let hasRemoteChanges = false;
@@ -859,7 +928,8 @@ async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
       }
     }
   }
-// Remove local synced patients that no longer exist on Firestore (deleted from another browser/device)
+
+  // Remove local synced patients that no longer exist on Firestore (deleted from another browser/device)
   const remoteIds = new Set();
   for (const doc of docs) {
     try {
@@ -871,7 +941,7 @@ async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
   db.patients = db.patients.filter(localPt => {
     const isSynced = localPt.sync_meta?.sync_status === "synced";
     if (isSynced && !remoteIds.has(localPt.id)) {
-      return false; // Đã bị xóa trên Cloud -> xóa khỏi máy này
+      return false;
     }
     return true;
   });
@@ -881,6 +951,7 @@ async function pullPatientsFromFirestoreInternal(cfg, headers, opts = {}) {
     }
     hasRemoteChanges = true;
   }
+
   const sharedChanged = await pullSharedRulePackFromFirestore(cfg, headers);
   if (sharedChanged) hasRemoteChanges = true;
 
@@ -1384,7 +1455,6 @@ function saveAllIntakeExamSilently(triggerEl = null, sugCtx = "") {
     if (val) addCustomSuggestionToRulePack(sugCtx, val);
   }
 
-  // 1. Lý do vào viện & 7 thuộc tính & Bệnh sử
   pt.chief_complaints = [];
   pt.custom_chief_complaint = (document.getElementById("txtCustomChiefComplaint")?.value || "").trim();
   pt.cc_7_attributes = {
@@ -1398,19 +1468,16 @@ function saveAllIntakeExamSilently(triggerEl = null, sugCtx = "") {
   };
   pt.detailed_hpi = (document.getElementById("txtDetailedHpi")?.value || "").trim();
 
-  // 2. Sinh hoạt
   const fb = ensureFunctionalFields(pt);
   fb.appetiteText = (document.getElementById("funcAppetiteInput")?.value || "").trim();
   fb.stoolText = (document.getElementById("funcStoolInput")?.value || "").trim();
   fb.urineText = (document.getElementById("funcUrineInput")?.value || "").trim();
   fb.sleepText = (document.getElementById("funcSleepInput")?.value || "").trim();
 
-  // 3. Tiền sử & Điều trị cũ
   pt.history_tags = [];
   pt.other_history_text = (document.getElementById("txtOtherHistory")?.value || "").trim();
   pt.prior_treatments_text = (document.getElementById("txtPriorTreatments")?.value || "").trim();
 
-  // 4. Khám lâm sàng từng cơ quan
   pt.organ_exams = {};
   pt.organ_notes = pt.organ_notes || {};
   (rulePack.organSystems || []).forEach(sys => {
@@ -1521,7 +1588,6 @@ function commitRoundOrganQuickEntry(sysCode) {
   showToast("Đã đẩy vào chi tiết khám đi buồng & lưu gợi ý");
 }
 
-
 /* ==========================================================================
    20. VER 9.1 PER-SECTION ENTER SAVE & FULL WARD ROUND SHEET EDITOR MODAL
    ========================================================================== */
@@ -1601,7 +1667,6 @@ function saveSingleIntakeOrganNote(sysCode) {
 
   pushUndoSnapshot();
   if (val) {
-    // Save each non-empty line/entry from detail box as a future suggestion for this organ system
     val.split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
       addCustomSuggestionToRulePack(`organ_intake_${sysCode}`, line);
     });
@@ -1756,7 +1821,6 @@ function saveFullRoundEditModal(rIdx) {
   showToast("Đã cập nhật toàn bộ phiếu đi buồng");
 }
 
-
 function loadRoundIntoEntryForm(rIdx) {
   const pt = getCurrentPatient();
   if (!pt || !pt.rounds || !pt.rounds[rIdx]) return;
@@ -1765,11 +1829,9 @@ function loadRoundIntoEntryForm(rIdx) {
 
   uiState.editingRoundIdx = rIdx;
 
-  // 1. Load symptoms into round_state
   rs.admissionSymptoms = [...(r.admissionSymptomsSnapshot || r.symptomsSnapshot || [])];
   rs.newSymptoms = [...(r.newSymptomsSnapshot || [])];
 
-  // 2. Load functional status
   const fn = r.functionalSnapshot || {};
   rs.functional = {
     appetiteText: fn.appetiteText || "",
@@ -1778,17 +1840,14 @@ function loadRoundIntoEntryForm(rIdx) {
     sleepText: fn.sleepText || ""
   };
 
-  // 3. Load organ exam notes into round_state without mutating admission pt.organ_notes
   if (r.organNotesSnapshot && typeof r.organNotesSnapshot === "object") {
     rs.organDetails = { ...(rs.organDetails || {}), ...r.organNotesSnapshot };
   }
 
-  // 4. Load diagnoses if present in round snapshot
   if (Array.isArray(r.diagnosesSnapshot) && r.diagnosesSnapshot.length > 0) {
     pt.current_diagnoses = JSON.parse(JSON.stringify(r.diagnosesSnapshot));
   }
 
-  // 5. Load problem trends & notes matching this round
   if (Array.isArray(r.problemUpdates) && Array.isArray(pt.problems)) {
     r.problemUpdates.forEach(u => {
       const pMatch = pt.problems.find(p => p.title === u.title);
@@ -1801,7 +1860,6 @@ function loadRoundIntoEntryForm(rIdx) {
 
   renderRoundSection(pt);
 
-  // 6. Populate nextLabs & handover directly into the entry form
   const nextLabsStr = Array.isArray(r.nextLabs) ? r.nextLabs.join(", ") : (r.nextLabs || "");
   const nextLabsInp = document.getElementById("rndNextLabsCustom");
   if (nextLabsInp) nextLabsInp.value = nextLabsStr;
@@ -1898,7 +1956,6 @@ function pushFocusedInputForMobileKeyboard(el) {
         return;
       }
       const topbarH = 68;
-      // Đẩy ô đang nhập lên gần phía trên vùng nhìn thấy để chừa chỗ cho danh sách gợi ý bên dưới
       if (rect.top < topbarH || rect.bottom > vpHeight - 170) {
         const delta = rect.top - topbarH - 8;
         window.scrollBy({ top: delta, behavior: "smooth" });
@@ -1958,7 +2015,6 @@ function initGlobalSectionEnterSave() {
     const inRound = Boolean(el.closest("#sec-round"));
     if (!inIntake && !inRound) return;
 
-    // Bỏ qua các ô đã có handler Enter chuyên biệt (thêm chẩn đoán, thêm triệu chứng, thêm tiền sử, sửa chi tiết...)
     if (specializedIds.has(el.id)) return;
     if (
       el.id.startsWith("organQuick_") ||

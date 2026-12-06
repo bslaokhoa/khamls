@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#0b2545" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Khám Lâm Sàng Bs Phước — Version 10.4</title>
+  <title>Khám Lâm Sàng Bs Phước — Version 10.5</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <!-- TOP BAR WITH UNDO / REDO -->
@@ -152,7 +153,6 @@
              =============================================================== -->
         <section id="sec-intake" class="detail-section" style="display:none;">
           <div class="mr-mode-bar">
-
            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
               <button type="button" class="btn-sm" id="btnCopyMrSummary" onclick="copyMedicalRecordSummary()">Chép tóm tắt BA</button>
               <button type="button" class="btn-sm btn-primary" id="btnQuickSwitchToEdit" onclick="setMedicalRecordMode('edit')">Sửa BA</button>
@@ -301,7 +301,7 @@
               </div>
             </div>
 
-            <!-- 5. Khám lâm sàng từng cơ quan (Bao gồm Cơ xương khớp) -->
+            <!-- 5. Khám lâm sàng từng cơ quan -->
             <div class="card">
               <div class="card-title">
                 <span>5. Khám lâm sàng từng cơ quan</span>
@@ -342,7 +342,6 @@
               </div>
 
               <div id="intakeDxDynamicFieldsBox"></div>
-
               <div id="selectedDxContainer"></div>
             </div>
           </div>
@@ -461,7 +460,7 @@
         </section>
 
         <!-- ===============================================================
-             SECTION 6: WARD ROUND (SPLIT SYMPTOMS + SYNCED FUNCTIONAL + ORGANS WITH MSK)
+             SECTION 6: WARD ROUND
              =============================================================== -->
         <section id="sec-round" class="detail-section" style="display:none;">
           <div class="card" id="roundEntryFormCard">
@@ -490,7 +489,6 @@
             <div class="divider"></div>
             <h4 style="margin:0 0 8px;">B. Diễn tiến triệu chứng, Sinh hoạt &amp; Khám thực thể hôm nay</h4>
 
-            <!-- Unified Symptom Progression Box (Existing symptoms first, then composer with Thêm button) -->
             <div class="round-sym-subbox" style="margin-bottom:10px;">
               <div class="prob-top" style="margin-bottom:6px;">
                 <strong style="font-size:13.5px; color:#0b2545;">Diễn tiến triệu chứng <span class="muted" style="font-weight:400;">(Ấn giữ triệu chứng để sửa/xóa • Enter hoặc Thêm để thêm)</span></strong>
@@ -516,7 +514,6 @@
               </div>
             </div>
 
-            <!-- Functional status copied from admission & updated over rounds -->
             <div class="round-sym-subbox" style="margin-bottom:10px;">
               <div class="prob-top" style="margin-bottom:8px;">
                 <strong style="font-size:13.5px; color:#0b2545;">Tình trạng sinh hoạt (kế thừa từ lúc nhập viện &amp; cập nhật đi buồng)</strong>
@@ -654,6 +651,7 @@
       </div>
     </div>
   </div>
+
   <script src="data.js"></script>
   <script src="core.js"></script>
   <script src="medical-record.js"></script>
