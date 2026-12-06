@@ -53,11 +53,38 @@ function getCurrentUserUid() {
 
 function getActiveApiKey() {
   const s = getAuthSession();
-  return (s && s.apiKey) || FB_AUTH_KEY || window.__FB_API_KEY__ || "";
+  const cfgKey = (typeof getFirebaseConfig === "function" && getFirebaseConfig()?.apiKey) || "";
+  return (s && s.apiKey) || FB_AUTH_KEY || window.__FB_API_KEY__ || cfgKey || "AIzaSyDB1YP-2SCfqrECZ7nMftzD45OETwIKCzE";
 }
 
 function getActiveWardId() {
-  return localStorage.getItem(WARD_LOCAL_KEY) || "khoa-noi-lao";
+  const cfgWard = (typeof getFirebaseConfig === "function" && getFirebaseConfig()?.wardId) || "";
+  return localStorage.getItem(WARD_LOCAL_KEY) || cfgWard || "khoa-noi-1";
+}
+
+function getFirebaseAuthSession() {
+  return getAuthSession();
+}
+
+async function getFirestoreAuthHeaders() {
+  const token = await ensureValidIdToken();
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+function showToast(message, type = "info") {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+  const pill = document.createElement("div");
+  pill.className = "toast-pill" + (type === "warn" ? " toast-warn" : type === "error" ? " toast-error" : "");
+  pill.textContent = String(message || "");
+  container.appendChild(pill);
+  requestAnimationFrame(() => pill.classList.add("show"));
+  setTimeout(() => {
+    pill.classList.remove("show");
+    setTimeout(() => pill.remove(), 250);
+  }, 3000);
 }
 
 // Làm mới ID Token tự động khi sắp hết hạn (mỗi 55 phút)
@@ -468,10 +495,14 @@ async function syncAllNow(options = {}) {
     const cloudPatients = await pullPatientsFromCloud(wardId, idToken);
     const cloudMap = new Map(cloudPatients.map(p => [String(p.id), p]));
 
-    // 2. Đọc danh sách bệnh nhân hiện có trên localStorage
+    // 2. Đọc danh sách bệnh nhân hiện có (ưu tiên db.patients của core.js nếu có)
     let localPatients = [];
     try {
-      localPatients = JSON.parse(localStorage.getItem(PATIENTS_LOCAL_KEY) || "[]");
+      if (typeof db !== "undefined" && Array.isArray(db.patients)) {
+        localPatients = db.patients;
+      } else {
+        localPatients = JSON.parse(localStorage.getItem(PATIENTS_LOCAL_KEY) || "[]");
+      }
     } catch (e) {
       localPatients = [];
     }
@@ -507,14 +538,28 @@ async function syncAllNow(options = {}) {
     }
 
     // 4. Lưu kết quả đã hợp nhất xuống localStorage và cập nhật giao diện
-    const finalList = Array.from(mergedMap.values());
+    const finalList = Array.from(mergedMap.values()).map(p => ({
+      ...p,
+      sync_meta: { ...(p.sync_meta || {}), sync_status: "synced" }
+    }));
     localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(finalList));
+    if (typeof db !== "undefined" && db && Array.isArray(db.patients)) {
+      db.patients = finalList;
+      if (typeof STORAGE_KEY !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      }
+    }
 
     // 5. Kho meta: Admin đẩy lên Cloud; User thường chỉ dùng localStorage của riêng mình
     await syncSharedMeta(wardId, idToken);
 
-    if (typeof window.renderPatientList === "function") {
+    if (typeof renderWardList === "function") {
+      renderWardList();
+    } else if (typeof window.renderPatientList === "function") {
       window.renderPatientList();
+    }
+    if (typeof updateSyncIndicator === "function") {
+      updateSyncIndicator();
     }
 
     const roleLabel = isAdmin ? "Admin (Toàn khoa)" : "Bác sĩ (Cá nhân)";
@@ -533,12 +578,13 @@ async function syncAllNow(options = {}) {
 // ----------------------------------------------------------------------------
 function updateAuthUI() {
   const s = getAuthSession();
-  const label = !s || !s.idToken
+  const isLoggedIn = Boolean(s && s.idToken);
+  const label = !isLoggedIn
     ? "🔐 Đăng nhập"
     : isCurrentUserAdmin()
       ? "👑 Admin"
       : `🩺 ${s.displayName || "Bác sĩ"}`;
-  const title = !s || !s.idToken
+  const title = !isLoggedIn
     ? "Chưa đăng nhập — Dữ liệu đang lưu Offline trên máy"
     : isCurrentUserAdmin()
       ? `Đang đăng nhập Admin: ${s.email}`
@@ -551,15 +597,56 @@ function updateAuthUI() {
       btn.title = title;
     }
   });
+
+  const btnLogin = document.getElementById("btnAuthLogin");
+  const badge = document.getElementById("authUserBadge");
+  if (btnLogin && badge) {
+    if (isLoggedIn) {
+      btnLogin.style.display = "none";
+      badge.style.display = "inline-flex";
+      badge.textContent = label;
+      badge.title = title;
+    } else {
+      btnLogin.style.display = "inline-flex";
+      btnLogin.innerHTML = label;
+      btnLogin.title = title;
+      badge.style.display = "none";
+    }
+  } else if (btnLogin) {
+    btnLogin.innerHTML = label;
+    btnLogin.title = title;
+  }
+
+  const loggedInBox = document.getElementById("authLoggedInBox");
+  const formsBox = document.getElementById("authLoginFormsBox");
+  const loggedInInfo = document.getElementById("authLoggedInInfo");
+  if (loggedInBox && formsBox) {
+    loggedInBox.style.display = isLoggedIn ? "block" : "none";
+    formsBox.style.display = isLoggedIn ? "none" : "block";
+    if (isLoggedIn && loggedInInfo) {
+      loggedInInfo.textContent = title;
+    }
+  }
+
+  if (typeof updateSyncIndicator === "function") {
+    updateSyncIndicator();
+  }
 }
 
 function openAuthModal() {
   const modal = document.getElementById("firebaseAuthModal") || document.getElementById("authModal");
   if (modal) {
+    updateAuthUI();
     modal.style.display = "flex";
     clearAuthError();
-    initGoogleSignInButton();
+    if (!getAuthSession()?.idToken) {
+      initGoogleSignInButton();
+    }
   }
+}
+
+function syncAllPatientsToFirestore(silent = true) {
+  return syncAllNow({ silent });
 }
 
 function closeAuthModal() {
@@ -689,7 +776,15 @@ window.submitFirebaseEmailLogin = function () {
 };
 
 // Khởi chạy tự động khi mở app
+window.getFirebaseAuthSession = getFirebaseAuthSession;
+window.getFirestoreAuthHeaders = getFirestoreAuthHeaders;
+window.syncAllPatientsToFirestore = syncAllPatientsToFirestore;
+window.showToast = showToast;
+
 window.addEventListener("DOMContentLoaded", () => {
+  if (typeof renderWardList === "function") {
+    renderWardList();
+  }
   updateAuthUI();
   const form = document.getElementById("emailLoginForm") || document.getElementById("firebaseEmailLoginForm");
   if (form) {

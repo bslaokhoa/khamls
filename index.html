@@ -652,6 +652,68 @@
     </div>
   </div>
 
+  <!-- FIREBASE AUTH MODAL -->
+  <div id="firebaseAuthModal" class="modal-backdrop" style="display:none; z-index:2100;" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; font-size:17px;">🔐 Đăng nhập &amp; Đồng bộ Cloud</h3>
+        <button type="button" class="btn-sm" onclick="closeAuthModal()">✕</button>
+      </div>
+      <div id="firebaseAuthError" style="display:none; padding:10px 12px; border-radius:8px; background:#fee2e2; color:#991b1b; font-size:13px; margin-bottom:12px; line-height:1.45;"></div>
+      <div id="authLoggedInBox" style="display:none; padding:12px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); margin-bottom:14px;">
+        <div id="authLoggedInInfo" style="font-size:14px; font-weight:600; margin-bottom:10px;"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary btn-sm" onclick="syncNow()">🔄 Đồng bộ ngay</button>
+          <button type="button" class="btn-sm" onclick="closeAuthModal(); openSyncModal();">⚙ Cấu hình khoa</button>
+          <button type="button" class="btn-danger btn-sm" onclick="logoutFirebase()">Đăng xuất</button>
+        </div>
+      </div>
+      <div id="authLoginFormsBox">
+        <div style="margin-bottom:14px;">
+          <div style="font-size:13px; font-weight:600; margin-bottom:8px; color:var(--muted);">Cách 1: Đăng nhập Google (Admin toàn khoa)</div>
+          <div id="googleSignInBtnContainer" style="min-height:42px; display:flex; align-items:center;"></div>
+        </div>
+        <div class="divider"></div>
+        <form id="emailLoginForm" style="margin-top:12px;">
+          <div style="font-size:13px; font-weight:600; margin-bottom:8px; color:var(--muted);">Cách 2: Đăng nhập Email / Mật khẩu (Bác sĩ)</div>
+          <label for="fbLoginEmail">Email</label>
+          <input type="email" id="fbLoginEmail" placeholder="bacsi@hospital.vn" autocomplete="username" required />
+          <label for="fbLoginPassword" style="margin-top:8px;">Mật khẩu</label>
+          <input type="password" id="fbLoginPassword" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
+          <button type="submit" class="btn-primary" style="width:100%; margin-top:12px;">Đăng nhập bằng Email</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- SYNC SETTINGS MODAL -->
+  <div id="syncModal" class="modal-backdrop" style="display:none; z-index:2100;" onclick="if(event.target===this) closeSyncModal()">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; font-size:17px;">☁ Cấu hình đồng bộ &amp; Sao lưu</h3>
+        <button type="button" class="btn-sm" onclick="closeSyncModal()">✕</button>
+      </div>
+      <div id="syncStatusText" style="padding:8px 12px; border-radius:8px; background:var(--surface-2); font-size:13px; margin-bottom:12px;">Trạng thái: Offline</div>
+      <label for="syncWardIdInput">Mã khoa / Phòng bệnh (Ward ID)</label>
+      <input type="text" id="syncWardIdInput" placeholder="Ví dụ: khoa-noi-1" />
+      <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary" style="flex:1;" onclick="saveSyncSettings()">Lưu &amp; Đồng bộ</button>
+        <button type="button" class="btn-sm" onclick="closeSyncModal(); openAuthModal();">🔐 Tài khoản</button>
+      </div>
+      <div class="divider"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-sm" style="flex:1;" onclick="exportBackupJson()">⬇ Tải sao lưu JSON</button>
+        <label class="btn-sm" style="flex:1; text-align:center; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; margin:0;">
+          ⬆ Khôi phục JSON
+          <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackupJson(event)" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
   <script src="data.js"></script>
   <script src="core.js"></script>
   <script src="medical-record.js"></script>
