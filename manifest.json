@@ -1,8 +1,8 @@
 {
-  "id": "/index.html",
+  "id": "./",
   "name": "Khám Lâm Sàng Bs Phước",
   "short_name": "Khám LS",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b2545",
