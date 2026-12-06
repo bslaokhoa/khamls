@@ -240,7 +240,7 @@ function applyImportedRuleJson() {
 const FB_AUTH_KEY = "wardmate_firebase_auth_v1";
 
 // [QUAN TRỌNG] Dán Web Client ID lấy từ Firebase Console > Authentication > Sign-in method > Google > Web SDK configuration
-const GOOGLE_WEB_CLIENT_ID = "THAY_WEB_CLIENT_ID_CUA_BAN.apps.googleusercontent.com";
+const GOOGLE_WEB_CLIENT_ID = "852354210645-qatfe6r0bbatju4mebvnmr3bf9atngd7.apps.googleusercontent.com";
 const ALLOWED_ADMIN_EMAIL = "maylangthang1101@gmail.com";
 
 function getFirebaseAuthSession() {
