@@ -58,8 +58,14 @@ function estimatePatientEgfrForAudit(pt) {
   };
 }
 
-function collectPrescriptionAuditContext(pt) {
-  const activeOrders = (pt.orders || []).filter(o => o.status !== "stopped");
+function collectPrescriptionAuditContext(pt, customOrders, rxLabel) {
+  const activeOrders = Array.isArray(customOrders)
+    ? customOrders.map(o => ({
+        drugName: o.drugName || "",
+        route: o.route || "PO",
+        regimen: o.regimen || o.dose || ""
+      })).filter(o => o.drugName)
+    : (pt.orders || []).filter(o => o.status !== "stopped");
   const dxList = (typeof ensureCurrentDiagnoses === "function" ? ensureCurrentDiagnoses(pt) : (pt.diagnoses || []))
     .map(d => (typeof formatDiagnosisLineText === "function" ? formatDiagnosisLineText(d) : (d.label || d.name || String(d))));
 
@@ -73,6 +79,7 @@ function collectPrescriptionAuditContext(pt) {
   return {
     pt,
     activeOrders,
+    rxLabel: rxLabel || "Đơn thuốc hiện tại",
     dxList,
     allergies: Array.isArray(pt.allergies) ? pt.allergies : [],
     egfrInfo,
@@ -357,7 +364,7 @@ function buildPrescriptionAuditPrompt(ctx) {
   if (lipidLab) labParts.push(`Lipid: ${lipidLab.raw} ${lipidLab.unit}`);
   lines.push(`- Cận lâm sàng liên quan: ${labParts.length ? labParts.join(" | ") : "Chưa nhập CLS"}`);
 
-  lines.push("- Đơn thuốc hiện tại:");
+  lines.push(`- ${ctx.rxLabel || "Đơn thuốc hiện tại"}:`);
   activeOrders.forEach((o, i) => {
     lines.push(`  ${i + 1}. ${o.drugName} (${o.route || "PO"}) — ${o.regimen || o.dose || ""}`);
   });
@@ -386,27 +393,66 @@ function renderAuditLayerHtml(title, items) {
   `;
 }
 
-function openPrescriptionAuditModal() {
+function onChangeRxAuditSource(val) {
+  openPrescriptionAuditModal(val === "current" ? null : Number(val));
+}
+
+function openPrescriptionAuditModal(savedIdx) {
   const pt = getCurrentPatient();
   if (!pt) return;
-  const ctx = collectPrescriptionAuditContext(pt);
+  const currentActive = (pt.orders || []).filter(o => o.status !== "stopped");
+  const savedList = Array.isArray(pt.saved_prescriptions) ? pt.saved_prescriptions : [];
+
+  let useSavedIdx = (typeof savedIdx === "number" && Number.isInteger(savedIdx) && savedList[savedIdx]) ? savedIdx : null;
+  if (useSavedIdx === null && currentActive.length === 0) {
+    if (savedList.length > 0) {
+      useSavedIdx = 0;
+    } else {
+      return alert("Chưa có thuốc nào trong đơn hiện tại hoặc đơn đã lưu để duyệt.");
+    }
+  }
+
+  const selectedSaved = useSavedIdx !== null ? savedList[useSavedIdx] : null;
+  const rxLabel = selectedSaved
+    ? `Đơn thuốc đã lưu ngày ${selectedSaved.date || "?"}${selectedSaved.time ? " (" + selectedSaved.time + ")" : ""}`
+    : "Đơn thuốc hiện tại";
+  const targetOrders = selectedSaved ? (selectedSaved.items || []) : null;
+
+  const ctx = collectPrescriptionAuditContext(pt, targetOrders, rxLabel);
   if (ctx.activeOrders.length === 0) {
-    return alert("Chưa có thuốc nào trong đơn để duyệt.");
+    return alert("Đơn thuốc được chọn chưa có thuốc nào để duyệt.");
   }
 
   const res = runLocalPrescriptionAudit(ctx);
   const promptText = buildPrescriptionAuditPrompt(ctx);
   const savedApiKey = localStorage.getItem("gemini_rx_audit_api_key") || "";
 
+  const sourceSelectorHtml = savedList.length > 0 ? `
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      <label for="rxAuditSourceSelect" style="font-size:12.5px; font-weight:600; white-space:nowrap;">Nguồn đơn:</label>
+      <select id="rxAuditSourceSelect" onchange="onChangeRxAuditSource(this.value)" style="flex:1; min-width:200px; min-height:34px; font-size:13px;">
+        <option value="current" ${useSavedIdx === null ? "selected" : ""} ${currentActive.length === 0 ? "disabled" : ""}>
+          Đơn hiện tại (${currentActive.length} thuốc)
+        </option>
+        ${savedList.map((rx, idx) => `
+          <option value="${idx}" ${useSavedIdx === idx ? "selected" : ""}>
+            Đơn ngày ${escapeHtml(rx.date || "?")}${rx.time ? " (" + escapeHtml(rx.time) + ")" : ""} — ${(rx.items || []).length} thuốc
+          </option>
+        `).join("")}
+      </select>
+    </div>
+  ` : "";
+
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
       <div>
         <strong>🩺 Duyệt đơn & Rà soát BHYT</strong>
-        <div class="muted" style="font-size:12px;">${escapeHtml(pt.display_name)} (${pt.age || "?"}T - ${escapeHtml(pt.sex || "")}) • ${ctx.activeOrders.length} thuốc</div>
+        <div class="muted" style="font-size:12px;">${escapeHtml(pt.display_name)} (${pt.age || "?"}T - ${escapeHtml(pt.sex || "")}) • ${escapeHtml(rxLabel)} • ${ctx.activeOrders.length} thuốc</div>
       </div>
       <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
+    ${sourceSelectorHtml}
 
     <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:8px 10px; margin-bottom:10px; font-size:12.5px;">
       <div><b>Chẩn đoán:</b> ${ctx.dxList.length ? escapeHtml(ctx.dxList.join("; ")) : `<span class="muted">Chưa nhập chẩn đoán</span>`}</div>

@@ -1736,6 +1736,7 @@ function openSavedPrescriptionsModal() {
                 <span class="badge badge-ok">${rx.items.length} thuốc</span>
               </div>
               <div style="display:flex; gap:5px;">
+                <button class="btn-xs" onclick="openPrescriptionAuditModal(${idx})">🩺 Duyệt đơn</button>
                 <button class="btn-xs btn-primary" onclick="restoreSavedPrescription(${idx})">Nạp lại vào đơn</button>
                 <button class="btn-xs btn-danger" onclick="deleteSavedPrescription(${idx})">Xóa</button>
               </div>
