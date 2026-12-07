@@ -599,12 +599,9 @@ async function syncAllNow(options = {}) {
 
     const getUpdatedMs = (p) => {
       if (!p) return 0;
-      if (p.updatedAt) return Number(p.updatedAt) || 0;
-      if (p.sync_meta && p.sync_meta.updated_at) {
-        const t = Date.parse(p.sync_meta.updated_at);
-        return Number.isFinite(t) ? t : 0;
-      }
-      return 0;
+      const numTs = Number(p.updatedAt || 0) || 0;
+      const isoTs = (p.sync_meta && p.sync_meta.updated_at) ? (Date.parse(p.sync_meta.updated_at) || 0) : 0;
+      return Math.max(numTs, Number.isFinite(isoTs) ? isoTs : 0);
     };
 
     // Nếu là User thường: chỉ giữ và đẩy các bệnh nhân thuộc về chính User này (bỏ qua bệnh nhân mẫu PT-001 mặc định)
@@ -629,7 +626,9 @@ async function syncAllNow(options = {}) {
       if (!lp.createdBy) lp.createdBy = uid;
 
       const cp = cloudMap.get(id);
-      if (!cp || (getUpdatedMs(lp) > getUpdatedMs(cp))) {
+      const isPendingLocal = lp.sync_meta && lp.sync_meta.sync_status === "pending";
+      if (!cp || isPendingLocal || (getUpdatedMs(lp) > getUpdatedMs(cp))) {
+        lp.updatedAt = Math.max(getUpdatedMs(lp), Date.now());
         mergedMap.set(id, lp);
         toPush.push(lp);
       }
@@ -1028,6 +1027,9 @@ window.addEventListener("DOMContentLoaded", () => {
 function bindLongPressToElement(el, callback, durationMs = 450) {
   if (!el || typeof callback !== "function" || el.dataset.lpElemBound === "1") return;
   el.dataset.lpElemBound = "1";
+  el.style.userSelect = "none";
+  el.style.webkitUserSelect = "none";
+  el.style.webkitTouchCallout = "none";
   let timer = null;
   let triggered = false;
   let touchHandled = false;

@@ -550,6 +550,7 @@ function saveDb(markPatientId = null, options = {}) {
       pt.sync_meta.updated_at = new Date().toISOString();
       pt.sync_meta.version = (pt.sync_meta.version || 1) + 1;
       pt.sync_meta.sync_status = "pending";
+      pt.updatedAt = Date.now();
       clearDeletedPatientTombstone(pt.id);
     }
     scheduleAutoSyncToFirebase(immediateSync ? 120 : 550);
