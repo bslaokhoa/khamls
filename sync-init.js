@@ -1026,12 +1026,18 @@ window.addEventListener("DOMContentLoaded", () => {
 // 7. Các hàm bổ trợ giao diện Bệnh án, Đi buồng, CLS & Sao chép (đã khôi phục)
 // ----------------------------------------------------------------------------
 function bindLongPressToElement(el, callback, durationMs = 450) {
-  if (!el || typeof callback !== "function") return;
+  if (!el || typeof callback !== "function" || el.dataset.lpElemBound === "1") return;
+  el.dataset.lpElemBound = "1";
   let timer = null;
   let triggered = false;
-  let moved = false;
+  let touchHandled = false;
   let startX = 0;
   let startY = 0;
+
+  const isInteractiveTarget = (t) => {
+    if (!t || !t.closest) return false;
+    return Boolean(t.closest("input, textarea, select, button, a"));
+  };
 
   const cancel = () => {
     el.classList.remove("pressing");
@@ -1041,35 +1047,63 @@ function bindLongPressToElement(el, callback, durationMs = 450) {
     }
   };
 
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button && e.button !== 0) return;
+  const startTimer = (x, y) => {
     triggered = false;
-    moved = false;
-    startX = e.clientX || 0;
-    startY = e.clientY || 0;
+    startX = x;
+    startY = y;
+    cancel();
     el.classList.add("pressing");
     timer = setTimeout(() => {
+      timer = null;
       triggered = true;
       el.classList.remove("pressing");
       if (navigator.vibrate) navigator.vibrate(25);
       callback(el);
     }, durationMs);
+  };
+
+  el.addEventListener("touchstart", (e) => {
+    if (isInteractiveTarget(e.target)) return;
+    touchHandled = true;
+    const t = e.touches && e.touches[0];
+    startTimer(t ? t.clientX : 0, t ? t.clientY : 0);
+  }, { passive: true });
+
+  el.addEventListener("touchmove", (e) => {
+    if (!timer) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - startX) > 12 || Math.abs(t.clientY - startY) > 12) {
+      cancel();
+    }
+  }, { passive: true });
+
+  el.addEventListener("touchend", cancel);
+  el.addEventListener("touchcancel", cancel);
+
+  el.addEventListener("mousedown", (e) => {
+    if (touchHandled) {
+      touchHandled = false;
+      return;
+    }
+    if (e.button !== 0 || isInteractiveTarget(e.target)) return;
+    startTimer(e.clientX || 0, e.clientY || 0);
   });
 
-  el.addEventListener("pointermove", (e) => {
+  el.addEventListener("mousemove", (e) => {
     if (!timer) return;
-    if (Math.abs((e.clientX || 0) - startX) > 10 || Math.abs((e.clientY || 0) - startY) > 10) {
-      moved = true;
+    if (Math.abs((e.clientX || 0) - startX) > 12 || Math.abs((e.clientY || 0) - startY) > 12) {
       cancel();
     }
   });
 
-  el.addEventListener("pointerup", cancel);
-  el.addEventListener("pointerleave", cancel);
-  el.addEventListener("pointercancel", cancel);
-  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("mouseup", cancel);
+  el.addEventListener("mouseleave", cancel);
+  el.addEventListener("contextmenu", (e) => {
+    if (!isInteractiveTarget(e.target)) e.preventDefault();
+  });
   el.addEventListener("click", (e) => {
-    if (triggered || moved) {
+    if (triggered) {
       e.stopPropagation();
       e.preventDefault();
       triggered = false;
@@ -1115,19 +1149,40 @@ function openRoundProblemActionModal(idx) {
   if (!modal) return;
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Sửa / Xóa vấn đề lâm sàng</strong>
+      <strong>✎ Sửa / Xóa vấn đề lâm sàng</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <label>Tên vấn đề</label>
     <input type="text" id="editRndProbTitle" value="${escapeHtml(prb.title || "")}" />
+    <div class="grid-2" style="margin-top:8px;">
+      <div>
+        <label>Trạng thái</label>
+        <select id="editRndProbStatus">
+          <option ${prb.status === "Đang xử trí" ? "selected" : ""}>Đang xử trí</option>
+          <option ${prb.status === "Theo dõi sát" ? "selected" : ""}>Theo dõi sát</option>
+          <option ${prb.status === "Ổn định" ? "selected" : ""}>Ổn định</option>
+        </select>
+      </div>
+      <div>
+        <label>Diễn tiến</label>
+        <select id="editRndProbTrend">
+          <option ${prb.trend === "Đỡ" ? "selected" : ""}>Đỡ</option>
+          <option ${prb.trend === "Không đổi" ? "selected" : ""}>Không đổi</option>
+          <option ${prb.trend === "Nặng hơn" ? "selected" : ""}>Nặng hơn</option>
+        </select>
+      </div>
+    </div>
     <label style="margin-top:8px;">Mục tiêu điều trị</label>
     <input type="text" id="editRndProbTarget" value="${escapeHtml(prb.target || "")}" />
+    <label style="margin-top:8px;">Ghi chú diễn tiến</label>
+    <input type="text" id="editRndProbNote" value="${escapeHtml(prb.note || "")}" />
     <div style="display:flex; gap:8px; margin-top:14px;">
-      <button type="button" class="btn-primary" style="flex:1;" onclick="saveEditedRoundProblem(${idx})">Lưu</button>
+      <button type="button" class="btn-primary" style="flex:1;" onclick="saveEditedRoundProblem(${idx})">Lưu thay đổi</button>
       <button type="button" class="btn-danger" onclick="deleteEditedRoundProblem(${idx})">🗑 Xóa</button>
     </div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
+  if (typeof enhanceAllInputsWithClearAndSuggest === "function") enhanceAllInputsWithClearAndSuggest(modal);
 }
 
 function saveEditedRoundProblem(idx) {
@@ -1135,10 +1190,16 @@ function saveEditedRoundProblem(idx) {
   if (!pt || !pt.problems || !pt.problems[idx]) return;
   const title = (document.getElementById("editRndProbTitle")?.value || "").trim();
   const target = (document.getElementById("editRndProbTarget")?.value || "").trim();
+  const note = (document.getElementById("editRndProbNote")?.value || "").trim();
+  const status = document.getElementById("editRndProbStatus")?.value || pt.problems[idx].status;
+  const trend = document.getElementById("editRndProbTrend")?.value || pt.problems[idx].trend;
   if (!title) return showToast("Tên vấn đề không được để trống", "warn");
   pushUndoSnapshot();
   pt.problems[idx].title = title;
+  pt.problems[idx].status = status;
+  pt.problems[idx].trend = trend;
   pt.problems[idx].target = target;
+  pt.problems[idx].note = note;
   saveDb(pt.id);
   closeModal();
   renderRoundSection(pt);
@@ -1366,7 +1427,7 @@ function saveAllIntakeExamSilently(el, sugCtx) {
   if (el && typeof hideMobileKeyboard === "function") hideMobileKeyboard(el);
 }
 
-function saveRoundInlineFieldOnEnter(el, sugCtx) {
+function saveRoundInlineFieldOnEnter(el, sugCtx, silent = false) {
   const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
   if (!pt) return;
   const rs = ensureRoundState(pt);
@@ -1376,16 +1437,24 @@ function saveRoundInlineFieldOnEnter(el, sugCtx) {
     urineText: document.getElementById("rndFuncUrine")?.value.trim() || "",
     sleepText: document.getElementById("rndFuncSleep")?.value.trim() || ""
   };
+  rs.functionalEditedInRound = true;
   rs.organDetails = rs.organDetails || {};
   (rulePack.organSystems || []).forEach(org => {
     const ta = document.getElementById(`rndOrganNote_${org.system}`);
     if (ta) rs.organDetails[org.system] = ta.value.trim();
   });
+  rs.organEditedInRound = true;
+  (pt.problems || []).forEach((prb, idx) => {
+    const trEl = document.getElementById(`rndTrend_${idx}`);
+    const ntEl = document.getElementById(`rndNote_${idx}`);
+    if (trEl) prb.trend = trEl.value;
+    if (ntEl) prb.note = ntEl.value.trim();
+  });
   const handoverEl = document.getElementById("rndHandoverInput");
   if (handoverEl) pt.handover_note = handoverEl.value.trim();
   saveDb(pt.id);
   if (el && typeof hideMobileKeyboard === "function") hideMobileKeyboard(el);
-  showToast("Đã lưu thông tin đi buồng");
+  if (!silent) showToast("Đã lưu thông tin đi buồng");
 }
 
 function copyTextToClipboard(text, successMsg = "Đã sao chép vào khay nhớ tạm") {

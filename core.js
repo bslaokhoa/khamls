@@ -1848,6 +1848,9 @@ function switchDetailSection(sec) {
   if (uiState.activeSection === "intake" && sec !== "intake" && uiState.medicalRecordMode === "edit") {
     saveAllIntakeExamSilently(null, "");
   }
+  if (uiState.activeSection === "round" && sec !== "round" && typeof saveRoundInlineFieldOnEnter === "function") {
+    saveRoundInlineFieldOnEnter(null, "", true);
+  }
   uiState.activeSection = sec;
   document.querySelectorAll(".desktop-subnav button, .mobile-bottom-nav button").forEach(b => {
     b.classList.toggle("active", b.dataset.sec === sec);
