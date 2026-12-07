@@ -1765,7 +1765,7 @@ function setWardFilter(filter, el) {
 
 function ensureCurrentDiagnoses(pt) {
   if (!pt) return [];
-  if (!Array.isArray(pt.current_diagnoses)) {
+  if (!Array.isArray(pt.current_diagnoses) || (pt.current_diagnoses.length === 0 && !pt._clearedCurrentDx && Array.isArray(pt.diagnoses) && pt.diagnoses.length > 0)) {
     pt.current_diagnoses = JSON.parse(JSON.stringify(pt.diagnoses || []));
   }
   return pt.current_diagnoses;

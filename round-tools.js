@@ -3108,6 +3108,7 @@ function removeRoundDiagnosis(idx) {
   askConfirm("Gỡ chẩn đoán hiện tại", `Gỡ chẩn đoán "${formatDiagnosisLineText(dx)}"?`, () => {
     pushUndoSnapshot();
     curDxs.splice(idx, 1);
+    if (curDxs.length === 0) pt._clearedCurrentDx = true;
     saveDb(pt.id);
     renderRoundSection(pt);
     renderWardList();
@@ -3169,6 +3170,25 @@ function saveWardRound() {
         if (u.note) pt.problems[idx].note = u.note;
       }
     });
+
+    const pendingDxInp = document.getElementById("roundSingleDxInput");
+    const pendingDxLabel = (pendingDxInp?.value || "").trim();
+    if (pendingDxLabel) {
+      const schema = uiState.activeRoundDxSchema || findMatchingSchemaByLabel(rulePack.diagnosisRules, pendingDxLabel);
+      const subDetails = schema ? collectDynamicSchemaSummary(schema, "roundDxField") : "";
+      const finalLabel = subDetails ? `${pendingDxLabel} (${subDetails})` : pendingDxLabel;
+      ensureCurrentDiagnoses(pt);
+      pt.current_diagnoses.push({
+        dxCode: (schema && schema.dxCode) || ("DX_" + Date.now()),
+        label: finalLabel,
+        description: ""
+      });
+      pt._clearedCurrentDx = false;
+      pendingDxInp.value = "";
+      uiState.activeRoundDxSchema = null;
+      const dynBox = document.getElementById("roundDxDynamicFieldsBox");
+      if (dynBox) dynBox.innerHTML = "";
+    }
 
     if (handover) pt.handover_note = handover;
 
@@ -4967,20 +4987,22 @@ function createNewPatient() {
   renderPatientWorkspace();
 }
 
-function openVitalsModal() {
+function openVitalsModal(editIdx = null) {
   const pt = getCurrentPatient();
   if (!pt) return;
-  const last = (pt.vitals_history && pt.vitals_history[0]) || {};
+  const isEditing = typeof editIdx === "number" && pt.vitals_history && pt.vitals_history[editIdx];
+  const last = isEditing ? pt.vitals_history[editIdx] : ((pt.vitals_history && pt.vitals_history[0]) || {});
   const nowStr = `${new Date().toISOString().slice(0, 10)} ${new Date().toTimeString().slice(0, 5)}`;
+  const timeVal = isEditing ? (last.timestamp || nowStr) : nowStr;
 
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>Cập nhật Sinh hiệu &amp; Cân bằng dịch — ${pt.display_name}</strong>
+      <strong>${isEditing ? "✎ Sửa Sinh hiệu &amp; Cân bằng dịch" : "Cập nhật Sinh hiệu &amp; Cân bằng dịch"} — ${pt.display_name}</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <div class="grid-3">
-      <div><label>Thời điểm</label><input type="text" id="vtTime" value="${nowStr}" /></div>
+      <div><label>Thời điểm</label><input type="text" id="vtTime" value="${escapeHtml(timeVal)}" /></div>
       <div><label>Mạch (ck/ph)</label><input type="number" id="vtHr" value="${last.hr ?? 80}" /></div>
       <div><label>SpO2 (%)</label><input type="number" id="vtSpo2" value="${last.spo2 ?? 97}" /></div>
       <div><label>HA tâm thu</label><input type="number" id="vtSbp" value="${last.sbp ?? 120}" /></div>
@@ -4991,18 +5013,21 @@ function openVitalsModal() {
       <div><label>Dịch vào 24h (ml)</label><input type="number" id="vtIn" value="${last.fluidIn ?? 0}" /></div>
       <div><label>Dịch ra 24h (ml)</label><input type="number" id="vtOut" value="${last.fluidOut ?? 0}" /></div>
     </div>
-    <div style="margin-top:14px;"><button class="btn-primary" style="width:100%;" onclick="saveVitalsEntry()">Lưu sinh hiệu</button></div>
+    <div style="margin-top:14px; display:flex; gap:8px;">
+      <button class="btn-primary" style="flex:1;" onclick="saveVitalsEntry(${isEditing ? editIdx : "null"})">${isEditing ? "Lưu chỉnh sửa" : "Lưu sinh hiệu"}</button>
+      ${isEditing ? `<button class="btn-danger" onclick="deleteVitalsEntry(${editIdx})">🗑 Xóa</button>` : ""}
+    </div>
   `;
   document.getElementById("modalBackdrop").classList.add("open");
   enhanceAllInputsWithClearAndSuggest(modal);
 }
 
-function saveVitalsEntry() {
+function saveVitalsEntry(editIdx = null) {
   const pt = getCurrentPatient();
   if (!pt) return;
   pushUndoSnapshot();
   pt.vitals_history = pt.vitals_history || [];
-  pt.vitals_history.unshift({
+  const entry = {
     timestamp: document.getElementById("vtTime").value.trim(),
     hr: Number(document.getElementById("vtHr").value) || 0,
     sbp: Number(document.getElementById("vtSbp").value) || 0,
@@ -5013,11 +5038,31 @@ function saveVitalsEntry() {
     weight: document.getElementById("vtWeight").value ? Number(document.getElementById("vtWeight").value) : "",
     fluidIn: Number(document.getElementById("vtIn").value) || 0,
     fluidOut: Number(document.getElementById("vtOut").value) || 0
-  });
+  };
+  if (typeof editIdx === "number" && pt.vitals_history[editIdx]) {
+    pt.vitals_history[editIdx] = entry;
+  } else {
+    pt.vitals_history.unshift(entry);
+  }
   saveDb(pt.id);
   closeModal();
   renderWardList();
   renderPatientWorkspace();
+  showToast(typeof editIdx === "number" ? "Đã cập nhật sinh hiệu" : "Đã lưu sinh hiệu mới");
+}
+
+function deleteVitalsEntry(editIdx) {
+  const pt = getCurrentPatient();
+  if (!pt || !pt.vitals_history || !pt.vitals_history[editIdx]) return;
+  askConfirm("Xóa mốc sinh hiệu", `Xóa dữ liệu sinh hiệu lúc ${pt.vitals_history[editIdx].timestamp || "-"}?`, () => {
+    pushUndoSnapshot();
+    pt.vitals_history.splice(editIdx, 1);
+    saveDb(pt.id);
+    closeModal();
+    renderWardList();
+    renderPatientWorkspace();
+    showToast("Đã xóa mốc sinh hiệu");
+  }, true);
 }
 
 function openAddProblemModal() {

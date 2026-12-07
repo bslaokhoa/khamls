@@ -99,15 +99,64 @@ function renderOverviewSection(pt) {
       { key: "io", label: "Dịch Vào/Ra", val: `${v.fluidIn || 0}/${v.fluidOut || 0}`, unit: `(${netIo >= 0 ? "+" : ""}${netIo}ml)`, abn: false }
     ];
     vGrid.innerHTML = `
-      <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${v.timestamp || "-"}</b></div>
+      <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${v.timestamp || "-"}</b> <span style="opacity:0.8;">(Chạm để xem biểu đồ • Ấn giữ để sửa)</span></div>
       ${items.map(it => `
-        <div class="vital-box ${it.abn ? "abnormal" : ""}" data-longpress-key="${it.key}" title="Nhấn giữ để mở biểu đồ diễn tiến">
-          <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">giữ ◷</span></div>
+        <div class="vital-box ${it.abn ? "abnormal" : ""}" data-vital-key="${it.key}" style="cursor:pointer; user-select:none;" title="Chạm để xem biểu đồ • Ấn giữ để sửa sinh hiệu">
+          <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">📊 / ✎</span></div>
           <div class="vital-val">${it.val} <span class="vital-unit">${it.unit}</span></div>
         </div>
       `).join("")}
     `;
-    bindLongPressHandlers(vGrid, openVitalTrendModal);
+    vGrid.querySelectorAll("[data-vital-key]").forEach(el => {
+      const key = el.dataset.vitalKey;
+      let timer = null;
+      let longPressed = false;
+      let moved = false;
+      let startX = 0;
+      let startY = 0;
+
+      const clearTimer = () => {
+        el.classList.remove("pressing");
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
+
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button && e.button !== 0) return;
+        longPressed = false;
+        moved = false;
+        startX = e.clientX || 0;
+        startY = e.clientY || 0;
+        el.classList.add("pressing");
+        timer = setTimeout(() => {
+          longPressed = true;
+          el.classList.remove("pressing");
+          if (navigator.vibrate) navigator.vibrate(25);
+          openVitalsModal(0);
+        }, 450);
+      });
+
+      el.addEventListener("pointermove", (e) => {
+        if (!timer) return;
+        if (Math.abs((e.clientX || 0) - startX) > 10 || Math.abs((e.clientY || 0) - startY) > 10) {
+          moved = true;
+          clearTimer();
+        }
+      });
+
+      el.addEventListener("pointerup", () => {
+        clearTimer();
+        if (!longPressed && !moved) {
+          openVitalTrendModal(key);
+        }
+      });
+
+      el.addEventListener("pointerleave", clearTimer);
+      el.addEventListener("pointercancel", clearTimer);
+      el.addEventListener("contextmenu", e => e.preventDefault());
+    });
   }
 
   const latestMap = getLatestLabMap(pt);
