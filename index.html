@@ -81,6 +81,7 @@
                 <span id="ptRoomBadge" class="badge badge-primary"></span>
                 <strong id="ptTitleName" style="font-size:17px;"></strong>
                 <span id="ptAcuityBadge" class="badge"></span>
+                <button type="button" class="btn-xs" onclick="openEditPatientInfoModal()" title="Sửa thông tin bệnh nhân">Sửa</button>
               </div>
 
               <div id="ptAllergyBanner" style="margin-top:6px;"></div>
@@ -167,7 +168,7 @@
 
           <div id="intakeEditModeContainer" style="display:none;">
             <!-- 1. Lý do vào viện & Bệnh sử -->
-            <div class="card">
+            <div class="card" data-mr-sec="hpi">
               <div class="card-title">
                 <span>1. Lý do vào viện &amp; Bệnh sử</span>
               </div>
@@ -179,7 +180,6 @@
                   oninput="openFocusAc('txtCustomChiefComplaint', 'cc')" />
               </div>
 
-              <label style="margin-top:6px;">7 thuộc tính triệu chứng chính (chạm vào từng ô để chọn nhanh gợi ý):</label>
               <div class="grid-2">
                 <div>
                   <label>1. Vị trí</label>
@@ -246,7 +246,7 @@
             </div>
 
             <!-- 2. Triệu chứng phụ -->
-            <div class="card">
+            <div class="card" data-mr-sec="hpi">
               <div class="card-title">
                 <span>2. Triệu chứng phụ</span>
                 <button type="button" class="btn-sm btn-primary" onclick="openSymptom7Modal(false)">+ Thêm triệu chứng phụ</button>
@@ -255,7 +255,7 @@
             </div>
 
             <!-- 3. Sinh hoạt -->
-            <div class="card">
+            <div class="card" data-mr-sec="functional">
               <div class="card-title">
                 <span>3. Sinh hoạt (Chạm ô nhập để chọn gợi ý nhanh)</span>
               </div>
@@ -263,7 +263,7 @@
             </div>
 
             <!-- 4. Tiền sử bệnh & Điều trị đã thực hiện -->
-            <div class="card">
+            <div class="card" data-mr-sec="history">
               <div class="card-title">
                 <span>4. Tiền sử bệnh &amp; Điều trị đã thực hiện</span>
               </div>
@@ -274,14 +274,14 @@
                     <div class="ac-wrap" style="flex:1;">
                       <input type="text" id="historyQuickDxInput" data-sug-ctx="history_schema" placeholder="Chạm để chọn bệnh nền (CKD, THA, ĐTĐ...) hoặc nhập tự do..."
                         onfocus="openFocusAc('historyQuickDxInput', 'history_schema')"
-                        oninput="openFocusAc('historyQuickDxInput', 'history_schema')"
+                        oninput="onHistoryQuickInputChanged()"
                         onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmHistorySchemaEntry();}" />
                     </div>
                     <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="confirmHistorySchemaEntry()">+ Thêm</button>
                   </div>
                   <div id="historyDynamicFieldsBox"></div>
 
-                  <label style="margin-top:6px;">Danh sách tiền sử từng bệnh <span class="muted" style="font-weight:400;">(Chạm vào từng bệnh để mở trường bổ sung thông tin)</span>:</label>
+                  <label style="margin-top:6px;">Danh sách tiền sử từng bệnh <span class="muted" style="font-weight:400;">(Chạm để sửa • Ấn giữ &amp; kéo để đổi vị trí)</span>:</label>
                   <div id="historyItemsList" class="hist-item-list"></div>
 
                   <details class="hist-raw-details" style="margin-top:8px;">
@@ -294,7 +294,7 @@
                 <div>
                   <label>Các điều trị / Thủ thuật / Thuốc đã thực hiện trước đó</label>
                   <div class="ac-wrap" style="margin-bottom:8px;">
-                    <input type="text" id="txtQuickPriorTxPick" data-sug-ctx="prior_tx" placeholder="Chạm để chọn gợi ý điều trị trước nhập viện..."
+                    <input type="text" id="txtQuickPriorTxPick" data-sug-ctx="prior_tx" enterkeyhint="done" placeholder="Nhập tự do hoặc chọn gợi ý điều trị rồi ấn Enter..."
                       onfocus="openFocusAc('txtQuickPriorTxPick', 'prior_tx')"
                       oninput="openFocusAc('txtQuickPriorTxPick', 'prior_tx')" />
                   </div>
@@ -304,7 +304,7 @@
             </div>
 
             <!-- 5. Khám lâm sàng từng cơ quan -->
-            <div class="card">
+            <div class="card" data-mr-sec="organs">
               <div class="card-title">
                 <span>5. Khám lâm sàng từng cơ quan</span>
               </div>
@@ -327,7 +327,7 @@
             </div>
 
             <!-- 6. Chẩn đoán lúc nhập viện -->
-            <div class="card">
+            <div class="card" data-mr-sec="dx">
               <div class="card-title">
                 <span>6. Chẩn đoán lúc nhập viện <span class="muted" style="font-weight:400;">(Ấn giữ &amp; kéo để đổi thứ tự)</span></span>
               </div>
@@ -472,7 +472,7 @@
             </div>
             <div id="roundEditingBanner" class="alert-box alert-warn" style="display:none; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
               <div>
-                <strong>✎ Đang chỉnh sửa phiếu đi buồng:</strong> <span id="roundEditingBannerTime"></span>
+                <strong>Đang chỉnh sửa phiếu đi buồng:</strong> <span id="roundEditingBannerTime"></span>
               </div>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn-xs btn-danger" onclick="deleteCurrentlyEditingRound()">🗑 Xóa phiếu</button>

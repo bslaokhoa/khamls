@@ -30,7 +30,7 @@ function renderPatientWorkspace() {
 
   const allergyEl = document.getElementById("ptAllergyBanner");
   allergyEl.innerHTML = (pt.allergies && pt.allergies.length)
-    ? `<span class="badge badge-danger">DỊ ỨNG: ${pt.allergies.join(", ")}</span>`
+    ? `<span class="badge badge-danger">DỊ ỨNG: ${escapeHtml(pt.allergies.join(", "))}</span>`
     : `<span class="muted">Dị ứng: Chưa ghi nhận</span>`;
 
   const btnArch = document.getElementById("btnArchivePatient");
@@ -102,7 +102,7 @@ function renderOverviewSection(pt) {
       <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${v.timestamp || "-"}</b> <span style="opacity:0.8;">(Chạm để xem biểu đồ • Ấn giữ để sửa)</span></div>
       ${items.map(it => `
         <div class="vital-box ${it.abn ? "abnormal" : ""}" data-vital-key="${it.key}" style="cursor:pointer; user-select:none;" title="Chạm để xem biểu đồ • Ấn giữ để sửa sinh hiệu">
-          <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">📊 / ✎</span></div>
+          <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">📊</span></div>
           <div class="vital-val">${it.val} <span class="vital-unit">${it.unit}</span></div>
         </div>
       `).join("")}
@@ -274,12 +274,13 @@ function detachAssessmentFromOverview(asmId) {
 /* ==========================================================================
    10. SECTION 2: MEDICAL RECORD
    ========================================================================== */
-function setMedicalRecordMode(mode) {
+function setMedicalRecordMode(mode, sectionKey = null) {
   const nextMode = mode === "edit" ? "edit" : "view";
   if (uiState.medicalRecordMode === "edit" && nextMode === "view") {
     saveAllIntakeExamSilently(null, "");
   }
   uiState.medicalRecordMode = nextMode;
+  uiState.medicalRecordEditSection = nextMode === "edit" ? (sectionKey || null) : null;
   const pt = getCurrentPatient();
   if (pt) {
     renderIntakeSection(pt);
@@ -357,6 +358,97 @@ function renderFunctionalItemsEditor(pt) {
     </div>
   `;
   enhanceAllInputsWithClearAndSuggest(container);
+  bindHistoryReorderHandlers(container, pt);
+}
+
+function bindHistoryReorderHandlers(containerEl, pt) {
+  if (!containerEl || !pt) return;
+  const items = Array.from(containerEl.querySelectorAll(".hist-item-card"));
+  if (items.length < 2) return;
+
+  items.forEach(itemEl => {
+    const header = itemEl.querySelector(".hist-item-header") || itemEl;
+    let holdTimer = null;
+    let isDragging = false;
+    let startIdx = Number(itemEl.dataset.histIdx);
+    let currentTargetIdx = startIdx;
+
+    const cleanup = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      itemEl.classList.remove("dx-dragging");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+    };
+
+    const onMove = (ev) => {
+      if (!isDragging) return;
+      ev.preventDefault();
+      const allCards = Array.from(containerEl.querySelectorAll(".hist-item-card"));
+      for (let i = 0; i < allCards.length; i++) {
+        const rect = allCards[i].getBoundingClientRect();
+        if (ev.clientY >= rect.top && ev.clientY <= rect.bottom) {
+          currentTargetIdx = i;
+          allCards.forEach((c, idx) => {
+            c.style.borderTop = idx === i && i < startIdx ? "3px solid var(--primary)" : "";
+            c.style.borderBottom = idx === i && i > startIdx ? "3px solid var(--primary)" : "";
+          });
+          break;
+        }
+      }
+    };
+
+    const onEnd = () => {
+      const wasDragging = isDragging;
+      const from = startIdx;
+      const to = currentTargetIdx;
+      isDragging = false;
+      Array.from(containerEl.querySelectorAll(".hist-item-card")).forEach(c => {
+        c.style.borderTop = "";
+        c.style.borderBottom = "";
+      });
+      cleanup();
+      if (wasDragging) {
+        itemEl.dataset.justDragged = "1";
+        setTimeout(() => { delete itemEl.dataset.justDragged; }, 80);
+      }
+      if (wasDragging && from !== to && !isNaN(from) && !isNaN(to)) {
+        const ta = document.getElementById("txtOtherHistory");
+        if (!ta) return;
+        const lines = parseHistoryLinesList(ta.value);
+        if (lines[from] !== undefined) {
+          pushUndoSnapshot();
+          const [moved] = lines.splice(from, 1);
+          lines.splice(to, 0, moved);
+          const joined = lines.join("\n");
+          ta.value = joined;
+          pt.history_tags = [];
+          pt.other_history_text = joined;
+          uiState.expandedHistoryIdx = null;
+          saveDb(pt.id);
+          renderHistoryItemsList(pt);
+          renderMedicalRecordViewMode(pt);
+          showToast("Đã cập nhật thứ tự tiền sử");
+        }
+      }
+    };
+
+    header.addEventListener("pointerdown", (e) => {
+      if (e.target && e.target.closest("button, input, textarea, .hist-item-editor")) return;
+      startIdx = Number(itemEl.dataset.histIdx);
+      currentTargetIdx = startIdx;
+      holdTimer = setTimeout(() => {
+        isDragging = true;
+        itemEl.classList.add("dx-dragging");
+        if (navigator.vibrate) navigator.vibrate(25);
+        window.addEventListener("pointermove", onMove, { passive: false });
+        window.addEventListener("pointerup", onEnd);
+        window.addEventListener("pointercancel", onEnd);
+      }, 240);
+      window.addEventListener("pointerup", () => { if (!isDragging) cleanup(); }, { once: true });
+      window.addEventListener("pointercancel", () => { if (!isDragging) cleanup(); }, { once: true });
+    });
+  });
 }
 
 function saveFunctionalBaseline() {
@@ -440,32 +532,33 @@ function renderMedicalRecordViewMode(pt) {
   viewBox.innerHTML = `
     <div class="mr-view-sheet">
       <div class="mr-view-header">
-        <div>
+        <div style="flex:1; min-width:0;">
           <div style="font-size:16px; font-weight:800; color:#0b2545;">BỆNH ÁN LÚC NHẬP VIỆN — ${escapeHtml(pt.display_name)} (${pt.age}T • ${pt.sex})</div>
-          <div class="muted">Mã HS: <b>${pt.code || pt.id}</b> • Buồng/Giường: <b>${pt.room_bed || "-"}</b> • Ngày vào viện: <b>${pt.admission_date || "-"}</b></div>
+          <div class="muted">Mã HS: <b>${escapeHtml(pt.code || pt.id)}</b> • Buồng/Giường: <b>${escapeHtml(pt.room_bed || "-")}</b> • Ngày vào viện: <b>${escapeHtml(pt.admission_date || "-")}</b></div>
         </div>
+        <button type="button" class="btn-xs" onclick="openEditPatientInfoModal()" title="Sửa thông tin bệnh nhân">Sửa TT</button>
       </div>
       <div class="mr-view-section">
-        <div class="mr-view-sec-title"><span>I. Lý do vào viện &amp; Bệnh sử</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-sec-title"><span>I. Lý do vào viện &amp; Bệnh sử</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit', 'hpi')">Sửa</button></div>
         <div class="mr-view-kv"><div class="mr-view-k">Lý do vào viện:</div><div class="mr-view-v"><strong>${escapeHtml(ccSummary)}</strong></div></div>
-        ${attrPairs.length ? `<div class="mr-view-kv"><div class="mr-view-k">7 thuộc tính:</div><div class="mr-view-v">${attrPairs.map(([k, v]) => `• <b>${k}:</b> ${escapeHtml(v)}`).join(" ; ")}</div></div>` : ""}
+        ${attrPairs.map(([k, v]) => `<div class="mr-view-kv"><div class="mr-view-k">${k}:</div><div class="mr-view-v">${escapeHtml(v)}</div></div>`).join("")}
         ${pt.detailed_hpi ? `<div class="mr-view-narrative">${escapeHtml(pt.detailed_hpi)}</div>` : ""}
       </div>
       <div class="mr-view-section">
-        <div class="mr-view-sec-title"><span>II. Sinh hoạt</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-sec-title"><span>II. Sinh hoạt</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit', 'functional')">Sửa</button></div>
         ${funcPairs.length ? funcPairs.map(([k, v]) => `<div class="mr-view-kv"><div class="mr-view-k">${k}:</div><div class="mr-view-v">${escapeHtml(v)}</div></div>`).join("") : `<div class="muted">Chưa ghi nhận sinh hoạt.</div>`}
       </div>
       <div class="mr-view-section">
-        <div class="mr-view-sec-title"><span>III. Tiền sử bệnh &amp; Điều trị cũ</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-sec-title"><span>III. Tiền sử bệnh &amp; Điều trị cũ</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit', 'history')">Sửa</button></div>
         <div class="mr-view-kv"><div class="mr-view-k">Tiền sử bệnh:</div><div class="mr-view-v">${histHtml || `<span class="muted">Chưa ghi nhận</span>`}</div></div>
-        ${pt.prior_treatments_text ? `<div class="mr-view-kv"><div class="mr-view-k">Điều trị cũ:</div><div class="mr-view-v">${escapeHtml(pt.prior_treatments_text)}</div></div>` : ""}
+        ${pt.prior_treatments_text ? `<div class="mr-view-kv"><div class="mr-view-k">Điều trị cũ:</div><div class="mr-view-v">${escapeHtml(pt.prior_treatments_text).replace(/\n/g, "<br/>")}</div></div>` : ""}
       </div>
       <div class="mr-view-section">
-        <div class="mr-view-sec-title"><span>IV. Khám các cơ quan</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-sec-title"><span>IV. Khám các cơ quan</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit', 'organs')">Sửa</button></div>
         ${organsHtml}
       </div>
       <div class="mr-view-section">
-        <div class="mr-view-sec-title"><span>V. Chẩn đoán lúc nhập viện</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit')">✎ Sửa</button></div>
+        <div class="mr-view-sec-title"><span>V. Chẩn đoán lúc nhập viện</span><button type="button" class="btn-xs" onclick="setMedicalRecordMode('edit', 'dx')">Sửa</button></div>
         ${dxHtml}
       </div>
     </div>
@@ -479,6 +572,9 @@ function renderIntakeSection(pt) {
   if (document.getElementById("btnQuickSwitchToView")) document.getElementById("btnQuickSwitchToView").style.display = mode === "edit" ? "inline-flex" : "none";
   if (document.getElementById("intakeViewModeContainer")) document.getElementById("intakeViewModeContainer").style.display = mode === "view" ? "block" : "none";
   if (document.getElementById("intakeEditModeContainer")) document.getElementById("intakeEditModeContainer").style.display = mode === "edit" ? "block" : "none";
+  document.querySelectorAll("#intakeEditModeContainer > .card[data-mr-sec]").forEach(card => {
+    card.style.display = (!uiState.medicalRecordEditSection || card.dataset.mrSec === uiState.medicalRecordEditSection) ? "" : "none";
+  });
 
   const existingCcLabels = (rulePack.chiefComplaints || []).filter(cc => (pt.chief_complaints || []).includes(cc.code)).map(c => c.label);
   const combinedCc = [pt.custom_chief_complaint, ...existingCcLabels].filter(Boolean).join(", ");
@@ -569,7 +665,7 @@ function renderIntakeSection(pt) {
                 <span style="font-size:14.5px; font-weight:700; color:#0b2545;">${idx + 1}. ${escapeHtml(formatDiagnosisLineText(dx))}</span>
               </div>
               <div style="display:flex; gap:4px; flex-shrink:0;">
-                <button type="button" class="btn-xs" onclick="openEditDiagnosisLineModal('intake', ${idx})">✎</button>
+                <button type="button" class="btn-xs" onclick="openEditDiagnosisLineModal('intake', ${idx})">Sửa</button>
                 <button type="button" class="btn-xs btn-danger" onclick="removeDiagnosis(${idx})">×</button>
               </div>
             </div>
@@ -1181,7 +1277,7 @@ function openLabActionSheet(labId) {
       <div class="muted" style="margin-top:3px;">Ngày: ${escapeHtml(item.date || "-")}${item.time ? ` • ${escapeHtml(item.time)}` : ""}</div>
     </div>
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <button type="button" class="btn-primary" style="width:100%;" onclick="closeModal(); openEditLabModal('${labId}');">✎ Sửa kết quả CLS</button>
+      <button type="button" class="btn-primary" style="width:100%;" onclick="closeModal(); openEditLabModal('${labId}');">Sửa kết quả CLS</button>
       <button type="button" class="btn-sm" style="width:100%;" onclick="closeModal(); openSingleLabTrendModal('${escapeHtml(item.code)}');">📈 Xem biểu đồ diễn tiến</button>
       <button type="button" class="btn-danger" style="width:100%;" onclick="closeModal(); deleteLabEntry('${labId}');">🗑 Xóa kết quả CLS</button>
     </div>
@@ -1626,7 +1722,7 @@ function openOrderActionSheet(orderId) {
       <div class="muted" style="margin-top:4px;">Liều dùng: <b>${escapeHtml(ord.regimen || ord.dose || "")}</b></div>
     </div>
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <button type="button" class="btn-primary" style="width:100%;" onclick="openEditOrderModal('${orderId}')">✎ Sửa liều / cách dùng</button>
+      <button type="button" class="btn-primary" style="width:100%;" onclick="openEditOrderModal('${orderId}')">Sửa liều / cách dùng</button>
       <button type="button" class="btn-danger" style="width:100%;" onclick="closeModal(); stopOrder('${orderId}');">⏹ Ngừng thuốc</button>
     </div>
   `;
@@ -1890,7 +1986,8 @@ function onRawHistoryTextareaInput() {
   if (pt) renderHistoryItemsList(pt);
 }
 
-function toggleHistoryItemExpand(idx) {
+function toggleHistoryItemExpand(idx, ev) {
+  if (ev && ev.currentTarget && ev.currentTarget.closest(".hist-item-card")?.dataset.justDragged === "1") return;
   uiState.expandedHistoryIdx = (uiState.expandedHistoryIdx === idx) ? null : idx;
   const pt = getCurrentPatient();
   if (pt) {
@@ -1919,7 +2016,8 @@ function renderHistoryItemsList(pt) {
     const parsed = parseSingleHistoryLine(line);
     const schema = findHistorySchemaForDisease(parsed.name);
     const isExpanded = uiState.expandedHistoryIdx === idx;
-    const fields = (schema && Array.isArray(schema.suggestedFields)) ? schema.suggestedFields : [];
+    const fallbackFields = (typeof DEFAULT_HISTORY_FIELDS !== "undefined") ? DEFAULT_HISTORY_FIELDS : [{ key: "duration", label: "Thời gian", placeholder: "VD: 5 năm" }, { key: "prior_treatment", label: "Điều trị đã làm", placeholder: "VD: Thuốc duy trì, phẫu thuật..." }];
+    const fields = (schema && Array.isArray(schema.suggestedFields) && schema.suggestedFields.length) ? schema.suggestedFields : fallbackFields;
 
     const matchedKeys = new Set();
     const fieldValues = fields.map(f => {
@@ -1947,14 +2045,14 @@ function renderHistoryItemsList(pt) {
       : "";
 
     return `
-      <div class="hist-item-card ${isExpanded ? "is-expanded" : ""}">
-        <div class="hist-item-header" onclick="toggleHistoryItemExpand(${idx})">
+      <div class="hist-item-card ${isExpanded ? "is-expanded" : ""}" data-hist-idx="${idx}">
+        <div class="hist-item-header" onclick="toggleHistoryItemExpand(${idx}, event)">
+          <span class="dx-drag-handle" title="Ấn giữ và kéo để đổi vị trí">☰</span>
           <div style="flex:1; min-width:0;">
             <div class="hist-item-title">${idx + 1}. ${escapeHtml(parsed.name)}</div>
-            ${detailPreview ? `<div class="hist-item-sub">${escapeHtml(detailPreview)}</div>` : `<div class="hist-item-sub">Chạm để bổ sung thông tin chi tiết</div>`}
+            ${detailPreview ? `<div class="hist-item-sub">${escapeHtml(detailPreview)}</div>` : `<div class="hist-item-sub">Chạm để sửa thông tin chi tiết</div>`}
           </div>
           <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;" onclick="event.stopPropagation()">
-            <button type="button" class="btn-xs" onclick="toggleHistoryItemExpand(${idx})">${isExpanded ? "▲ Thu gọn" : "✎ Bổ sung"}</button>
             <button type="button" class="btn-xs btn-danger" onclick="deleteHistoryItem(${idx})" title="Xóa bệnh này">×</button>
           </div>
         </div>
@@ -1968,7 +2066,7 @@ function renderHistoryItemsList(pt) {
             ${fieldValues.length ? `
               <div class="dx-schema-box" style="margin-bottom:8px;">
                 <div class="dx-schema-title">
-                  <span>Các trường thông tin gợi ý (${escapeHtml(schema.label)})</span>
+                  <span>Các trường thông tin (${escapeHtml(schema ? schema.label : parsed.name)})</span>
                 </div>
                 <div class="dx-schema-grid">
                   ${fieldValues.map(({ field, val }, fIdx) => `

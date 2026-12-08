@@ -225,7 +225,7 @@ function renderChecklistToolsListOnly(pt) {
           ${evalBadgeHtml}
         </div>
         <div class="short-tool-right" onclick="event.stopPropagation();">
-          <button type="button" class="btn-xs" onclick="openEditToolModal('${t.id}')" title="Sửa công cụ">✎</button>
+          <button type="button" class="btn-xs" onclick="openEditToolModal('${t.id}')" title="Sửa công cụ">Sửa</button>
           <button type="button" class="btn-xs btn-danger" onclick="deleteToolWithConfirm('${t.id}')" title="Xóa công cụ">×</button>
         </div>
       </div>
@@ -2974,7 +2974,7 @@ function renderRoundSection(pt) {
               ${isBeingEdited ? '<span class="badge badge-warn">Đang sửa</span>' : ''}
             </div>
             <div style="display:flex; align-items:center; gap:6px;" onclick="event.stopPropagation();">
-              <button type="button" class="btn-xs" onclick="loadRoundIntoEntryForm(${rIdx})">✎ Sửa phiếu</button>
+              <button type="button" class="btn-xs" onclick="loadRoundIntoEntryForm(${rIdx})">Sửa phiếu</button>
               <span class="muted" style="font-size:12px; cursor:pointer;" onclick="toggleRoundHistoryExpand(${rIdx})">${isExpanded ? "▲ Thu gọn" : "▼ Xem chi tiết"}</span>
             </div>
           </div>
@@ -3435,9 +3435,12 @@ function addRepoHistoryItem() {
   const label = (document.getElementById("newRepoHistLabel")?.value || "").trim();
   if (!label) return alert("Nhập tên bệnh tiền sử.");
   const rawFields = (document.getElementById("newRepoHistFields")?.value || "").trim();
+  const fallbackFields = (typeof DEFAULT_HISTORY_FIELDS !== "undefined")
+    ? JSON.parse(JSON.stringify(DEFAULT_HISTORY_FIELDS))
+    : [{ key: "duration", label: "Thời gian", placeholder: "VD: 5 năm" }, { key: "prior_treatment", label: "Điều trị đã làm", placeholder: "VD: Thuốc duy trì, phẫu thuật..." }];
   const suggestedFields = rawFields
     ? rawFields.split(",").map((s, i) => ({ key: "hf_" + i, label: s.trim(), placeholder: "" })).filter(f => f.label)
-    : [];
+    : fallbackFields;
 
   pushUndoSnapshot();
   rulePack.historyTagSchemas = rulePack.historyTagSchemas || [];
@@ -4856,6 +4859,71 @@ function deleteSimpleRepoString(kind, idx) {
 /* ==========================================================================
    16. PATIENT ADMISSION, ARCHIVE, DELETE & HANDOVER MODALS
    ========================================================================== */
+function openEditPatientInfoModal() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Sửa thông tin bệnh nhân</strong>
+      <button class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="grid-2">
+      <div><label>Mã hồ sơ</label><input type="text" id="epCode" value="${escapeHtml(pt.code || pt.id || "")}" /></div>
+      <div><label>Buồng / Giường</label><input type="text" id="epRoom" value="${escapeHtml(pt.room_bed || "")}" placeholder="VD: P.405 - G.02" /></div>
+      <div><label>Họ tên / Viết tắt</label><input type="text" id="epName" value="${escapeHtml(pt.display_name || "")}" placeholder="VD: Nguyễn Văn A" /></div>
+      <div><label>Tuổi</label><input type="number" id="epAge" value="${escapeHtml(pt.age ?? "")}" /></div>
+      <div>
+        <label>Giới tính</label>
+        <select id="epSex">
+          <option value="Nam" ${pt.sex === "Nam" ? "selected" : ""}>Nam</option>
+          <option value="Nữ" ${pt.sex === "Nữ" ? "selected" : ""}>Nữ</option>
+        </select>
+      </div>
+      <div>
+        <label>Mức độ theo dõi</label>
+        <select id="epAcuity">
+          <option value="low" ${pt.acuity_level === "low" ? "selected" : ""}>Ổn định</option>
+          <option value="medium" ${pt.acuity_level === "medium" ? "selected" : ""}>Cần lưu ý</option>
+          <option value="high" ${pt.acuity_level === "high" ? "selected" : ""}>Theo dõi sát</option>
+        </select>
+      </div>
+      <div><label>Thời gian nhập viện</label><input type="date" id="epAdmDate" value="${escapeHtml(pt.admission_date || "")}" /></div>
+      <div><label>Dị ứng (phân tách bằng dấu phẩy)</label><input type="text" id="epAllergy" value="${escapeHtml((pt.allergies || []).join(", "))}" placeholder="VD: Penicillin, NSAID" /></div>
+    </div>
+    <div style="margin-top:14px;"><button class="btn-primary" style="width:100%;" onclick="saveEditedPatientInfo()">Lưu thông tin bệnh nhân</button></div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  enhanceAllInputsWithClearAndSuggest(modal);
+}
+
+function saveEditedPatientInfo() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const name = (document.getElementById("epName")?.value || "").trim();
+  if (!name) return alert("Vui lòng nhập họ tên hoặc viết tắt bệnh nhân.");
+
+  const allergyRaw = (document.getElementById("epAllergy")?.value || "").trim();
+  const allergies = allergyRaw ? allergyRaw.split(",").map(s => s.trim()).filter(Boolean) : [];
+
+  pushUndoSnapshot();
+  pt.code = (document.getElementById("epCode")?.value || "").trim() || pt.code || pt.id;
+  pt.room_bed = (document.getElementById("epRoom")?.value || "").trim() || "Chưa xếp buồng";
+  pt.display_name = name;
+  const ageVal = Number(document.getElementById("epAge")?.value);
+  if (!isNaN(ageVal) && ageVal > 0) pt.age = ageVal;
+  pt.sex = document.getElementById("epSex")?.value || pt.sex;
+  pt.acuity_level = document.getElementById("epAcuity")?.value || pt.acuity_level;
+  pt.admission_date = (document.getElementById("epAdmDate")?.value || "").trim() || pt.admission_date;
+  pt.allergies = allergies;
+
+  saveDb(pt.id);
+  closeModal();
+  renderWardList();
+  renderPatientWorkspace();
+  showToast("Đã cập nhật thông tin bệnh nhân");
+}
+
 function openNewPatientModal() {
   const today = new Date().toISOString().slice(0, 10);
   const nextNum = db.patients.length + 1;
@@ -4998,7 +5066,7 @@ function openVitalsModal(editIdx = null) {
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>${isEditing ? "✎ Sửa Sinh hiệu &amp; Cân bằng dịch" : "Cập nhật Sinh hiệu &amp; Cân bằng dịch"} — ${pt.display_name}</strong>
+      <strong>${isEditing ? "Sửa Sinh hiệu &amp; Cân bằng dịch" : "Cập nhật Sinh hiệu &amp; Cân bằng dịch"} — ${pt.display_name}</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <div class="grid-3">

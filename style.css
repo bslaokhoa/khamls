@@ -1377,12 +1377,22 @@
       background: #f8fbff;
       border-color: #93c5fd;
     }
+    .hist-item-card.dx-dragging {
+      opacity: 0.92;
+      transform: scale(1.015);
+      box-shadow: 0 6px 18px rgba(15, 108, 189, 0.22);
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      z-index: 10;
+    }
     .hist-item-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
       cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
     }
     .hist-item-title {
       font-size: 14px;
@@ -1417,16 +1427,17 @@
     .ac-wrap input,
     .ac-wrap textarea {
       scroll-margin-top: 76px;
+      scroll-margin-bottom: 240px;
     }
     .ac-menu.ac-flip-up {
       top: auto !important;
       bottom: calc(100% + 4px) !important;
     }
-    @media (max-width: 899px) {
+    @media (max-width: 1366px), (pointer: coarse) {
       #sec-orders,
       #sec-intake,
       #sec-round {
-        padding-bottom: 220px;
+        padding-bottom: 240px;
       }
     }
 

@@ -1151,7 +1151,7 @@ function openRoundProblemActionModal(idx) {
   if (!modal) return;
   modal.innerHTML = `
     <div class="modal-header">
-      <strong>✎ Sửa / Xóa vấn đề lâm sàng</strong>
+      <strong>Sửa / Xóa vấn đề lâm sàng</strong>
       <button class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <label>Tên vấn đề</label>

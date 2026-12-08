@@ -238,10 +238,16 @@ let uiState = {
   lastPumpCalcText: "",
   repoSubTab: "diagnoses",
   repoSearchQuery: "",
+  medicalRecordEditSection: null,
   activeIntakeDxSchema: null,
   activeRoundDxSchema: null,
   activeHistorySchema: null
 };
+
+const DEFAULT_HISTORY_FIELDS = [
+  { key: "duration", label: "Thời gian", placeholder: "VD: 5 năm / Phát hiện năm 2020" },
+  { key: "prior_treatment", label: "Điều trị đã làm", placeholder: "VD: Thuốc duy trì, phẫu thuật, can thiệp..." }
+];
 
 const MAX_HISTORY = 35;
 let undoStack = [];
@@ -646,12 +652,27 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       el.addEventListener("keydown", (ev) => {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
           if (el.id === "historyQuickDxInput" || el.id === "intakeSingleDxInput") return;
+          if (el.id === "txtPriorTreatments") {
+            setTimeout(() => {
+              saveAllIntakeExamSilently(null, "");
+              const pt = getCurrentPatient();
+              if (pt && typeof renderMedicalRecordViewMode === "function") renderMedicalRecordViewMode(pt);
+              showToast("Đã lưu điều trị");
+            }, 0);
+            return;
+          }
           ev.preventDefault();
-          if (el.id && (el.id.startsWith("intakeDxField_") || el.id.startsWith("histSchemaField_"))) {
+          if (el.id && el.id.startsWith("histSchemaField_")) {
+            confirmHistorySchemaEntry();
+            return;
+          }
+          if (el.id && el.id.startsWith("intakeDxField_")) {
             hideMobileKeyboard(el);
             return;
           }
-          if (el.id && el.id.startsWith("organQuick_")) {
+          if (el.id === "txtQuickPriorTxPick") {
+            commitIntakePriorTxQuickEntry();
+          } else if (el.id && el.id.startsWith("organQuick_")) {
             commitIntakeOrganQuickEntry(el.id.replace("organQuick_", ""));
           } else if (el.id && el.id.startsWith("organNote_")) {
             saveSingleIntakeOrganNote(el.id.replace("organNote_", ""));
@@ -747,7 +768,7 @@ function addCustomSuggestionToRulePack(sugCtx, rawVal) {
   } else if (sugCtx === "history_schema") {
     rulePack.historyTagSchemas = rulePack.historyTagSchemas || [];
     if (!rulePack.historyTagSchemas.some(h => (h.label || "").toLowerCase() === val.toLowerCase())) {
-      rulePack.historyTagSchemas.unshift({ tagId: "HIST_" + Date.now(), label: val, suggestedFields: [] });
+      rulePack.historyTagSchemas.unshift({ tagId: "HIST_" + Date.now(), label: val, suggestedFields: JSON.parse(JSON.stringify(DEFAULT_HISTORY_FIELDS)) });
     }
   } else if (sugCtx === "dx_intake" || sugCtx === "dx_round") {
     rulePack.diagnosisRules = rulePack.diagnosisRules || [];
@@ -949,7 +970,7 @@ function getSuggestionItemsForContext(contextType, filterText) {
       : (DEFAULT_FUNCTIONAL_SUGGESTIONS[contextType] || []);
     list = arr.map(s => ({ label: s, mode: "replace" }));
   } else if (contextType === "prior_tx") {
-    list = ["Đã xử trí tại khoa Cấp cứu trước chuyển khoa", "Đang dùng thuốc hạ áp / ĐTĐ ngoại trú hằng ngày", "Đã dùng lợi tiểu tĩnh mạch trước nhập khoa", "Đã truyền dịch / kháng sinh liều đầu", "Chưa điều trị gì trước nhập viện"].map(s => ({ label: s, mode: "append_textarea", targetTa: "txtPriorTreatments" }));
+    list = ["Đã xử trí tại khoa Cấp cứu trước chuyển khoa", "Đang dùng thuốc hạ áp / ĐTĐ ngoại trú hằng ngày", "Đã dùng lợi tiểu tĩnh mạch trước nhập khoa", "Đã truyền dịch / kháng sinh liều đầu", "Chưa điều trị gì trước nhập viện"].map(s => ({ label: s, mode: "append_textarea_dot", targetTa: "txtPriorTreatments" }));
   } else if (contextType === "history_schema") {
     list = (rulePack.historyTagSchemas || []).map(h => ({
       label: h.label,
@@ -1041,7 +1062,7 @@ function getSuggestionItemsForContext(contextType, filterText) {
   if (!["cc", "history_schema", "dx_intake", "dx_round", "rx_drug", "rx_dose", "rnd_next_labs", "func_appetite", "func_stool", "func_urine", "func_sleep",
         "attr_loc", "attr_rad", "attr_char", "attr_onset", "attr_dur", "attr_agg", "attr_assoc"].includes(contextType)
       && !contextType.startsWith("organ_")) {
-    const defaultMode = contextType === "prior_tx" ? "append_textarea" : (contextType === "rnd_symptom" ? "replace" : "append_comma");
+    const defaultMode = contextType === "prior_tx" ? "append_textarea_dot" : (contextType === "rnd_symptom" ? "replace" : "append_comma");
     const targetTa = contextType === "prior_tx" ? "txtPriorTreatments" : "";
     list = mergeCustomSuggestions(contextType, list, defaultMode, targetTa);
   }
@@ -1145,6 +1166,43 @@ function openFocusAc(inputId, contextType) {
   menu.classList.add("open");
   activeAcMenuEl = menu;
   activeAcInputId = inputId;
+  positionActiveAcMenu();
+  setTimeout(positionActiveAcMenu, 180);
+  setTimeout(positionActiveAcMenu, 380);
+}
+
+function positionActiveAcMenu() {
+  if (!activeAcMenuEl || !activeAcInputId) return;
+  const inp = document.getElementById(activeAcInputId);
+  if (!inp || !activeAcMenuEl.classList.contains("open")) return;
+
+  const vv = window.visualViewport;
+  const vpTop = vv ? vv.offsetTop : 0;
+  const vpHeight = vv ? vv.height : (window.innerHeight || document.documentElement.clientHeight);
+  const vpBottom = vpTop + vpHeight;
+
+  const rect = inp.getBoundingClientRect();
+  const topBarrier = Math.max(vpTop + 54, 54);
+  const spaceBelow = vpBottom - rect.bottom - 10;
+  const spaceAbove = rect.top - topBarrier - 10;
+
+  const flipUp = spaceBelow < 185 && spaceAbove > spaceBelow;
+  activeAcMenuEl.classList.toggle("ac-flip-up", flipUp);
+
+  const availSpace = flipUp ? spaceAbove : spaceBelow;
+  const listMaxH = Math.max(115, Math.min(220, Math.floor(availSpace - 36)));
+  const scrollList = activeAcMenuEl.querySelector(".ac-scroll-list");
+  if (scrollList) {
+    scrollList.style.maxHeight = `${listMaxH}px`;
+  }
+}
+
+if (typeof window !== "undefined") {
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => positionActiveAcMenu(), { passive: true });
+    window.visualViewport.addEventListener("scroll", () => positionActiveAcMenu(), { passive: true });
+  }
+  window.addEventListener("resize", () => positionActiveAcMenu(), { passive: true });
 }
 
 function triggerAutoSaveAfterSuggestionPick(inp) {
@@ -1164,6 +1222,9 @@ function triggerAutoSaveAfterSuggestionPick(inp) {
     } else if (inp.id === "txtQuickPriorTxPick") {
       inp.value = "";
       saveAllIntakeExamSilently(null, "");
+      const pt = getCurrentPatient();
+      if (pt && typeof renderMedicalRecordViewMode === "function") renderMedicalRecordViewMode(pt);
+      showToast("Đã thêm & lưu điều trị");
     } else {
       saveAllIntakeExamSilently(inp, sugCtx);
     }
@@ -1327,33 +1388,76 @@ function collectDynamicSchemaSummary(schemaItem, fieldPrefix) {
   return parts.join(", ");
 }
 
-function renderHistoryDynamicFieldsBox(schemaItem) {
+function commitIntakePriorTxQuickEntry() {
+  const inp = document.getElementById("txtQuickPriorTxPick");
+  const ta = document.getElementById("txtPriorTreatments");
+  const pt = getCurrentPatient();
+  if (!inp || !ta || !pt) return;
+  const val = (inp.value || "").trim();
+  if (val) {
+    const cur = (ta.value || "").trim();
+    ta.value = cur ? `${cur}\n${val}` : val;
+    inp.value = "";
+  }
+  closeAllFocusAc();
+  pushUndoSnapshot();
+  pt.prior_treatments_text = ta.value.trim();
+  saveDb(pt.id);
+  if (typeof renderMedicalRecordViewMode === "function") renderMedicalRecordViewMode(pt);
+  hideMobileKeyboard(inp);
+  if (val) showToast("Đã thêm & lưu điều trị");
+}
+
+function onHistoryQuickInputChanged() {
+  const inp = document.getElementById("historyQuickDxInput");
+  if (!inp) return;
+  openFocusAc("historyQuickDxInput", "history_schema");
+  const raw = inp.value.trim();
+  const matched = findMatchingSchemaByLabel(rulePack.historyTagSchemas, raw);
+  uiState.activeHistorySchema = matched;
+  renderHistoryDynamicFieldsBox(matched, matched ? "" : raw);
+}
+
+function renderHistoryDynamicFieldsBox(schemaItem, customLabel = "") {
   const box = document.getElementById("historyDynamicFieldsBox");
   if (!box) return;
-  if (!schemaItem) {
+  const titleLabel = schemaItem ? schemaItem.label : (customLabel || "").trim();
+  if (!titleLabel) {
     box.innerHTML = "";
     return;
   }
-  const fields = Array.isArray(schemaItem.suggestedFields) ? schemaItem.suggestedFields : [];
+  const fields = (schemaItem && Array.isArray(schemaItem.suggestedFields) && schemaItem.suggestedFields.length)
+    ? schemaItem.suggestedFields
+    : DEFAULT_HISTORY_FIELDS;
+
+  const prevValues = {};
+  fields.forEach((f, idx) => {
+    const oldEl = document.getElementById(`histSchemaField_${idx}`);
+    if (oldEl && (oldEl.dataset.fieldLabel || "") === (f.label || "")) {
+      prevValues[idx] = oldEl.value;
+    }
+  });
+
   box.innerHTML = `
     <div class="dx-schema-box">
       <div class="dx-schema-title">
-        <span>Chi tiết tiền sử: ${schemaItem.label}</span>
+        <span>Chi tiết tiền sử: ${escapeHtml(titleLabel)}</span>
         <div style="display:flex; gap:5px;">
           <button type="button" class="btn-xs btn-primary" onclick="confirmHistorySchemaEntry()">+ Chèn xuống dòng Tiền sử</button>
           <button type="button" class="btn-xs" onclick="clearHistorySchemaEntry()">Hủy</button>
         </div>
       </div>
-      ${fields.length ? `
-        <div class="dx-schema-grid">
-          ${fields.map((f, idx) => `
-            <div>
-              <label>${f.label}</label>
-              <input type="text" id="histSchemaField_${idx}" placeholder="${(f.placeholder || "").replace(/"/g, "&quot;")}" />
-            </div>
-          `).join("")}
-        </div>
-      ` : `<div class="muted">Bệnh nền này chưa cấu hình trường phụ. Bấm <b>+ Chèn xuống dòng Tiền sử</b> để thêm.</div>`}
+      <div class="dx-schema-grid">
+        ${fields.map((f, idx) => `
+          <div>
+            <label>${escapeHtml(f.label)}</label>
+            <input type="text" id="histSchemaField_${idx}" data-field-label="${escapeHtml(f.label)}"
+              value="${escapeHtml(prevValues[idx] || "")}"
+              placeholder="${escapeHtml(f.placeholder || ("Nhập " + f.label.toLowerCase() + "..."))}"
+              onkeydown="if(event.key==='Enter'){event.preventDefault(); confirmHistorySchemaEntry();}" />
+          </div>
+        `).join("")}
+      </div>
     </div>
   `;
   enhanceAllInputsWithClearAndSuggest(box);
@@ -1365,7 +1469,10 @@ function confirmHistorySchemaEntry() {
   const baseLabel = schema ? schema.label : (quickInp?.value || "").trim();
   if (!baseLabel) return;
 
-  const detailStr = schema ? collectDynamicSchemaSummary(schema, "histSchemaField") : "";
+  const activeFields = (schema && Array.isArray(schema.suggestedFields) && schema.suggestedFields.length)
+    ? schema.suggestedFields
+    : DEFAULT_HISTORY_FIELDS;
+  const detailStr = collectDynamicSchemaSummary({ suggestedFields: activeFields }, "histSchemaField");
   const fullEntry = detailStr ? `- ${baseLabel} (${detailStr})` : `- ${baseLabel}`;
 
   const ta = document.getElementById("txtOtherHistory");
@@ -1377,7 +1484,8 @@ function confirmHistorySchemaEntry() {
       pushUndoSnapshot();
       pt.other_history_text = ta.value.trim();
       saveDb(pt.id);
-      renderMedicalRecordViewMode(pt);
+      if (typeof renderHistoryItemsList === "function") renderHistoryItemsList(pt);
+      if (typeof renderMedicalRecordViewMode === "function") renderMedicalRecordViewMode(pt);
       showToast("Đã thêm & lưu tiền sử");
     }
   }
@@ -1835,6 +1943,7 @@ function renderWardList() {
 function selectPatient(id) {
   uiState.selectedPatientId = id;
   uiState.editingRoundIdx = null;
+  uiState.medicalRecordEditSection = null;
   document.getElementById("appShell").classList.add("detail-open");
   renderWardList();
   renderPatientWorkspace();
