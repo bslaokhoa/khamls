@@ -1638,6 +1638,26 @@ function getLatestLabMap(pt) {
   return map;
 }
 
+const EXTRA_LAB_RANGES = {
+  BIL_D: [0, 5.1],
+  NEU_PCT: [40, 74],
+  NEU_ABS: [1.8, 7.7],
+  LYM_PCT: [19, 48],
+  LYM_ABS: [1.0, 4.8],
+  MONO_PCT: [2, 10],
+  EOS_PCT: [0, 7],
+  BASO_PCT: [0, 2],
+  HCT: [35, 50],
+  MCV: [80, 100],
+  MCH: [27, 33],
+  MCHC: [320, 360],
+  RDW: [11.5, 14.5],
+  RBC: [3.8, 5.8],
+  URINE_PRO: [0, 0.14],
+  URINE_LEU: [0, 15],
+  URINE_URO: [0, 17]
+};
+
 function isLabAbnormal(item) {
   if (!item) return false;
   if (item.isAbnormal === true) return true;
@@ -1645,12 +1665,23 @@ function isLabAbnormal(item) {
   if (flag === "H" || flag === "L" || flag === "HH" || flag === "LL" || flag === "ABNORMAL" || flag === "+") {
     return true;
   }
+  const code = String(item.code || "").toUpperCase();
+  const valStr = String(item.value || "").trim();
+  const valLower = valStr.toLowerCase();
+  if (code.startsWith("URINE_") && /dương tính|positive|nhiều|large|moderate|vết|trace/i.test(valLower)) {
+    return true;
+  }
+  const num = parseFloat(valStr.replace(",", "."));
   const meta = (rulePack.labCatalog || []).find(c => c.code === item.code);
-  if (!meta || !meta.isNumeric) return false;
-  const num = parseFloat(String(item.value).replace(",", "."));
-  if (isNaN(num)) return false;
-  if (meta.low !== undefined && num < meta.low) return true;
-  if (meta.high !== undefined && num > meta.high) return true;
+  if (meta && meta.isNumeric && !isNaN(num)) {
+    if (meta.low !== undefined && num < meta.low) return true;
+    if (meta.high !== undefined && num > meta.high) return true;
+    return false;
+  }
+  const extra = EXTRA_LAB_RANGES[code];
+  if (extra && !isNaN(num)) {
+    return num < extra[0] || num > extra[1];
+  }
   return false;
 }
 

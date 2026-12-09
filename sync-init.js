@@ -1913,15 +1913,36 @@ function getNormalizedLabGroup(item) {
     ? rulePack.labCatalog.find(c => c.code === item.code)
     : null;
   if (isCbcLabItem(item, meta)) return "Công thức máu";
+
   const rawGrp = String((meta && meta.group) || item.group || "").trim();
+  const grpLower = rawGrp.toLowerCase();
   const name = String(item.name || "").toLowerCase();
   const code = String(item.code || "").toUpperCase();
-  if (name.includes("niệu") || rawGrp.toLowerCase().includes("nước tiểu")) return "Nước tiểu";
-  if (rawGrp) return rawGrp;
-  if (["PH", "PCO2", "PO2", "HCO3", "LACTATE"].includes(code)) return "Khí máu - Hồi sức";
-  if (["ECG", "CXR", "ECHO"].includes(code) || name.includes("siêu âm") || name.includes("x-quang") || name.includes("điện tâm đồ")) {
+
+  if (name.includes("niệu") || grpLower.includes("nước tiểu") || code.startsWith("URINE_")) {
+    return "Nước tiểu";
+  }
+  if (
+    grpLower.includes("gan") || grpLower.includes("mật") ||
+    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB"].includes(code) ||
+    name.includes("bilirubin") || name.includes("albumin")
+  ) {
+    return "Chức năng gan - Mật";
+  }
+  if (
+    grpLower.includes("hồi sức") || grpLower.includes("khí máu") ||
+    ["PH", "PCO2", "PO2", "HCO3", "LACTATE"].includes(code)
+  ) {
+    return "Khí máu - Hồi sức";
+  }
+  if (
+    grpLower.includes("hình ảnh") || grpLower.includes("thăm dò") ||
+    ["ECG", "CXR", "ECHO", "US_ABD"].includes(code) ||
+    name.includes("siêu âm") || name.includes("x-quang") || name.includes("điện tâm đồ") || name.includes("ct ")
+  ) {
     return "Chẩn đoán hình ảnh & TDCN";
   }
+  if (rawGrp) return rawGrp;
   return "CLS khác";
 }
 
@@ -2083,11 +2104,10 @@ function renderLabsByDateList(pt, selectedDate = "all") {
 
   const preferredOrder = [
     "Công thức máu",
+    "Chức năng gan - Mật",
     "Chức năng thận",
     "Sinh hóa - Điện giải",
     "Viêm - Nhiễm trùng",
-    "Men gan",
-    "Gan mật",
     "Tim mạch",
     "Đông máu",
     "Chuyển hóa",

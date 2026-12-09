@@ -1466,6 +1466,31 @@ function addLabEntry(closeAfter = true) {
 
 let _pendingLabImportItems = [];
 
+function deleteAllLabsForCurrentPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const count = Array.isArray(pt.lab_results) ? pt.lab_results.length : 0;
+  if (!count) return showToast("Bệnh nhân hiện chưa có kết quả CLS nào", "warn");
+  askConfirm(
+    "Xóa toàn bộ kết quả CLS",
+    `Xóa tất cả ${count} kết quả cận lâm sàng của bệnh nhân ${pt.display_name || ""}?`,
+    () => {
+      pushUndoSnapshot();
+      pt.lab_results = [];
+      if (uiState.selectedBatchLabCodes) uiState.selectedBatchLabCodes.clear();
+      if (uiState.expandedLabGroups) uiState.expandedLabGroups.clear();
+      saveDb(pt.id);
+      renderLabsSection(pt);
+      if (uiState.activeSection === "round" && typeof renderRoundTodayLabsPreview === "function") {
+        renderRoundTodayLabsPreview(pt);
+      }
+      enhanceAllInputsWithClearAndSuggest();
+      showToast("Đã xóa toàn bộ kết quả CLS");
+    },
+    true
+  );
+}
+
 function openImportLabsJsonModal() {
   const pt = getCurrentPatient();
   if (!pt) return showToast("Vui lòng chọn bệnh nhân trước", "warn");
