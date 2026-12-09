@@ -1586,6 +1586,8 @@ function previewImportLabsJson() {
       const time = String(x.time || "08:00").slice(0, 5);
       const value = String(x.value).trim();
       const dupKey = `${code}|${date}|${value}`;
+      const lowNum = (x.low !== undefined && x.low !== null && x.low !== "" && Number.isFinite(Number(x.low))) ? Number(x.low) : undefined;
+      const highNum = (x.high !== undefined && x.high !== null && x.high !== "" && Number.isFinite(Number(x.high))) ? Number(x.high) : undefined;
       return {
         code,
         name: String(x.name || (meta && meta.name) || code).trim(),
@@ -1594,6 +1596,11 @@ function previewImportLabsJson() {
         date,
         time,
         group: String(x.group || (meta && meta.group) || "CLS nhập nhanh").trim(),
+        low: lowNum,
+        high: highNum,
+        ref: x.ref !== undefined && x.ref !== null ? String(x.ref).trim() : "",
+        flag: x.flag !== undefined && x.flag !== null ? String(x.flag).trim() : "",
+        isAbnormal: x.isAbnormal === true,
         isDup: existingKeys.has(dupKey)
       };
     });
@@ -1646,18 +1653,25 @@ function confirmImportLabsJson() {
   const baseTs = Date.now();
 
   chosen.forEach((it, idx) => {
-    if (!rulePack.labCatalog.some(c => c.code === it.code)) {
+    const existingCat = rulePack.labCatalog.find(c => c.code === it.code);
+    if (!existingCat) {
       const numVal = Number(String(it.value).replace(",", "."));
-      rulePack.labCatalog.push({
+      const newCat = {
         code: it.code,
         name: it.name,
         unit: it.unit,
         group: it.group || "CLS nhập nhanh",
         isNumeric: Number.isFinite(numVal)
-      });
+      };
+      if (it.low !== undefined) newCat.low = it.low;
+      if (it.high !== undefined) newCat.high = it.high;
+      rulePack.labCatalog.push(newCat);
       addedCatalog = true;
+    } else {
+      if (existingCat.low === undefined && it.low !== undefined) { existingCat.low = it.low; addedCatalog = true; }
+      if (existingCat.high === undefined && it.high !== undefined) { existingCat.high = it.high; addedCatalog = true; }
     }
-    pt.lab_results.unshift({
+    const labEntry = {
       id: "LAB-" + baseTs + "-" + idx,
       code: it.code,
       name: it.name,
@@ -1665,7 +1679,14 @@ function confirmImportLabsJson() {
       unit: it.unit,
       date: it.date,
       time: it.time
-    });
+    };
+    if (it.group) labEntry.group = it.group;
+    if (it.low !== undefined) labEntry.low = it.low;
+    if (it.high !== undefined) labEntry.high = it.high;
+    if (it.ref) labEntry.ref = it.ref;
+    if (it.flag) labEntry.flag = it.flag;
+    if (it.isAbnormal) labEntry.isAbnormal = true;
+    pt.lab_results.unshift(labEntry);
     if (uiState.selectedBatchLabCodes) uiState.selectedBatchLabCodes.add(it.code);
   });
 

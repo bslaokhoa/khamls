@@ -1624,6 +1624,7 @@
     }
     .cbc-cell.abnormal .cbc-cell-val { color: var(--danger); }
     .cbc-cell-unit { font-size: 11px; font-weight: 500; color: var(--muted); }
+    .cbc-cell-ref { font-size: 10.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .lab-clean-list {
       border: 1px solid #e2e8f0;

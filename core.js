@@ -1639,24 +1639,50 @@ function getLatestLabMap(pt) {
 }
 
 const EXTRA_LAB_RANGES = {
-  BIL_D: [0, 5.1],
-  NEU_PCT: [40, 74],
-  NEU_ABS: [1.8, 7.7],
-  LYM_PCT: [19, 48],
-  LYM_ABS: [1.0, 4.8],
-  MONO_PCT: [2, 10],
-  EOS_PCT: [0, 7],
+  BIL_D: [0, 5],
+  GGT: [0, 40],
+  NH3: [16, 60],
+  NEU_PCT: [45, 75],
+  NEU_ABS: [1.8, 7.5],
+  LYM_PCT: [20, 35],
+  LYM_ABS: [0.8, 3.5],
+  MONO_PCT: [4, 10],
+  MONO_ABS: [0.16, 1.0],
+  EOS_PCT: [1, 8],
+  EOS_ABS: [0.01, 0.8],
   BASO_PCT: [0, 2],
+  BASO_ABS: [0, 0.2],
+  IG_PCT: [0.16, 0.61],
+  NRBC_PCT: [0, 2.0],
+  NRBC_ABS: [0, 2.0],
   HCT: [35, 50],
-  MCV: [80, 100],
-  MCH: [27, 33],
-  MCHC: [320, 360],
-  RDW: [11.5, 14.5],
-  RBC: [3.8, 5.8],
-  URINE_PRO: [0, 0.14],
-  URINE_LEU: [0, 15],
+  MCV: [78, 100],
+  MCH: [26.7, 30.7],
+  MCHC: [320, 350],
+  RDW: [12, 20],
+  RBC: [3.8, 5.5],
+  MPV: [7, 12],
+  NA_URINE: [160, 250],
+  K_URINE: [26, 123],
+  CL_URINE: [200, 270],
+  CA_URINE: [2.5, 7.5],
+  URINE_SG: [1.01, 1.025],
+  URINE_PH: [4.8, 7.5],
+  URINE_PRO: [0, 0.1],
+  URINE_LEU: [0, 10],
   URINE_URO: [0, 17]
 };
+
+function getEffectiveExtraRange(code, item) {
+  if (code === "HCT") {
+    const unitLower = String((item && item.unit) || "").toLowerCase();
+    const num = parseFloat(String((item && item.value) || "").replace(",", "."));
+    if (unitLower.includes("l/l") || (!isNaN(num) && num > 0 && num <= 1.2)) {
+      return [0.35, 0.53];
+    }
+  }
+  return EXTRA_LAB_RANGES[code] || null;
+}
 
 function isLabAbnormal(item) {
   if (!item) return false;
@@ -1672,13 +1698,22 @@ function isLabAbnormal(item) {
     return true;
   }
   const num = parseFloat(valStr.replace(",", "."));
+  if (!isNaN(num)) {
+    const hasItemLow = item.low !== undefined && item.low !== null && item.low !== "" && !isNaN(Number(item.low));
+    const hasItemHigh = item.high !== undefined && item.high !== null && item.high !== "" && !isNaN(Number(item.high));
+    if (hasItemLow || hasItemHigh) {
+      if (hasItemLow && num < Number(item.low)) return true;
+      if (hasItemHigh && num > Number(item.high)) return true;
+      return false;
+    }
+  }
   const meta = (rulePack.labCatalog || []).find(c => c.code === item.code);
   if (meta && meta.isNumeric && !isNaN(num)) {
     if (meta.low !== undefined && num < meta.low) return true;
     if (meta.high !== undefined && num > meta.high) return true;
     return false;
   }
-  const extra = EXTRA_LAB_RANGES[code];
+  const extra = getEffectiveExtraRange(code, item);
   if (extra && !isNaN(num)) {
     return num < extra[0] || num > extra[1];
   }

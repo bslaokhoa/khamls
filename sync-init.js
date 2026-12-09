@@ -1892,7 +1892,7 @@ function openAddCustomLabModal() {
 // ----------------------------------------------------------------------------
 // 8. Hiển thị tab CLS hiện đại: nút nhóm, bảng Công thức máu 3 dòng & dòng kết quả gọn
 // ----------------------------------------------------------------------------
-const CBC_WBC_CODES = ["WBC", "NEU", "NEU_PCT", "NEU_ABS", "NEUPCT", "NEU#", "NEU%", "LYM", "LYM_PCT", "LYM_ABS", "LYMPCT", "LYM#", "LYM%", "MONO", "MONO_PCT", "MONO_ABS", "EOS", "EOS_PCT", "EOS_ABS", "BASO", "BASO_PCT", "BASO_ABS", "NRBC", "NRBC_PCT", "NRBC_ABS"];
+const CBC_WBC_CODES = ["WBC", "NEU", "NEU_PCT", "NEU_ABS", "NEUPCT", "NEU#", "NEU%", "LYM", "LYM_PCT", "LYM_ABS", "LYMPCT", "LYM#", "LYM%", "MONO", "MONO_PCT", "MONO_ABS", "EOS", "EOS_PCT", "EOS_ABS", "BASO", "BASO_PCT", "BASO_ABS", "IG", "IG_PCT", "NRBC", "NRBC_PCT", "NRBC_ABS"];
 const CBC_RBC_CODES = ["RBC", "HGB", "HB", "HCT", "MCV", "MCH", "MCHC", "RDW", "RDW_CV", "RDW_SD"];
 const CBC_PLT_CODES = ["PLT", "MPV", "PDW", "PCT_PLT"];
 const CBC_CODES_ORDER = [...CBC_WBC_CODES, ...CBC_RBC_CODES, ...CBC_PLT_CODES];
@@ -1904,7 +1904,7 @@ function isCbcLabItem(item, meta) {
   if (name.includes("niệu") || grp.includes("nước tiểu")) return false;
   if (grp.includes("huyết học") || grp.includes("công thức máu") || grp === "ctm") return true;
   if (CBC_CODES_ORDER.includes(code)) return true;
-  return /^(wbc|neu|lym|mono|eos|baso|nrbc|rbc|hgb|hct|mcv|mch|mchc|rdw|plt|mpv|pdw)/i.test(code) ||
+  return /^(wbc|neu|lym|mono|eos|baso|ig|nrbc|rbc|hgb|hct|mcv|mch|mchc|rdw|plt|mpv|pdw)\b/i.test(code) ||
     name.includes("bạch cầu") || name.includes("hemoglobin") || name.includes("hematocrit") || name.includes("tiểu cầu") || name.includes("hồng cầu");
 }
 
@@ -1924,8 +1924,8 @@ function getNormalizedLabGroup(item) {
   }
   if (
     grpLower.includes("gan") || grpLower.includes("mật") ||
-    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB"].includes(code) ||
-    name.includes("bilirubin") || name.includes("albumin")
+    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB", "NH3"].includes(code) ||
+    name.includes("bilirubin") || name.includes("albumin") || name.includes("amoniac")
   ) {
     return "Chức năng gan - Mật";
   }
@@ -1974,21 +1974,49 @@ function setAllLabGroupsExpanded(expandAll, groupKeysJson) {
   if (pt) renderLabsByDateList(pt, dateVal);
 }
 
+function formatLabRefText(low, high, rawRef) {
+  if (rawRef && String(rawRef).trim()) return String(rawRef).trim();
+  const hasLow = low !== undefined && low !== null && low !== "" && !isNaN(Number(low));
+  const hasHigh = high !== undefined && high !== null && high !== "" && !isNaN(Number(high));
+  if (hasLow && hasHigh) {
+    const l = Number(low);
+    const h = Number(high);
+    if (h >= 9000) return `> ${l}`;
+    if (l === 0) return `< ${h}`;
+    return `${l}–${h}`;
+  }
+  if (hasHigh) return `< ${Number(high)}`;
+  if (hasLow) return `> ${Number(low)}`;
+  return "";
+}
+
 function getLabDirectionTag(item) {
+  const code = String((item && item.code) || "").toUpperCase();
   const meta = (typeof rulePack !== "undefined" && rulePack.labCatalog)
     ? rulePack.labCatalog.find(c => c.code === item.code)
     : null;
+  const extra = (typeof getEffectiveExtraRange === "function")
+    ? getEffectiveExtraRange(code, item)
+    : (typeof EXTRA_LAB_RANGES !== "undefined" ? EXTRA_LAB_RANGES[code] : null);
+
+  const low = (item && item.low !== undefined && item.low !== null && item.low !== "") ? Number(item.low)
+    : (meta && meta.low !== undefined ? meta.low : (extra ? extra[0] : undefined));
+  const high = (item && item.high !== undefined && item.high !== null && item.high !== "") ? Number(item.high)
+    : (meta && meta.high !== undefined ? meta.high : (extra ? extra[1] : undefined));
+
   const abn = typeof isLabAbnormal === "function" && isLabAbnormal(item);
   let dir = "";
-  if (abn && meta && meta.isNumeric) {
-    const num = parseFloat(String(item.value).replace(",", "."));
+  const flag = String((item && item.flag) || "").trim().toUpperCase();
+  if (flag === "H" || flag === "HH") dir = "↑";
+  else if (flag === "L" || flag === "LL") dir = "↓";
+  if (!dir && abn) {
+    const num = parseFloat(String((item && item.value) || "").replace(",", "."));
     if (!isNaN(num)) {
-      if (meta.high !== undefined && num > meta.high) dir = "↑";
-      else if (meta.low !== undefined && num < meta.low) dir = "↓";
+      if (high !== undefined && !isNaN(high) && num > high) dir = "↑";
+      else if (low !== undefined && !isNaN(low) && num < low) dir = "↓";
     }
   }
-  const refTxt = (meta && meta.isNumeric && meta.low !== undefined && meta.high !== undefined && meta.high < 900)
-    ? `${meta.low}–${meta.high}` : "";
+  const refTxt = formatLabRefText(low, high, item && item.ref);
   return { abn, dir: dir || (abn ? "!" : ""), refTxt };
 }
 
@@ -1998,7 +2026,7 @@ function renderCbcLineageGrid(title, items) {
     <div class="cbc-lineage-label">${title}</div>
     <div class="cbc-grid">
       ${items.map(item => {
-        const { abn, dir } = getLabDirectionTag(item);
+        const { abn, dir, refTxt } = getLabDirectionTag(item);
         const unitTxt = item.unit && item.unit !== "mô tả" ? ` <span class="cbc-cell-unit">${escapeHtml(item.unit)}</span>` : "";
         return `
           <div class="cbc-cell ${abn ? "abnormal" : ""}"
@@ -2011,6 +2039,7 @@ function renderCbcLineageGrid(title, items) {
               ${abn ? `<span style="color:var(--danger); font-weight:800;">${dir}</span>` : ""}
             </div>
             <div class="cbc-cell-val">${escapeHtml(item.value)}${unitTxt}</div>
+            ${refTxt ? `<div class="cbc-cell-ref">BT: ${escapeHtml(refTxt)}</div>` : ""}
           </div>
         `;
       }).join("")}
