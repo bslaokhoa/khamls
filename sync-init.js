@@ -95,17 +95,38 @@ function showToast(message, type = "info") {
   }, 3000);
 }
 
-// Làm mới ID Token tự động khi sắp hết hạn (mỗi 55 phút)
-async function ensureValidIdToken() {
+function getJwtExpMs(token) {
+  try {
+    if (!token || !token.includes(".")) return 0;
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload && payload.exp ? Number(payload.exp) * 1000 : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+// Làm mới ID Token tự động khi hết hạn hoặc khi bị 401
+async function ensureValidIdToken(forceRefresh = false) {
   const s = getAuthSession();
   if (!s || !s.idToken) return null;
 
   const now = Date.now();
-  if (s.expiresAt && now < s.expiresAt - 120000) {
+  const jwtExp = getJwtExpMs(s.idToken);
+  const effectiveExp = jwtExp || Number(s.expiresAt || 0);
+  const isExpiredOrNear = !effectiveExp || now >= effectiveExp - 120000;
+
+  if (!forceRefresh && !isExpiredOrNear) {
     return s.idToken;
   }
 
-  if (!s.refreshToken) return s.idToken;
+  if (!s.refreshToken) {
+    if (jwtExp && now >= jwtExp) {
+      saveAuthSession(null);
+      return null;
+    }
+    return forceRefresh ? null : s.idToken;
+  }
+
   const apiKey = getActiveApiKey();
   if (!apiKey) return s.idToken;
 
@@ -115,19 +136,27 @@ async function ensureValidIdToken() {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refreshToken)}`
     });
-    if (!res.ok) return s.idToken;
+    if (!res.ok) {
+      // Refresh token hết hạn hoặc bị thu hồi -> xóa phiên cũ để yêu cầu đăng nhập lại thay vì lặp 401
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        saveAuthSession(null);
+        return null;
+      }
+      return (jwtExp && now >= jwtExp) ? null : s.idToken;
+    }
     const data = await res.json();
+    const newJwtExp = getJwtExpMs(data.id_token);
     const updated = {
       ...s,
       idToken: data.id_token,
       refreshToken: data.refresh_token || s.refreshToken,
       localId: data.user_id || s.localId,
-      expiresAt: Date.now() + (Number(data.expires_in || 3600) * 1000)
+      expiresAt: newJwtExp || (Date.now() + (Number(data.expires_in || 3600) * 1000))
     };
     saveAuthSession(updated);
     return updated.idToken;
   } catch (e) {
-    return s.idToken;
+    return (jwtExp && now >= jwtExp) ? null : s.idToken;
   }
 }
 
@@ -167,7 +196,7 @@ async function loginWithGooglePopup() {
     handleSwitchAccountCleanup(user.uid);
     saveAuthSession({
       idToken,
-      refreshToken: user.refreshToken || "",
+      refreshToken: user.refreshToken || user.stsTokenManager?.refreshToken || "",
       localId: user.uid,
       email: user.email,
       displayName: user.displayName || "Admin",
@@ -615,9 +644,13 @@ let syncAllQueued = false;
 
 // Hàm đồng bộ tổng hợp 2 chiều
 async function syncAllNow(options = {}) {
-  const idToken = await ensureValidIdToken();
+  let idToken = await ensureValidIdToken();
   if (!idToken) {
-    if (!options.silent) openAuthModal();
+    setSyncStatus("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "error");
+    if (!options.silent) {
+      showAuthError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+      openAuthModal();
+    }
     return;
   }
   if (!navigator.onLine) {
@@ -648,8 +681,24 @@ async function syncAllNow(options = {}) {
       } catch (_) {}
     }
 
-    // 1. Kéo danh sách bệnh nhân từ Cloud về theo đúng phân quyền
-    const cloudPatients = (await pullPatientsFromCloud(wardId, idToken)).filter(
+    // 1. Kéo danh sách bệnh nhân từ Cloud về theo đúng phân quyền (tự làm mới token 1 lần nếu gặp 401)
+    let rawCloudPatients;
+    try {
+      rawCloudPatients = await pullPatientsFromCloud(wardId, idToken);
+    } catch (pullErr) {
+      if (String(pullErr?.message || "").includes("HTTP 401")) {
+        const refreshed = await ensureValidIdToken(true);
+        if (!refreshed) {
+          saveAuthSession(null);
+          throw new Error("Phiên đăng nhập đã hết hạn (401). Vui lòng đăng nhập lại.");
+        }
+        idToken = refreshed;
+        rawCloudPatients = await pullPatientsFromCloud(wardId, idToken);
+      } else {
+        throw pullErr;
+      }
+    }
+    const cloudPatients = rawCloudPatients.filter(
       cp => !deletedMap[String(cp.id)]
     );
     const cloudMap = new Map(cloudPatients.map(p => [String(p.id), p]));

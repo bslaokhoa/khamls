@@ -1427,6 +1427,197 @@ function addLabEntry(closeAfter = true) {
   }
 }
 
+
+let _pendingLabImportItems = [];
+
+function openImportLabsJsonModal() {
+  const pt = getCurrentPatient();
+  if (!pt) return showToast("Vui lòng chọn bệnh nhân trước", "warn");
+  _pendingLabImportItems = [];
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>⬆ Nạp nhanh kết quả CLS từ JSON — ${escapeHtml(pt.display_name || "")}</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <p class="muted" style="font-size:13px; margin:0 0 8px;">
+      Dán đoạn JSON kết quả CLS (xuất từ Skill đọc PDF/ảnh) hoặc chọn file <code>.json</code>. Dữ liệu sẽ được gộp thêm vào bệnh nhân hiện tại, không ghi đè bệnh án.
+    </p>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+      <input type="file" id="importLabsJsonFile" accept=".json,application/json" onchange="handleImportLabsJsonFile(event)" style="flex:1; min-width:200px;" />
+      <button type="button" class="btn-sm" onclick="previewImportLabsJson()">Kiểm tra JSON</button>
+    </div>
+    <textarea id="importLabsJsonText" style="min-height:130px; font-family:monospace; font-size:12px;"
+      placeholder='{"type":"khamls_labs","lab_results":[{"code":"CR","name":"Creatinin máu","value":"110","unit":"µmol/L","date":"2026-12-09","time":"08:00"}]}'
+      oninput="previewImportLabsJson()"></textarea>
+    <div id="importLabsPreviewBox" style="margin-top:10px; max-height:240px; overflow:auto;"></div>
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <button type="button" id="btnConfirmImportLabs" class="btn-primary" style="flex:1;" onclick="confirmImportLabsJson()" disabled>Nạp vào CLS</button>
+      <button type="button" class="btn-sm" onclick="closeModal()">Hủy</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function handleImportLabsJsonFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const ta = document.getElementById("importLabsJsonText");
+    if (ta) ta.value = String(reader.result || "");
+    previewImportLabsJson();
+  };
+  reader.readAsText(file);
+}
+
+function previewImportLabsJson() {
+  const pt = getCurrentPatient();
+  const ta = document.getElementById("importLabsJsonText");
+  const box = document.getElementById("importLabsPreviewBox");
+  const btn = document.getElementById("btnConfirmImportLabs");
+  if (!pt || !ta || !box || !btn) return;
+
+  const raw = ta.value.trim();
+  if (!raw) {
+    _pendingLabImportItems = [];
+    box.innerHTML = "";
+    btn.disabled = true;
+    btn.textContent = "Nạp vào CLS";
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    _pendingLabImportItems = [];
+    box.innerHTML = `<div class="alert-box alert-danger" style="margin:0;">JSON chưa hợp lệ: ${escapeHtml(e.message)}</div>`;
+    btn.disabled = true;
+    btn.textContent = "Nạp vào CLS";
+    return;
+  }
+
+  const arr = Array.isArray(parsed)
+    ? parsed
+    : (Array.isArray(parsed?.lab_results) ? parsed.lab_results : (Array.isArray(parsed?.labs) ? parsed.labs : null));
+
+  if (!arr || !arr.length) {
+    _pendingLabImportItems = [];
+    box.innerHTML = `<div class="alert-box alert-warn" style="margin:0;">Không tìm thấy mảng <code>lab_results</code> hợp lệ trong JSON.</div>`;
+    btn.disabled = true;
+    btn.textContent = "Nạp vào CLS";
+    return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const existingKeys = new Set(
+    (pt.lab_results || []).map(r => `${String(r.code || "").toUpperCase()}|${r.date || ""}|${String(r.value || "").trim()}`)
+  );
+
+  _pendingLabImportItems = arr
+    .filter(x => x && (x.code || x.name) && x.value !== undefined && String(x.value).trim() !== "")
+    .map((x, i) => {
+      const code = String(x.code || x.name || ("LAB_" + i)).trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+      const meta = (rulePack.labCatalog || []).find(c => c.code === code);
+      const date = String(x.date || today).slice(0, 10);
+      const time = String(x.time || "08:00").slice(0, 5);
+      const value = String(x.value).trim();
+      const dupKey = `${code}|${date}|${value}`;
+      return {
+        code,
+        name: String(x.name || (meta && meta.name) || code).trim(),
+        value,
+        unit: String(x.unit !== undefined ? x.unit : ((meta && meta.unit) || "")).trim(),
+        date,
+        time,
+        group: String(x.group || (meta && meta.group) || "CLS nhập nhanh").trim(),
+        isDup: existingKeys.has(dupKey)
+      };
+    });
+
+  if (!_pendingLabImportItems.length) {
+    box.innerHTML = `<div class="alert-box alert-warn" style="margin:0;">Không có chỉ số CLS nào có giá trị hợp lệ.</div>`;
+    btn.disabled = true;
+    btn.textContent = "Nạp vào CLS";
+    return;
+  }
+
+  const newCount = _pendingLabImportItems.filter(x => !x.isDup).length;
+  box.innerHTML = `
+    <div style="font-size:13px; font-weight:700; margin-bottom:6px;">
+      Tìm thấy ${_pendingLabImportItems.length} chỉ số (${newCount} mới, ${_pendingLabImportItems.length - newCount} đã có):
+    </div>
+    <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden;">
+      ${_pendingLabImportItems.map((it, idx) => `
+        <label style="display:flex; align-items:center; gap:8px; padding:6px 10px; border-bottom:1px solid var(--border); margin:0; font-size:13px; background:${it.isDup ? "#f8fafc" : "#fff"};">
+          <input type="checkbox" class="import-lab-chk" data-idx="${idx}" ${it.isDup ? "" : "checked"} onchange="updateImportLabsCount()" style="width:auto; min-height:auto;" />
+          <span style="flex:1;"><b>${escapeHtml(it.name)}</b> (${escapeHtml(it.code)})</span>
+          <span><b>${escapeHtml(it.value)}</b> ${escapeHtml(it.unit)}</span>
+          <span class="muted" style="font-size:12px;">${escapeHtml(it.date)} ${escapeHtml(it.time)}${it.isDup ? " • trùng" : ""}</span>
+        </label>
+      `).join("")}
+    </div>
+  `;
+  updateImportLabsCount();
+}
+
+function updateImportLabsCount() {
+  const btn = document.getElementById("btnConfirmImportLabs");
+  if (!btn) return;
+  const count = document.querySelectorAll(".import-lab-chk:checked").length;
+  btn.disabled = count === 0;
+  btn.textContent = count > 0 ? `Nạp ${count} kết quả vào CLS` : "Chọn ít nhất 1 chỉ số";
+}
+
+function confirmImportLabsJson() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const selectedIndices = Array.from(document.querySelectorAll(".import-lab-chk:checked")).map(c => Number(c.dataset.idx));
+  const chosen = selectedIndices.map(i => _pendingLabImportItems[i]).filter(Boolean);
+  if (!chosen.length) return;
+
+  pushUndoSnapshot();
+  pt.lab_results = pt.lab_results || [];
+  rulePack.labCatalog = rulePack.labCatalog || [];
+  let addedCatalog = false;
+  const baseTs = Date.now();
+
+  chosen.forEach((it, idx) => {
+    if (!rulePack.labCatalog.some(c => c.code === it.code)) {
+      const numVal = Number(String(it.value).replace(",", "."));
+      rulePack.labCatalog.push({
+        code: it.code,
+        name: it.name,
+        unit: it.unit,
+        group: it.group || "CLS nhập nhanh",
+        isNumeric: Number.isFinite(numVal)
+      });
+      addedCatalog = true;
+    }
+    pt.lab_results.unshift({
+      id: "LAB-" + baseTs + "-" + idx,
+      code: it.code,
+      name: it.name,
+      value: it.value,
+      unit: it.unit,
+      date: it.date,
+      time: it.time
+    });
+    if (uiState.selectedBatchLabCodes) uiState.selectedBatchLabCodes.add(it.code);
+  });
+
+  saveDb(pt.id, { syncSharedMeta: addedCatalog });
+  closeModal();
+  renderLabsSection(pt);
+  if (uiState.activeSection === "round" && typeof renderRoundTodayLabsPreview === "function") {
+    renderRoundTodayLabsPreview(pt);
+  }
+  enhanceAllInputsWithClearAndSuggest();
+  showToast(`Đã nạp ${chosen.length} kết quả CLS`);
+}
+
 function openEditLabModal(labId) {
   const pt = getCurrentPatient();
   const item = (pt.lab_results || []).find(r => r.id === labId);
