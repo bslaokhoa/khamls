@@ -2663,8 +2663,17 @@ function ensureRoundState(pt) {
   pt.round_state = pt.round_state || {};
   const hasAnyRound = Array.isArray(pt.rounds) && pt.rounds.length > 0;
 
+  pt.round_state.removedIntakeSymptoms = Array.isArray(pt.round_state.removedIntakeSymptoms)
+    ? pt.round_state.removedIntakeSymptoms
+    : [];
+  const removedIntakeSet = new Set(
+    pt.round_state.removedIntakeSymptoms.map(s => String(s || "").trim().toLowerCase()).filter(Boolean)
+  );
+
   if (!hasAnyRound) {
-    const intakeSyms = getInitialSymptomsFromIntake(pt);
+    const intakeSyms = getInitialSymptomsFromIntake(pt).filter(
+      s => !removedIntakeSet.has(String(s || "").trim().toLowerCase())
+    );
     const existingAdm = Array.isArray(pt.round_state.admissionSymptoms) ? pt.round_state.admissionSymptoms : [];
     const detailByBase = new Map();
     existingAdm.forEach(item => {
@@ -2824,7 +2833,10 @@ function renderRoundSection(pt) {
             <span style="flex:1; font-weight:700; color:${isNew ? "#78350f" : "#0b2545"};">
               ${isNew ? `<span class="badge badge-warn" style="margin-right:4px;">Mới</span>` : ""}${parsed.name}
             </span>
-            <span class="muted" style="font-size:11px;">giữ để sửa/xóa</span>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <span class="muted" style="font-size:11px;">giữ để sửa</span>
+              <button type="button" class="btn-xs btn-danger" onclick="event.stopPropagation(); removeRoundSymptomItem('${type}', ${idx})" title="Xóa triệu chứng">×</button>
+            </div>
           </div>
           <div class="ac-wrap" onclick="event.stopPropagation()">
             <input type="text" id="${inpId}" value="${parsed.detail.replace(/"/g, "&quot;")}"
@@ -3047,6 +3059,10 @@ function addRoundSymptomItem(type) {
   if (!targetArr.includes(combined)) {
     targetArr.push(combined);
   }
+  if (type !== "new" && nameVal && Array.isArray(rs.removedIntakeSymptoms)) {
+    const lowerBase = nameVal.toLowerCase();
+    rs.removedIntakeSymptoms = rs.removedIntakeSymptoms.filter(x => String(x || "").trim().toLowerCase() !== lowerBase);
+  }
   if (nameVal) addCustomSuggestionToRulePack("rnd_symptom", nameVal);
   hideMobileKeyboard(detailInp || nameInp);
   if (nameInp) nameInp.value = "";
@@ -3062,12 +3078,22 @@ function removeRoundSymptomItem(type, idx) {
   if (!pt) return;
   const rs = ensureRoundState(pt);
   const arr = type === "new" ? rs.newSymptoms : rs.admissionSymptoms;
-  if (!arr || !arr[idx]) return;
+  if (!arr || arr[idx] === undefined) return;
   pushUndoSnapshot();
+  const removedRaw = String(arr[idx] || "").trim();
+  const colonIdx = removedRaw.indexOf(":");
+  const baseName = (colonIdx > 0 ? removedRaw.slice(0, colonIdx) : removedRaw).trim().toLowerCase();
+  if (type !== "new" && baseName) {
+    rs.removedIntakeSymptoms = Array.isArray(rs.removedIntakeSymptoms) ? rs.removedIntakeSymptoms : [];
+    if (!rs.removedIntakeSymptoms.includes(baseName)) {
+      rs.removedIntakeSymptoms.push(baseName);
+    }
+  }
   arr.splice(idx, 1);
   saveDb(pt.id);
   renderRoundSection(pt);
   enhanceAllInputsWithClearAndSuggest();
+  showToast("Đã xóa triệu chứng");
 }
 
 function addRoundSingleDiagnosis() {
@@ -5038,6 +5064,7 @@ function createNewPatient() {
     },
     rounds: [],
     handover_note: "",
+    createdBy: (typeof getCurrentUserUid === "function" ? getCurrentUserUid() : "") || "",
     archive_summary: null,
     sync_meta: { updated_at: now, version: 1, sync_status: "pending" }
   };

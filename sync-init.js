@@ -48,7 +48,15 @@ function isCurrentUserAdmin() {
 
 function getCurrentUserUid() {
   const s = getAuthSession();
-  return s && s.localId ? String(s.localId) : "";
+  if (s && s.localId) return String(s.localId);
+  if (s && s.idToken && s.idToken.includes(".")) {
+    try {
+      const payload = JSON.parse(atob(s.idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      const uid = payload.user_id || payload.sub || "";
+      if (uid) return String(uid);
+    } catch (_) {}
+  }
+  return "";
 }
 
 function getActiveApiKey() {
@@ -316,18 +324,40 @@ function handleSwitchAccountCleanup(newUid) {
   const prev = getAuthSession();
   if (prev && prev.localId && prev.localId !== newUid) {
     localStorage.removeItem(PATIENTS_LOCAL_KEY);
-    if (typeof window.renderPatientList === "function") {
-      window.renderPatientList();
+    if (typeof DELETED_PATIENTS_KEY !== "undefined") {
+      localStorage.removeItem(DELETED_PATIENTS_KEY);
     }
+    if (typeof db !== "undefined" && db) {
+      db.patients = [];
+      if (typeof STORAGE_KEY !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      }
+    }
+    if (typeof uiState !== "undefined") {
+      uiState.selectedPatientId = null;
+    }
+    if (typeof renderWardList === "function") renderWardList();
+    if (typeof renderPatientWorkspace === "function") renderPatientWorkspace();
   }
 }
 
 function logoutFirebase() {
   localStorage.removeItem(PATIENTS_LOCAL_KEY);
-  saveAuthSession(null);
-  if (typeof window.renderPatientList === "function") {
-    window.renderPatientList();
+  if (typeof DELETED_PATIENTS_KEY !== "undefined") {
+    localStorage.removeItem(DELETED_PATIENTS_KEY);
   }
+  if (typeof db !== "undefined" && db) {
+    db.patients = [];
+    if (typeof STORAGE_KEY !== "undefined") {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+  }
+  if (typeof uiState !== "undefined") {
+    uiState.selectedPatientId = null;
+  }
+  saveAuthSession(null);
+  if (typeof renderWardList === "function") renderWardList();
+  if (typeof renderPatientWorkspace === "function") renderPatientWorkspace();
   setSyncStatus("Đã đăng xuất (Chế độ Offline cục bộ)", "neutral");
 }
 
@@ -338,6 +368,7 @@ function toFirestoreValue(val) {
   if (val === null || val === undefined) return { nullValue: null };
   if (typeof val === "boolean") return { booleanValue: val };
   if (typeof val === "number") {
+    if (!Number.isFinite(val)) return { nullValue: null };
     return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
   }
   if (typeof val === "string") return { stringValue: val };
@@ -507,7 +538,8 @@ async function pushPatientToCloud(wardId, idToken, patient) {
   });
 
   if (!res.ok) {
-    throw new Error(`Lỗi lưu BN ${payload.name || payload.id}: HTTP ${res.status}`);
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Lỗi lưu BN ${payload.display_name || payload.name || payload.id}: HTTP ${res.status}${errText ? ` (${errText.slice(0, 120)})` : ""}`);
   }
 }
 
@@ -533,11 +565,14 @@ async function deletePatientFromCloud(patientId) {
 // - User thường: CHỈ đọc về lúc đầu (nếu local chưa có), tuyệt đối KHÔNG ghi đè lên Cloud (giữ chỉnh sửa riêng ở localStorage)
 async function syncSharedMeta(wardId, idToken) {
   const url = `https://firestore.googleapis.com/v1/projects/${FB_PROJECT_ID}/databases/(default)/documents/wards/${encodeURIComponent(wardId)}/meta/shared`;
+  const rulesKey = typeof RULES_KEY !== "undefined" ? RULES_KEY : "wardmate_rules_v3";
 
   if (isCurrentUserAdmin()) {
-    const rawMeta = localStorage.getItem(META_LOCAL_KEY);
-    if (!rawMeta) return;
-    const metaObj = JSON.parse(rawMeta);
+    const metaObj = (typeof rulePack !== "undefined" && rulePack)
+      ? rulePack
+      : JSON.parse(localStorage.getItem(rulesKey) || localStorage.getItem(META_LOCAL_KEY) || "null");
+    if (!metaObj) return;
+    localStorage.setItem(META_LOCAL_KEY, JSON.stringify(metaObj));
     const fields = {};
     for (const [k, v] of Object.entries(metaObj)) {
       if (v !== undefined) fields[k] = toFirestoreValue(v);
@@ -552,7 +587,8 @@ async function syncSharedMeta(wardId, idToken) {
     });
   } else {
     // User thường chỉ kéo kho gợi ý chung nếu máy chưa có dữ liệu local
-    if (!localStorage.getItem(META_LOCAL_KEY)) {
+    const hasLocalRules = Boolean(localStorage.getItem(rulesKey) || localStorage.getItem(META_LOCAL_KEY));
+    if (!hasLocalRules) {
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${idToken}` }
       });
@@ -560,11 +596,22 @@ async function syncSharedMeta(wardId, idToken) {
         const doc = await res.json();
         const parsed = parseFirestoreDoc(doc);
         delete parsed.id;
-        localStorage.setItem(META_LOCAL_KEY, JSON.stringify(parsed));
+        if (Object.keys(parsed).length > 0) {
+          localStorage.setItem(META_LOCAL_KEY, JSON.stringify(parsed));
+          if (typeof rulePack !== "undefined" && rulePack) {
+            Object.assign(rulePack, parsed);
+            localStorage.setItem(rulesKey, JSON.stringify(rulePack));
+          } else {
+            localStorage.setItem(rulesKey, JSON.stringify(parsed));
+          }
+        }
       }
     }
   }
 }
+
+let syncAllInFlight = false;
+let syncAllQueued = false;
 
 // Hàm đồng bộ tổng hợp 2 chiều
 async function syncAllNow(options = {}) {
@@ -573,6 +620,16 @@ async function syncAllNow(options = {}) {
     if (!options.silent) openAuthModal();
     return;
   }
+  if (!navigator.onLine) {
+    if (typeof rtLastStreamStatus !== "undefined") rtLastStreamStatus = "offline";
+    if (typeof updateSyncIndicator === "function") updateSyncIndicator();
+    return;
+  }
+  if (syncAllInFlight) {
+    syncAllQueued = true;
+    return;
+  }
+  syncAllInFlight = true;
 
   const wardId = getActiveWardId();
   const uid = getCurrentUserUid();
@@ -581,8 +638,20 @@ async function syncAllNow(options = {}) {
   setSyncStatus("Đang đồng bộ...", "syncing");
 
   try {
+    const deletedMap = typeof getDeletedPatientsMap === "function" ? getDeletedPatientsMap() : {};
+
+    // Xóa trên Cloud các bệnh nhân đã xóa offline trước khi kéo về
+    for (const delId of Object.keys(deletedMap)) {
+      try {
+        await deletePatientFromCloud(delId);
+        if (typeof clearDeletedPatientTombstone === "function") clearDeletedPatientTombstone(delId);
+      } catch (_) {}
+    }
+
     // 1. Kéo danh sách bệnh nhân từ Cloud về theo đúng phân quyền
-    const cloudPatients = await pullPatientsFromCloud(wardId, idToken);
+    const cloudPatients = (await pullPatientsFromCloud(wardId, idToken)).filter(
+      cp => !deletedMap[String(cp.id)]
+    );
     const cloudMap = new Map(cloudPatients.map(p => [String(p.id), p]));
 
     // 2. Đọc danh sách bệnh nhân hiện có (ưu tiên db.patients của core.js nếu có)
@@ -596,6 +665,7 @@ async function syncAllNow(options = {}) {
     } catch (e) {
       localPatients = [];
     }
+    localPatients = localPatients.filter(lp => lp && !deletedMap[String(lp.id)]);
 
     const getUpdatedMs = (p) => {
       if (!p) return 0;
@@ -623,7 +693,7 @@ async function syncAllNow(options = {}) {
     const toPush = [];
     for (const lp of localPatients) {
       const id = String(lp.id);
-      if (!lp.createdBy) lp.createdBy = uid;
+      if (!lp.createdBy && uid) lp.createdBy = uid;
 
       const cp = cloudMap.get(id);
       const isPendingLocal = lp.sync_meta && lp.sync_meta.sync_status === "pending";
@@ -634,13 +704,15 @@ async function syncAllNow(options = {}) {
       }
     }
 
-    // 3. Đẩy các hồ sơ bệnh nhân mới/cập nhật lên Cloud (bỏ qua riêng từng hồ sơ nếu bị 403 để không chặn các hồ sơ khác)
+    // 3. Đẩy các hồ sơ bệnh nhân mới/cập nhật lên Cloud
     const pushWarnings = [];
+    const failedPushIds = new Set();
     for (const item of toPush) {
       try {
         await pushPatientToCloud(wardId, idToken, item);
       } catch (pushErr) {
         console.warn("[Push skipped]", item.id, pushErr);
+        failedPushIds.add(String(item.id));
         pushWarnings.push(item.display_name || item.name || item.id);
       }
     }
@@ -648,7 +720,10 @@ async function syncAllNow(options = {}) {
     // 4. Lưu kết quả đã hợp nhất xuống localStorage và cập nhật giao diện
     const finalList = Array.from(mergedMap.values()).map(p => ({
       ...p,
-      sync_meta: { ...(p.sync_meta || {}), sync_status: "synced" }
+      sync_meta: {
+        ...(p.sync_meta || {}),
+        sync_status: failedPushIds.has(String(p.id)) ? "pending" : "synced"
+      }
     }));
     localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(finalList));
     if (typeof db !== "undefined" && db && Array.isArray(db.patients)) {
@@ -658,13 +733,27 @@ async function syncAllNow(options = {}) {
       }
     }
 
+    if (typeof uiState !== "undefined") {
+      const stillExists = finalList.some(p => p.id === uiState.selectedPatientId);
+      if (!stillExists) {
+        uiState.selectedPatientId = finalList[0]?.id || null;
+      }
+    }
+
     // 5. Kho meta: Admin đẩy lên Cloud; User thường chỉ dùng localStorage của riêng mình
     await syncSharedMeta(wardId, idToken);
+
+    if (typeof rtLastStreamStatus !== "undefined") {
+      rtLastStreamStatus = "polling";
+    }
 
     if (typeof renderWardList === "function") {
       renderWardList();
     } else if (typeof window.renderPatientList === "function") {
       window.renderPatientList();
+    }
+    if (typeof renderPatientWorkspace === "function" && (typeof isUserCurrentlyTypingInForm !== "function" || !isUserCurrentlyTypingInForm())) {
+      renderPatientWorkspace();
     }
     if (typeof updateSyncIndicator === "function") {
       updateSyncIndicator();
@@ -674,7 +763,7 @@ async function syncAllNow(options = {}) {
     setSyncStatus(`Đã đồng bộ (${wardId}: ${finalList.length} HS) • ${roleLabel}`, "success");
     if (!options.silent) {
       if (pushWarnings.length > 0) {
-        showToast(`Đã đồng bộ, nhưng bỏ qua ${pushWarnings.length} hồ sơ không có quyền ghi: ${pushWarnings.join(", ")}`, "warn");
+        showToast(`Đã đồng bộ, nhưng còn ${pushWarnings.length} hồ sơ chưa đẩy được: ${pushWarnings.join(", ")}`, "warn");
       } else if (isAdmin && cloudPatients.length === 0) {
         showToast(`Khoa "${wardId}" trên Cloud đang có 0 hồ sơ. Hãy bấm biểu tượng đồng bộ để thử khoa khác (vd: khoa-noi-1).`, "warn");
       } else {
@@ -683,10 +772,22 @@ async function syncAllNow(options = {}) {
     }
   } catch (err) {
     console.error("[Sync Error]", err);
+    if (typeof rtLastStreamStatus !== "undefined") {
+      rtLastStreamStatus = "error";
+    }
+    if (typeof updateSyncIndicator === "function") {
+      updateSyncIndicator();
+    }
     setSyncStatus(`Lỗi đồng bộ: ${err.message}`, "error");
     if (!options.silent) {
       showToast(`Lỗi đồng bộ: ${err.message}`, "error");
       showAuthError(err.message);
+    }
+  } finally {
+    syncAllInFlight = false;
+    if (syncAllQueued) {
+      syncAllQueued = false;
+      setTimeout(() => syncAllNow({ silent: true }), 250);
     }
   }
 }
@@ -899,11 +1000,17 @@ function saveSyncSettings() {
 
 function exportBackupJson() {
   try {
+    const patientsData = (typeof db !== "undefined" && Array.isArray(db.patients))
+      ? db.patients
+      : JSON.parse(localStorage.getItem(PATIENTS_LOCAL_KEY) || "[]");
+    const metaData = (typeof rulePack !== "undefined" && rulePack)
+      ? rulePack
+      : JSON.parse(localStorage.getItem(META_LOCAL_KEY) || "{}");
     const backup = {
       exportedAt: new Date().toISOString(),
       wardId: getActiveWardId(),
-      patients: JSON.parse(localStorage.getItem(PATIENTS_LOCAL_KEY) || "[]"),
-      meta: JSON.parse(localStorage.getItem(META_LOCAL_KEY) || "{}")
+      patients: patientsData,
+      meta: metaData
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -927,17 +1034,23 @@ function importBackupJson(fileOrEvent) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      if (Array.isArray(data.patients)) {
-        localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(data.patients));
-      } else if (Array.isArray(data)) {
-        localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(data));
+      const importedPatients = Array.isArray(data.patients) ? data.patients : (Array.isArray(data) ? data : null);
+      if (importedPatients) {
+        localStorage.setItem(PATIENTS_LOCAL_KEY, JSON.stringify(importedPatients));
+        if (typeof db !== "undefined" && db) {
+          db.patients = importedPatients;
+          if (typeof STORAGE_KEY !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        }
       }
       if (data.meta && typeof data.meta === "object") {
         localStorage.setItem(META_LOCAL_KEY, JSON.stringify(data.meta));
+        if (typeof rulePack !== "undefined" && rulePack) {
+          Object.assign(rulePack, data.meta);
+          if (typeof RULES_KEY !== "undefined") localStorage.setItem(RULES_KEY, JSON.stringify(rulePack));
+        }
       }
-      if (typeof window.renderPatientList === "function") {
-        window.renderPatientList();
-      }
+      if (typeof renderWardList === "function") renderWardList();
+      if (typeof renderPatientWorkspace === "function") renderPatientWorkspace();
       alert("Đã khôi phục dữ liệu từ file JSON thành công!");
     } catch (err) {
       alert("File JSON không hợp lệ: " + err.message);
@@ -1018,6 +1131,17 @@ window.addEventListener("DOMContentLoaded", () => {
   if (getAuthSession()) {
     syncAllNow({ silent: true });
   }
+
+  const pollMs = typeof RT_SYNC_POLL_MS !== "undefined" ? RT_SYNC_POLL_MS : 15000;
+  setInterval(() => {
+    if (!navigator.onLine || !getAuthSession()?.idToken) return;
+    if (typeof isUserCurrentlyTypingInForm === "function" && isUserCurrentlyTypingInForm()) return;
+    syncAllNow({ silent: true });
+  }, pollMs);
+
+  window.addEventListener("online", () => {
+    if (getAuthSession()?.idToken) syncAllNow({ silent: true });
+  });
 });
 
 
@@ -1266,11 +1390,22 @@ function deleteEditedRoundSymptom(type, idx) {
   if (!pt) return;
   const rs = ensureRoundState(pt);
   const arr = type === "new" ? rs.newSymptoms : rs.admissionSymptoms;
+  if (!arr || arr[idx] === undefined) return;
   pushUndoSnapshot();
+  const removedRaw = String(arr[idx] || "").trim();
+  const colonIdx = removedRaw.indexOf(":");
+  const baseName = (colonIdx > 0 ? removedRaw.slice(0, colonIdx) : removedRaw).trim().toLowerCase();
+  if (type !== "new" && baseName) {
+    rs.removedIntakeSymptoms = Array.isArray(rs.removedIntakeSymptoms) ? rs.removedIntakeSymptoms : [];
+    if (!rs.removedIntakeSymptoms.includes(baseName)) {
+      rs.removedIntakeSymptoms.push(baseName);
+    }
+  }
   arr.splice(idx, 1);
   saveDb(pt.id);
   closeModal();
   renderRoundSection(pt);
+  if (typeof enhanceAllInputsWithClearAndSuggest === "function") enhanceAllInputsWithClearAndSuggest();
   showToast("Đã xóa triệu chứng");
 }
 
@@ -1387,37 +1522,86 @@ function saveAllIntakeExamSilently(el, sugCtx) {
   const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
   if (!pt) return;
   const ccEl = document.getElementById("txtCustomChiefComplaint");
-  if (ccEl) pt.custom_chief_complaint = ccEl.value.trim();
-  pt.cc_7_attributes = {
-    location: document.getElementById("ccAttrLoc")?.value.trim() || "",
-    radiation: document.getElementById("ccAttrRad")?.value.trim() || "",
-    character: document.getElementById("ccAttrChar")?.value.trim() || "",
-    onset: document.getElementById("ccAttrOnset")?.value.trim() || "",
-    duration: document.getElementById("ccAttrDur")?.value.trim() || "",
-    aggravatingRelieving: document.getElementById("ccAttrAgg")?.value.trim() || "",
-    associated: document.getElementById("ccAttrAssoc")?.value.trim() || ""
-  };
+  if (ccEl) {
+    pt.custom_chief_complaint = ccEl.value.trim();
+    if (pt.custom_chief_complaint && typeof addCustomSuggestionToRulePack === "function") {
+      addCustomSuggestionToRulePack("cc", pt.custom_chief_complaint);
+    }
+  }
+  const attrMap = [
+    ["ccAttrLoc", "location", "attr_loc"],
+    ["ccAttrRad", "radiation", "attr_rad"],
+    ["ccAttrChar", "character", "attr_char"],
+    ["ccAttrOnset", "onset", "attr_onset"],
+    ["ccAttrDur", "duration", "attr_dur"],
+    ["ccAttrAgg", "aggravatingRelieving", "attr_agg"],
+    ["ccAttrAssoc", "associated", "attr_assoc"]
+  ];
+  if (document.getElementById("ccAttrLoc")) {
+    pt.cc_7_attributes = pt.cc_7_attributes || {};
+    attrMap.forEach(([id, key, ctx]) => {
+      const inp = document.getElementById(id);
+      if (inp) {
+        const val = inp.value.trim();
+        pt.cc_7_attributes[key] = val;
+        if (val && typeof addCustomSuggestionToRulePack === "function") addCustomSuggestionToRulePack(ctx, val);
+      }
+    });
+  }
   const hpiEl = document.getElementById("txtDetailedHpi");
   if (hpiEl) pt.detailed_hpi = hpiEl.value.trim();
 
   if (typeof ensureFunctionalFields === "function") {
     const fb = ensureFunctionalFields(pt);
-    if (document.getElementById("funcAppetiteInput")) fb.appetiteText = document.getElementById("funcAppetiteInput").value.trim();
-    if (document.getElementById("funcStoolInput")) fb.stoolText = document.getElementById("funcStoolInput").value.trim();
-    if (document.getElementById("funcUrineInput")) fb.urineText = document.getElementById("funcUrineInput").value.trim();
-    if (document.getElementById("funcSleepInput")) fb.sleepText = document.getElementById("funcSleepInput").value.trim();
+    const funcMap = [
+      ["funcAppetiteInput", "appetiteText", "func_appetite"],
+      ["funcStoolInput", "stoolText", "func_stool"],
+      ["funcUrineInput", "urineText", "func_urine"],
+      ["funcSleepInput", "sleepText", "func_sleep"]
+    ];
+    funcMap.forEach(([id, key, ctx]) => {
+      const inp = document.getElementById(id);
+      if (inp) {
+        const val = inp.value.trim();
+        fb[key] = val;
+        if (val && typeof addCustomSuggestionToRulePack === "function") addCustomSuggestionToRulePack(ctx, val);
+      }
+    });
   }
 
   const histEl = document.getElementById("txtOtherHistory");
   if (histEl) pt.other_history_text = histEl.value.trim();
   const priorEl = document.getElementById("txtPriorTreatments");
   if (priorEl) pt.prior_treatments_text = priorEl.value.trim();
+  const quickPriorEl = document.getElementById("txtQuickPriorTxPick");
+  if (quickPriorEl && quickPriorEl.value.trim()) {
+    const qv = quickPriorEl.value.trim();
+    pt.prior_treatments_text = pt.prior_treatments_text ? `${pt.prior_treatments_text}
+${qv}` : qv;
+    if (priorEl) priorEl.value = pt.prior_treatments_text;
+    quickPriorEl.value = "";
+  }
 
   pt.organ_notes = pt.organ_notes || {};
   (rulePack.organSystems || []).forEach(org => {
+    const quick = document.getElementById(`organQuick_${org.system}`);
     const ta = document.getElementById(`organNote_${org.system}`);
+    if (quick && quick.value.trim()) {
+      const qv = quick.value.trim();
+      if (ta) {
+        ta.value = ta.value.trim() ? `${ta.value.trim()}. ${qv}` : qv;
+      } else {
+        pt.organ_notes[org.system] = pt.organ_notes[org.system] ? `${pt.organ_notes[org.system]}. ${qv}` : qv;
+      }
+      if (typeof addCustomSuggestionToRulePack === "function") addCustomSuggestionToRulePack(`organ_intake_${org.system}`, qv);
+      quick.value = "";
+    }
     if (ta) pt.organ_notes[org.system] = ta.value.trim();
   });
+
+  if (el && sugCtx && el.value && el.value.trim() && typeof addCustomSuggestionToRulePack === "function") {
+    addCustomSuggestionToRulePack(sugCtx, el.value.trim());
+  }
 
   const pendingIntakeDx = (document.getElementById("intakeSingleDxInput")?.value || "").trim();
   if (pendingIntakeDx && typeof addIntakeSingleDiagnosis === "function") {
@@ -1433,27 +1617,108 @@ function saveRoundInlineFieldOnEnter(el, sugCtx, silent = false) {
   const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
   if (!pt) return;
   const rs = ensureRoundState(pt);
-  rs.functional = {
-    appetiteText: document.getElementById("rndFuncAppetite")?.value.trim() || "",
-    stoolText: document.getElementById("rndFuncStool")?.value.trim() || "",
-    urineText: document.getElementById("rndFuncUrine")?.value.trim() || "",
-    sleepText: document.getElementById("rndFuncSleep")?.value.trim() || ""
+
+  // Lưu các ô đánh giá chi tiết triệu chứng đang mở inline
+  const syncSymInline = (arr, type) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((raw, idx) => {
+      const detEl = document.getElementById(`rndSymInlineDetail_${type}_${idx}`);
+      if (!detEl) return;
+      const str = String(raw || "").trim();
+      const ci = str.indexOf(":");
+      const baseName = (ci > 0 ? str.slice(0, ci) : str).trim();
+      const detVal = detEl.value.trim();
+      arr[idx] = detVal ? `${baseName}: ${detVal}` : baseName;
+      if (detVal && typeof addCustomSuggestionToRulePack === "function") {
+        addCustomSuggestionToRulePack("round_sym_detail", detVal);
+      }
+    });
   };
-  rs.functionalEditedInRound = true;
+  syncSymInline(rs.admissionSymptoms, "admission");
+  syncSymInline(rs.newSymptoms, "new");
+
+  // Nếu đang chuyển tab mà người dùng mới gõ tên/chi tiết triệu chứng chưa bấm Thêm -> tự động thêm
+  if (silent) {
+    [["admission", "rndAdmSymInput", "rndAdmSymDetailInput"], ["new", "rndNewSymInput", "rndNewSymDetailInput"]].forEach(([tp, nId, dId]) => {
+      const nEl = document.getElementById(nId);
+      const dEl = document.getElementById(dId);
+      const nVal = (nEl?.value || "").trim();
+      const dVal = (dEl?.value || "").trim();
+      if (nVal || dVal) {
+        const combined = nVal && dVal ? `${nVal}: ${dVal}` : (nVal || dVal);
+        const targetArr = tp === "new" ? rs.newSymptoms : rs.admissionSymptoms;
+        if (!targetArr.includes(combined)) targetArr.push(combined);
+        if (nVal && typeof addCustomSuggestionToRulePack === "function") addCustomSuggestionToRulePack("rnd_symptom", nVal);
+        if (nEl) nEl.value = "";
+        if (dEl) dEl.value = "";
+      }
+    });
+  }
+
+  if (document.getElementById("rndFuncAppetite")) {
+    rs.functional = {
+      appetiteText: document.getElementById("rndFuncAppetite")?.value.trim() || "",
+      stoolText: document.getElementById("rndFuncStool")?.value.trim() || "",
+      urineText: document.getElementById("rndFuncUrine")?.value.trim() || "",
+      sleepText: document.getElementById("rndFuncSleep")?.value.trim() || ""
+    };
+    rs.functionalEditedInRound = true;
+    if (typeof addCustomSuggestionToRulePack === "function") {
+      if (rs.functional.appetiteText) addCustomSuggestionToRulePack("func_appetite", rs.functional.appetiteText);
+      if (rs.functional.stoolText) addCustomSuggestionToRulePack("func_stool", rs.functional.stoolText);
+      if (rs.functional.urineText) addCustomSuggestionToRulePack("func_urine", rs.functional.urineText);
+      if (rs.functional.sleepText) addCustomSuggestionToRulePack("func_sleep", rs.functional.sleepText);
+    }
+  }
+
   rs.organDetails = rs.organDetails || {};
   (rulePack.organSystems || []).forEach(org => {
+    const quick = document.getElementById(`rndOrganQuick_${org.system}`);
     const ta = document.getElementById(`rndOrganNote_${org.system}`);
+    if (quick && quick.value.trim()) {
+      const qv = quick.value.trim();
+      if (ta) {
+        ta.value = ta.value.trim() ? `${ta.value.trim()}. ${qv}` : qv;
+      } else {
+        rs.organDetails[org.system] = rs.organDetails[org.system] ? `${rs.organDetails[org.system]}. ${qv}` : qv;
+      }
+      if (typeof addCustomSuggestionToRulePack === "function") addCustomSuggestionToRulePack(`organ_round_${org.system}`, qv);
+      quick.value = "";
+    }
     if (ta) rs.organDetails[org.system] = ta.value.trim();
   });
   rs.organEditedInRound = true;
+
   (pt.problems || []).forEach((prb, idx) => {
     const trEl = document.getElementById(`rndTrend_${idx}`);
     const ntEl = document.getElementById(`rndNote_${idx}`);
     if (trEl) prb.trend = trEl.value;
     if (ntEl) prb.note = ntEl.value.trim();
   });
+
+  if (document.getElementById("rndPuLocation")) {
+    pt.pressure_ulcer = pt.pressure_ulcer || {};
+    pt.pressure_ulcer.location = document.getElementById("rndPuLocation").value.trim();
+    pt.pressure_ulcer.stage = document.getElementById("rndPuStage")?.value || pt.pressure_ulcer.stage || "";
+    pt.pressure_ulcer.size = document.getElementById("rndPuSize")?.value.trim() || "";
+    pt.pressure_ulcer.care = document.getElementById("rndPuCare")?.value.trim() || "";
+  }
+
   const handoverEl = document.getElementById("rndHandoverInput");
   if (handoverEl) pt.handover_note = handoverEl.value.trim();
+
+  if (el && sugCtx && el.value && el.value.trim() && typeof addCustomSuggestionToRulePack === "function") {
+    addCustomSuggestionToRulePack(sugCtx, el.value.trim());
+  }
+
+  if (silent) {
+    const pendingRndDx = (document.getElementById("roundSingleDxInput")?.value || "").trim();
+    if (pendingRndDx && typeof addRoundSingleDiagnosis === "function") {
+      addRoundSingleDiagnosis();
+      return;
+    }
+  }
+
   saveDb(pt.id);
   if (el && typeof hideMobileKeyboard === "function") hideMobileKeyboard(el);
   if (!silent) showToast("Đã lưu thông tin đi buồng");

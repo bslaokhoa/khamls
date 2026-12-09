@@ -627,7 +627,7 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
     const isTextarea = el.tagName.toLowerCase() === "textarea";
     const inIntakeSec = !!el.closest("#sec-intake");
     const inRoundSec = !!el.closest("#sec-round");
-    const showInlineSaveBtn = !!sugCtx && !inIntakeSec && !inRoundSec;
+    const showInlineSaveBtn = !!sugCtx;
 
     const wrap = document.createElement("div");
     wrap.className = "clearable-field-wrap" + (isTextarea ? " is-textarea" : "") + (showInlineSaveBtn ? " has-inline-save" : "");
@@ -797,6 +797,9 @@ function addCustomSuggestionToRulePack(sugCtx, rawVal) {
     const arr = rulePack.customSuggestions[sugCtx] || [];
     rulePack.customSuggestions[sugCtx] = [val, ...arr.filter(x => x.toLowerCase() !== val.toLowerCase())].slice(0, 30);
   }
+  try {
+    localStorage.setItem(RULES_KEY, JSON.stringify(rulePack));
+  } catch (e) {}
 }
 
 function saveFreeInputToRecordAndSuggestions(el, sugCtx) {
@@ -1940,7 +1943,34 @@ function renderWardList() {
   }).join("");
 }
 
+function autoSaveCurrentActiveSection() {
+  try {
+    if (uiState.activeSection === "intake" && typeof saveAllIntakeExamSilently === "function") {
+      const hasIntakeInputs = Boolean(
+        uiState.medicalRecordMode === "edit" ||
+        uiState.medicalRecordEditSection ||
+        document.getElementById("txtCustomChiefComplaint") ||
+        document.getElementById("txtDetailedHpi") ||
+        document.getElementById("txtOtherHistory") ||
+        document.getElementById("txtPriorTreatments") ||
+        document.getElementById("funcAppetiteInput")
+      );
+      if (hasIntakeInputs) {
+        saveAllIntakeExamSilently(null, "");
+      }
+    } else if (uiState.activeSection === "round" && typeof saveRoundInlineFieldOnEnter === "function") {
+      saveRoundInlineFieldOnEnter(null, "", true);
+    }
+  } catch (e) {
+    console.warn("[autoSaveCurrentActiveSection]", e);
+  }
+}
+
 function selectPatient(id) {
+  if (uiState.selectedPatientId && uiState.selectedPatientId !== id) {
+    closeAllFocusAc();
+    autoSaveCurrentActiveSection();
+  }
   uiState.selectedPatientId = id;
   uiState.editingRoundIdx = null;
   uiState.medicalRecordEditSection = null;
@@ -1955,11 +1985,8 @@ function closeMobileDetail() {
 
 function switchDetailSection(sec) {
   closeAllFocusAc();
-  if (uiState.activeSection === "intake" && sec !== "intake" && uiState.medicalRecordMode === "edit") {
-    saveAllIntakeExamSilently(null, "");
-  }
-  if (uiState.activeSection === "round" && sec !== "round" && typeof saveRoundInlineFieldOnEnter === "function") {
-    saveRoundInlineFieldOnEnter(null, "", true);
+  if (sec !== uiState.activeSection) {
+    autoSaveCurrentActiveSection();
   }
   uiState.activeSection = sec;
   document.querySelectorAll(".desktop-subnav button, .mobile-bottom-nav button").forEach(b => {
