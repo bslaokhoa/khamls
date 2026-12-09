@@ -176,17 +176,42 @@ function renderOverviewSection(pt) {
   } else {
     const moreCount = abnormalLabs.length - topAbnormalLabs.length;
     labsStrip.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
-        <span class="muted">CLS bất thường (${topAbnormalLabs.length}/${abnormalLabs.length} chỉ số — nhấn giữ để xem biểu đồ):</span>
-        <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+        <span style="font-size:13px; font-weight:700; color:#991b1b;">
+          ⚠ CLS bất thường (${topAbnormalLabs.length}/${abnormalLabs.length} chỉ số)
+          <span class="muted" style="font-weight:400; font-size:12px;">• nhấn giữ xem biểu đồ</span>
+        </span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          ${moreCount > 0 ? `<button type="button" class="btn-xs" onclick="switchDetailSection('labs')">+${moreCount} khác</button>` : ""}
+          <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
+        </div>
       </div>
-      <div style="display:flex; flex-wrap:wrap; gap:6px;">
-        ${topAbnormalLabs.map(item => `
-          <span class="lab-pill abnormal" data-longpress-key="${item.code}">
-            ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? escapeHtml(item.unit) : ""} <span class="muted" style="font-size:11px;">(${(item.date || "").slice(5)})</span>
-          </span>
-        `).join("")}
-        ${moreCount > 0 ? `<button type="button" class="btn-xs" onclick="switchDetailSection('labs')">+${moreCount} bất thường khác</button>` : ""}
+      <div class="ov-abn-grid">
+        ${topAbnormalLabs.map(item => {
+          const meta = (rulePack.labCatalog || []).find(c => c.code === item.code);
+          const num = parseFloat(String(item.value).replace(",", "."));
+          let dirBadge = "!";
+          if (meta && meta.isNumeric && !isNaN(num)) {
+            if (meta.high !== undefined && num > meta.high) dirBadge = "↑ Cao";
+            else if (meta.low !== undefined && num < meta.low) dirBadge = "↓ Thấp";
+          }
+          const refTxt = (meta && meta.isNumeric && meta.low !== undefined && meta.high !== undefined && meta.high < 900)
+            ? `BT: ${meta.low}–${meta.high}` : "";
+          const unitTxt = item.unit && item.unit !== "mô tả" ? escapeHtml(item.unit) : "";
+          return `
+            <div class="ov-abn-card" data-longpress-key="${escapeHtml(item.code)}">
+              <div class="ov-abn-top">
+                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(item.name)}</span>
+                <span class="badge badge-danger" style="font-size:10px; padding:1px 5px; flex-shrink:0;">${dirBadge}</span>
+              </div>
+              <div class="ov-abn-val">${escapeHtml(item.value)} <span style="font-size:11.5px; font-weight:500; color:var(--muted);">${unitTxt}</span></div>
+              <div class="ov-abn-meta">
+                <span>${refTxt}</span>
+                <span>${escapeHtml((item.date || "").slice(5))}</span>
+              </div>
+            </div>
+          `;
+        }).join("")}
       </div>
     `;
     bindLongPressHandlers(labsStrip, openSingleLabTrendModal);

@@ -1890,16 +1890,12 @@ function openAddCustomLabModal() {
 
 
 // ----------------------------------------------------------------------------
-// 8. Hiển thị tab CLS theo nhóm (nút bấm mở từng nhóm) & gộp Công thức máu
+// 8. Hiển thị tab CLS hiện đại: nút nhóm, bảng Công thức máu 3 dòng & dòng kết quả gọn
 // ----------------------------------------------------------------------------
-const CBC_CODES_ORDER = [
-  "WBC", "NEU", "NEU_PCT", "NEU_ABS", "NEUPCT", "NEU#", "NEU%",
-  "LYM", "LYM_PCT", "LYM_ABS", "LYMPCT", "LYM#", "LYM%",
-  "MONO", "MONO_PCT", "MONO_ABS", "EOS", "EOS_PCT", "EOS_ABS",
-  "BASO", "BASO_PCT", "BASO_ABS", "NRBC", "NRBC_PCT", "NRBC_ABS",
-  "RBC", "HGB", "HB", "HCT", "MCV", "MCH", "MCHC", "RDW", "RDW_CV", "RDW_SD",
-  "PLT", "MPV", "PDW", "PCT_PLT"
-];
+const CBC_WBC_CODES = ["WBC", "NEU", "NEU_PCT", "NEU_ABS", "NEUPCT", "NEU#", "NEU%", "LYM", "LYM_PCT", "LYM_ABS", "LYMPCT", "LYM#", "LYM%", "MONO", "MONO_PCT", "MONO_ABS", "EOS", "EOS_PCT", "EOS_ABS", "BASO", "BASO_PCT", "BASO_ABS", "NRBC", "NRBC_PCT", "NRBC_ABS"];
+const CBC_RBC_CODES = ["RBC", "HGB", "HB", "HCT", "MCV", "MCH", "MCHC", "RDW", "RDW_CV", "RDW_SD"];
+const CBC_PLT_CODES = ["PLT", "MPV", "PDW", "PCT_PLT"];
+const CBC_CODES_ORDER = [...CBC_WBC_CODES, ...CBC_RBC_CODES, ...CBC_PLT_CODES];
 
 function isCbcLabItem(item, meta) {
   const code = String(item?.code || "").toUpperCase();
@@ -1957,18 +1953,97 @@ function setAllLabGroupsExpanded(expandAll, groupKeysJson) {
   if (pt) renderLabsByDateList(pt, dateVal);
 }
 
-function renderSingleLabPillHtml(item) {
+function getLabDirectionTag(item) {
+  const meta = (typeof rulePack !== "undefined" && rulePack.labCatalog)
+    ? rulePack.labCatalog.find(c => c.code === item.code)
+    : null;
   const abn = typeof isLabAbnormal === "function" && isLabAbnormal(item);
-  const unitTxt = item.unit && item.unit !== "mô tả" ? ` ${escapeHtml(item.unit)}` : "";
+  let dir = "";
+  if (abn && meta && meta.isNumeric) {
+    const num = parseFloat(String(item.value).replace(",", "."));
+    if (!isNaN(num)) {
+      if (meta.high !== undefined && num > meta.high) dir = "↑";
+      else if (meta.low !== undefined && num < meta.low) dir = "↓";
+    }
+  }
+  const refTxt = (meta && meta.isNumeric && meta.low !== undefined && meta.high !== undefined && meta.high < 900)
+    ? `${meta.low}–${meta.high}` : "";
+  return { abn, dir: dir || (abn ? "!" : ""), refTxt };
+}
+
+function renderCbcLineageGrid(title, items) {
+  if (!items.length) return "";
   return `
-    <span class="lab-pill ${abn ? "abnormal" : ""}"
-      data-lab-id="${escapeHtml(item.id || "")}"
-      data-longpress-key="${escapeHtml(item.code || "")}"
-      ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(item.id || "")}')"
-      title="Chạm/giữ để xem biểu đồ • Chạm đúp để sửa/xóa">
-      ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong>${unitTxt}
-    </span>
+    <div class="cbc-lineage-label">${title}</div>
+    <div class="cbc-grid">
+      ${items.map(item => {
+        const { abn, dir } = getLabDirectionTag(item);
+        const unitTxt = item.unit && item.unit !== "mô tả" ? ` <span class="cbc-cell-unit">${escapeHtml(item.unit)}</span>` : "";
+        return `
+          <div class="cbc-cell ${abn ? "abnormal" : ""}"
+            data-lab-id="${escapeHtml(item.id || "")}"
+            data-longpress-key="${escapeHtml(item.code || "")}"
+            ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(item.id || "")}')"
+            title="Chạm/giữ xem biểu đồ • Chạm đúp sửa/xóa">
+            <div class="cbc-cell-name">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(item.name)}</span>
+              ${abn ? `<span style="color:var(--danger); font-weight:800;">${dir}</span>` : ""}
+            </div>
+            <div class="cbc-cell-val">${escapeHtml(item.value)}${unitTxt}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
   `;
+}
+
+function renderLabGroupItemsHtml(dayItems) {
+  const shortItems = [];
+  const descItems = [];
+  dayItems.forEach(item => {
+    const isLong = String(item.value || "").length > 36 || item.unit === "mô tả";
+    if (isLong) descItems.push(item);
+    else shortItems.push(item);
+  });
+
+  let html = "";
+  if (shortItems.length) {
+    html += `<div class="lab-clean-list">` + shortItems.map(item => {
+      const { abn, dir, refTxt } = getLabDirectionTag(item);
+      const unitTxt = item.unit && item.unit !== "mô tả" ? ` ${escapeHtml(item.unit)}` : "";
+      return `
+        <div class="lab-clean-row ${abn ? "abnormal" : ""}"
+          data-lab-id="${escapeHtml(item.id || "")}"
+          data-longpress-key="${escapeHtml(item.code || "")}"
+          ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(item.id || "")}')"
+          title="Chạm/giữ xem biểu đồ • Chạm đúp sửa/xóa">
+          <span class="lab-clean-name">${escapeHtml(item.name)}</span>
+          ${refTxt ? `<span class="lab-clean-ref">BT: ${refTxt}</span>` : ""}
+          <span class="lab-clean-val">
+            ${escapeHtml(item.value)}<span style="font-weight:500; font-size:12px; color:var(--muted);">${unitTxt}</span>
+            ${abn ? `<span class="badge badge-danger" style="font-size:10px; padding:1px 5px; margin-left:4px;">${dir}</span>` : ""}
+          </span>
+        </div>
+      `;
+    }).join("") + `</div>`;
+  }
+
+  if (descItems.length) {
+    html += descItems.map(item => {
+      const { abn } = getLabDirectionTag(item);
+      return `
+        <div class="lab-desc-box ${abn ? "abnormal" : ""}"
+          data-lab-id="${escapeHtml(item.id || "")}"
+          data-longpress-key="${escapeHtml(item.code || "")}"
+          ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(item.id || "")}')"
+          title="Chạm đúp sửa/xóa">
+          <div style="font-weight:700; color:#0b2545; margin-bottom:3px;">${escapeHtml(item.name)}</div>
+          <div>${escapeHtml(item.value)}</div>
+        </div>
+      `;
+    }).join("");
+  }
+  return html;
 }
 
 function renderLabsByDateList(pt, selectedDate = "all") {
@@ -2033,25 +2108,26 @@ function renderLabsByDateList(pt, selectedDate = "all") {
   const isSearching = Boolean(q);
 
   const buttonsHtml = `
-    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;">
+    <div class="lab-group-bar">
       ${groupKeys.map(grp => {
         const items = groupMap.get(grp);
         const abnCount = items.filter(it => typeof isLabAbnormal === "function" && isLabAbnormal(it)).length;
         const isOpen = isSearching || uiState.expandedLabGroups.has(grp);
         return `
           <button type="button"
-            class="btn-sm ${isOpen ? "btn-primary" : ""}"
-            onclick="toggleLabGroupPanel('${escapeHtml(grp).replace(/'/g, "\'")}')"
-            style="display:inline-flex; align-items:center; gap:5px;">
+            class="lab-group-btn ${isOpen ? "active" : ""}"
+            onclick="toggleLabGroupPanel('${escapeHtml(grp).replace(/'/g, "\'")}')">
             <span>${escapeHtml(grp)}</span>
-            <span style="opacity:0.85;">(${items.length})</span>
-            ${abnCount > 0 ? `<span class="badge badge-danger" style="font-size:10.5px; padding:1px 5px;">${abnCount} !</span>` : ""}
+            <span class="lab-group-cnt">${items.length}</span>
+            ${abnCount > 0 ? `<span class="lab-group-abn">${abnCount} !</span>` : ""}
           </button>
         `;
       }).join("")}
       ${groupKeys.length > 1 ? `
-        <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(true, '${escapeHtml(JSON.stringify(groupKeys)).replace(/'/g, "\'")}')">Mở tất cả</button>
-        <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(false, '[]')">Thu gọn</button>
+        <div style="margin-left:auto; display:flex; gap:5px;">
+          <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(true, '${escapeHtml(JSON.stringify(groupKeys)).replace(/'/g, "\'")}')">Mở tất cả</button>
+          <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(false, '[]')">Thu gọn</button>
+        </div>
       ` : ""}
     </div>
   `;
@@ -2070,9 +2146,9 @@ function renderLabsByDateList(pt, selectedDate = "all") {
     const sortedDateKeys = Array.from(byDate.keys()).sort((a, b) => b.localeCompare(a));
 
     const bodyHtml = sortedDateKeys.map(dk => {
-      let dayItems = byDate.get(dk);
+      const dayItems = byDate.get(dk);
       if (grp === "Công thức máu") {
-        dayItems = [...dayItems].sort((a, b) => {
+        const sortByOrder = (arr) => [...arr].sort((a, b) => {
           const ia = CBC_CODES_ORDER.indexOf(String(a.code || "").toUpperCase());
           const ib = CBC_CODES_ORDER.indexOf(String(b.code || "").toUpperCase());
           if (ia !== -1 && ib !== -1) return ia - ib;
@@ -2080,32 +2156,43 @@ function renderLabsByDateList(pt, selectedDate = "all") {
           if (ib !== -1) return 1;
           return String(a.name || "").localeCompare(String(b.name || ""), "vi");
         });
+        const wbcList = [];
+        const rbcList = [];
+        const pltList = [];
+        const otherCbc = [];
+        sortByOrder(dayItems).forEach(it => {
+          const c = String(it.code || "").toUpperCase();
+          const n = String(it.name || "").toLowerCase();
+          if (CBC_WBC_CODES.includes(c) || /bạch cầu|neu|lym|mono|eos|baso|nrbc/i.test(n)) wbcList.push(it);
+          else if (CBC_RBC_CODES.includes(c) || /hồng cầu|hemoglobin|hematocrit|mcv|mch|rdw/i.test(n)) rbcList.push(it);
+          else if (CBC_PLT_CODES.includes(c) || /tiểu cầu|mpv|pdw/i.test(n)) pltList.push(it);
+          else otherCbc.push(it);
+        });
         return `
-          <div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:8px; background:#f8fafc;">
+          <div class="cbc-date-block">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <strong style="font-size:13px; color:#0b2545;">🩸 Công thức máu — ${escapeHtml(dk)}</strong>
               <span class="muted" style="font-size:12px;">${dayItems.length} chỉ số</span>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-              ${dayItems.map(renderSingleLabPillHtml).join("")}
-            </div>
+            ${renderCbcLineageGrid("Bạch cầu & Công thức bạch cầu", wbcList)}
+            ${renderCbcLineageGrid("Hồng cầu & Hemoglobin", rbcList)}
+            ${renderCbcLineageGrid("Tiểu cầu", pltList)}
+            ${renderCbcLineageGrid("Chỉ số khác", otherCbc)}
           </div>
         `;
       }
       return `
-        <div style="margin-bottom:8px;">
-          <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:4px;">📅 ${escapeHtml(dk)}</div>
-          <div style="display:flex; flex-wrap:wrap; gap:6px;">
-            ${dayItems.map(renderSingleLabPillHtml).join("")}
-          </div>
+        <div style="margin-bottom:10px;">
+          <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:5px;">📅 ${escapeHtml(dk)}</div>
+          ${renderLabGroupItemsHtml(dayItems)}
         </div>
       `;
     }).join("");
 
     return `
-      <div class="prob-item" style="background:#fff; margin-bottom:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="color:#0b2545;">${escapeHtml(grp)}</strong>
+      <div class="lab-panel-card">
+        <div class="lab-panel-head">
+          <strong style="color:#0b2545; font-size:14.5px;">${escapeHtml(grp)}</strong>
           <button type="button" class="btn-xs" onclick="toggleLabGroupPanel('${escapeHtml(grp).replace(/'/g, "\'")}')">Thu gọn</button>
         </div>
         ${bodyHtml}
@@ -2116,7 +2203,7 @@ function renderLabsByDateList(pt, selectedDate = "all") {
   const hasAnyOpen = isSearching || groupKeys.some(g => uiState.expandedLabGroups.has(g));
   container.innerHTML = buttonsHtml + (hasAnyOpen
     ? panelsHtml
-    : `<div class="muted" style="font-size:13px;">Bấm vào tên nhóm CLS phía trên để mở xem kết quả chi tiết.</div>`);
+    : `<div class="muted" style="font-size:13px; padding:4px 0;">Bấm vào tên nhóm CLS phía trên để mở xem kết quả chi tiết.</div>`);
   if (typeof bindLabLongPressHandlers === "function") bindLabLongPressHandlers(pt);
 }
 window.renderLabsByDateList = renderLabsByDateList;
