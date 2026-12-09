@@ -1639,6 +1639,12 @@ function getLatestLabMap(pt) {
 }
 
 function isLabAbnormal(item) {
+  if (!item) return false;
+  if (item.isAbnormal === true) return true;
+  const flag = String(item.flag || "").trim().toUpperCase();
+  if (flag === "H" || flag === "L" || flag === "HH" || flag === "LL" || flag === "ABNORMAL" || flag === "+") {
+    return true;
+  }
   const meta = (rulePack.labCatalog || []).find(c => c.code === item.code);
   if (!meta || !meta.isNumeric) return false;
   const num = parseFloat(String(item.value).replace(",", "."));

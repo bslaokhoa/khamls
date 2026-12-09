@@ -1888,6 +1888,241 @@ function openAddCustomLabModal() {
   }
 }
 
+
+// ----------------------------------------------------------------------------
+// 8. Hiển thị tab CLS theo nhóm (nút bấm mở từng nhóm) & gộp Công thức máu
+// ----------------------------------------------------------------------------
+const CBC_CODES_ORDER = [
+  "WBC", "NEU", "NEU_PCT", "NEU_ABS", "NEUPCT", "NEU#", "NEU%",
+  "LYM", "LYM_PCT", "LYM_ABS", "LYMPCT", "LYM#", "LYM%",
+  "MONO", "MONO_PCT", "MONO_ABS", "EOS", "EOS_PCT", "EOS_ABS",
+  "BASO", "BASO_PCT", "BASO_ABS", "NRBC", "NRBC_PCT", "NRBC_ABS",
+  "RBC", "HGB", "HB", "HCT", "MCV", "MCH", "MCHC", "RDW", "RDW_CV", "RDW_SD",
+  "PLT", "MPV", "PDW", "PCT_PLT"
+];
+
+function isCbcLabItem(item, meta) {
+  const code = String(item?.code || "").toUpperCase();
+  const name = String(item?.name || "").toLowerCase();
+  const grp = String(meta?.group || item?.group || "").toLowerCase();
+  if (name.includes("niệu") || grp.includes("nước tiểu")) return false;
+  if (grp.includes("huyết học") || grp.includes("công thức máu") || grp === "ctm") return true;
+  if (CBC_CODES_ORDER.includes(code)) return true;
+  return /^(wbc|neu|lym|mono|eos|baso|nrbc|rbc|hgb|hct|mcv|mch|mchc|rdw|plt|mpv|pdw)/i.test(code) ||
+    name.includes("bạch cầu") || name.includes("hemoglobin") || name.includes("hematocrit") || name.includes("tiểu cầu") || name.includes("hồng cầu");
+}
+
+function getNormalizedLabGroup(item) {
+  const meta = (typeof rulePack !== "undefined" && rulePack.labCatalog)
+    ? rulePack.labCatalog.find(c => c.code === item.code)
+    : null;
+  if (isCbcLabItem(item, meta)) return "Công thức máu";
+  const rawGrp = String((meta && meta.group) || item.group || "").trim();
+  const name = String(item.name || "").toLowerCase();
+  const code = String(item.code || "").toUpperCase();
+  if (name.includes("niệu") || rawGrp.toLowerCase().includes("nước tiểu")) return "Nước tiểu";
+  if (rawGrp) return rawGrp;
+  if (["PH", "PCO2", "PO2", "HCO3", "LACTATE"].includes(code)) return "Khí máu - Hồi sức";
+  if (["ECG", "CXR", "ECHO"].includes(code) || name.includes("siêu âm") || name.includes("x-quang") || name.includes("điện tâm đồ")) {
+    return "Chẩn đoán hình ảnh & TDCN";
+  }
+  return "CLS khác";
+}
+
+function toggleLabGroupPanel(groupKey) {
+  if (typeof uiState === "undefined") return;
+  uiState.expandedLabGroups = uiState.expandedLabGroups || new Set();
+  if (uiState.expandedLabGroups.has(groupKey)) {
+    uiState.expandedLabGroups.delete(groupKey);
+  } else {
+    uiState.expandedLabGroups.add(groupKey);
+  }
+  const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
+  const dateVal = document.getElementById("labDateFilterSelect")?.value || "all";
+  if (pt) renderLabsByDateList(pt, dateVal);
+}
+
+function setAllLabGroupsExpanded(expandAll, groupKeysJson) {
+  if (typeof uiState === "undefined") return;
+  uiState.expandedLabGroups = uiState.expandedLabGroups || new Set();
+  if (expandAll) {
+    try {
+      JSON.parse(groupKeysJson || "[]").forEach(k => uiState.expandedLabGroups.add(k));
+    } catch (_) {}
+  } else {
+    uiState.expandedLabGroups.clear();
+  }
+  const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
+  const dateVal = document.getElementById("labDateFilterSelect")?.value || "all";
+  if (pt) renderLabsByDateList(pt, dateVal);
+}
+
+function renderSingleLabPillHtml(item) {
+  const abn = typeof isLabAbnormal === "function" && isLabAbnormal(item);
+  const unitTxt = item.unit && item.unit !== "mô tả" ? ` ${escapeHtml(item.unit)}` : "";
+  return `
+    <span class="lab-pill ${abn ? "abnormal" : ""}"
+      data-lab-id="${escapeHtml(item.id || "")}"
+      data-longpress-key="${escapeHtml(item.code || "")}"
+      ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(item.id || "")}')"
+      title="Chạm/giữ để xem biểu đồ • Chạm đúp để sửa/xóa">
+      ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong>${unitTxt}
+    </span>
+  `;
+}
+
+function renderLabsByDateList(pt, selectedDate = "all") {
+  const container = document.getElementById("labsByDateContainer");
+  if (!container || !pt) return;
+
+  const allLabs = Array.isArray(pt.lab_results) ? pt.lab_results : [];
+  if (!allLabs.length) {
+    container.innerHTML = `<div class="muted">Chưa có kết quả cận lâm sàng nào. Bấm <b>+ Thêm kết quả CLS</b> hoặc <b>⬆ Nạp JSON CLS</b> để nhập.</div>`;
+    return;
+  }
+
+  const q = (typeof uiState !== "undefined" && uiState.labSearchQuery ? uiState.labSearchQuery : "").trim().toLowerCase();
+  const filtered = allLabs.filter(item => {
+    if (selectedDate && selectedDate !== "all" && item.date !== selectedDate) return false;
+    if (!q) return true;
+    const grp = getNormalizedLabGroup(item).toLowerCase();
+    const abn = typeof isLabAbnormal === "function" && isLabAbnormal(item);
+    if (q === "bất thường" || q === "bat thuong") return abn;
+    return String(item.name || "").toLowerCase().includes(q) ||
+      String(item.code || "").toLowerCase().includes(q) ||
+      String(item.value || "").toLowerCase().includes(q) ||
+      grp.includes(q);
+  });
+
+  if (!filtered.length) {
+    container.innerHTML = `<div class="muted">Không tìm thấy kết quả CLS phù hợp bộ lọc hiện tại.</div>`;
+    return;
+  }
+
+  const groupMap = new Map();
+  filtered.forEach(item => {
+    const grp = getNormalizedLabGroup(item);
+    if (!groupMap.has(grp)) groupMap.set(grp, []);
+    groupMap.get(grp).push(item);
+  });
+
+  const preferredOrder = [
+    "Công thức máu",
+    "Chức năng thận",
+    "Sinh hóa - Điện giải",
+    "Viêm - Nhiễm trùng",
+    "Men gan",
+    "Gan mật",
+    "Tim mạch",
+    "Đông máu",
+    "Chuyển hóa",
+    "Khí máu - Hồi sức",
+    "Nước tiểu",
+    "Chẩn đoán hình ảnh & TDCN"
+  ];
+  const groupKeys = Array.from(groupMap.keys()).sort((a, b) => {
+    const ia = preferredOrder.indexOf(a);
+    const ib = preferredOrder.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b, "vi");
+  });
+
+  uiState.expandedLabGroups = uiState.expandedLabGroups || new Set();
+  const isSearching = Boolean(q);
+
+  const buttonsHtml = `
+    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;">
+      ${groupKeys.map(grp => {
+        const items = groupMap.get(grp);
+        const abnCount = items.filter(it => typeof isLabAbnormal === "function" && isLabAbnormal(it)).length;
+        const isOpen = isSearching || uiState.expandedLabGroups.has(grp);
+        return `
+          <button type="button"
+            class="btn-sm ${isOpen ? "btn-primary" : ""}"
+            onclick="toggleLabGroupPanel('${escapeHtml(grp).replace(/'/g, "\'")}')"
+            style="display:inline-flex; align-items:center; gap:5px;">
+            <span>${escapeHtml(grp)}</span>
+            <span style="opacity:0.85;">(${items.length})</span>
+            ${abnCount > 0 ? `<span class="badge badge-danger" style="font-size:10.5px; padding:1px 5px;">${abnCount} !</span>` : ""}
+          </button>
+        `;
+      }).join("")}
+      ${groupKeys.length > 1 ? `
+        <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(true, '${escapeHtml(JSON.stringify(groupKeys)).replace(/'/g, "\'")}')">Mở tất cả</button>
+        <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(false, '[]')">Thu gọn</button>
+      ` : ""}
+    </div>
+  `;
+
+  const panelsHtml = groupKeys.map(grp => {
+    const isOpen = isSearching || uiState.expandedLabGroups.has(grp);
+    if (!isOpen) return "";
+
+    const items = groupMap.get(grp);
+    const byDate = new Map();
+    items.forEach(it => {
+      const dk = `${it.date || "Không rõ ngày"}${it.time ? " " + it.time : ""}`;
+      if (!byDate.has(dk)) byDate.set(dk, []);
+      byDate.get(dk).push(it);
+    });
+    const sortedDateKeys = Array.from(byDate.keys()).sort((a, b) => b.localeCompare(a));
+
+    const bodyHtml = sortedDateKeys.map(dk => {
+      let dayItems = byDate.get(dk);
+      if (grp === "Công thức máu") {
+        dayItems = [...dayItems].sort((a, b) => {
+          const ia = CBC_CODES_ORDER.indexOf(String(a.code || "").toUpperCase());
+          const ib = CBC_CODES_ORDER.indexOf(String(b.code || "").toUpperCase());
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+        });
+        return `
+          <div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:8px; background:#f8fafc;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong style="font-size:13px; color:#0b2545;">🩸 Công thức máu — ${escapeHtml(dk)}</strong>
+              <span class="muted" style="font-size:12px;">${dayItems.length} chỉ số</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${dayItems.map(renderSingleLabPillHtml).join("")}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div style="margin-bottom:8px;">
+          <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:4px;">📅 ${escapeHtml(dk)}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${dayItems.map(renderSingleLabPillHtml).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="prob-item" style="background:#fff; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="color:#0b2545;">${escapeHtml(grp)}</strong>
+          <button type="button" class="btn-xs" onclick="toggleLabGroupPanel('${escapeHtml(grp).replace(/'/g, "\'")}')">Thu gọn</button>
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  }).join("");
+
+  const hasAnyOpen = isSearching || groupKeys.some(g => uiState.expandedLabGroups.has(g));
+  container.innerHTML = buttonsHtml + (hasAnyOpen
+    ? panelsHtml
+    : `<div class="muted" style="font-size:13px;">Bấm vào tên nhóm CLS phía trên để mở xem kết quả chi tiết.</div>`);
+  if (typeof bindLabLongPressHandlers === "function") bindLabLongPressHandlers(pt);
+}
+window.renderLabsByDateList = renderLabsByDateList;
+window.toggleLabGroupPanel = toggleLabGroupPanel;
+window.setAllLabGroupsExpanded = setAllLabGroupsExpanded;
+
 // Xuất ra window để các module khác trong app gọi được
 window.AppSync = {
   syncAllNow,

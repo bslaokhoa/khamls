@@ -161,21 +161,32 @@ function renderOverviewSection(pt) {
 
   const latestMap = getLatestLabMap(pt);
   const latestList = Object.values(latestMap);
+  const abnormalLabs = latestList.filter(item => isLabAbnormal(item));
+  const topAbnormalLabs = abnormalLabs.slice(0, 5);
   const labsStrip = document.getElementById("overviewLabsStrip");
   if (latestList.length === 0) {
     labsStrip.innerHTML = `<span class="muted">Chưa có kết quả CLS. <a href="javascript:void(0)" onclick="switchDetailSection('labs')">Nhập CLS</a></span>`;
-  } else {
+  } else if (abnormalLabs.length === 0) {
     labsStrip.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <span class="muted">CLS gần nhất (nhấn giữ từng chỉ số để xem biểu đồ):</span>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="muted">CLS gần nhất: Chưa ghi nhận chỉ số bất thường (${latestList.length} chỉ số đã nhập).</span>
+        <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
+      </div>
+    `;
+  } else {
+    const moreCount = abnormalLabs.length - topAbnormalLabs.length;
+    labsStrip.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+        <span class="muted">CLS bất thường (${topAbnormalLabs.length}/${abnormalLabs.length} chỉ số — nhấn giữ để xem biểu đồ):</span>
         <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:6px;">
-        ${latestList.map(item => `
-          <span class="lab-pill ${isLabAbnormal(item) ? "abnormal" : ""}" data-longpress-key="${item.code}">
-            ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? escapeHtml(item.unit) : ""} <span class="muted" style="font-size:11px;">(${item.date.slice(5)})</span>
+        ${topAbnormalLabs.map(item => `
+          <span class="lab-pill abnormal" data-longpress-key="${item.code}">
+            ${escapeHtml(item.name)}: <strong>${escapeHtml(item.value)}</strong> ${item.unit !== "mô tả" ? escapeHtml(item.unit) : ""} <span class="muted" style="font-size:11px;">(${(item.date || "").slice(5)})</span>
           </span>
         `).join("")}
+        ${moreCount > 0 ? `<button type="button" class="btn-xs" onclick="switchDetailSection('labs')">+${moreCount} bất thường khác</button>` : ""}
       </div>
     `;
     bindLongPressHandlers(labsStrip, openSingleLabTrendModal);
