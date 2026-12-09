@@ -4441,10 +4441,22 @@ function renderRepoNextLabsTab(body, q) {
           <div class="tag-pool" style="margin-top:8px; padding-top:8px; border-top:1px dashed #e2e8f0;">
             ${items.map(c => {
               const idx = catalog.indexOf(c);
-              const rangeTxt = (c.low !== undefined || c.high !== undefined) ? ` [${c.low ?? ""}–${c.high ?? ""}]` : "";
+              const codeUp = String(c.code || "").toUpperCase();
+              const extra = (typeof EXTRA_LAB_RANGES !== "undefined" && c.isNumeric !== false) ? EXTRA_LAB_RANGES[codeUp] : null;
+              const effLow = c.low !== undefined ? c.low : (extra ? extra[0] : undefined);
+              const effHigh = c.high !== undefined ? c.high : (extra ? extra[1] : undefined);
+              let rangeBadge = "";
+              if (c.ref && String(c.ref).trim()) {
+                rangeBadge = ` <span style="color:#0369a1; font-weight:600;">[BT: ${escapeHtmlBasic(c.ref)}]</span>`;
+              } else if (effLow !== undefined || effHigh !== undefined) {
+                const rStr = (effLow === 0 && effHigh !== undefined) ? `< ${effHigh}` : `${effLow ?? ""}–${effHigh ?? ""}`;
+                rangeBadge = ` <span style="color:#0369a1; font-weight:600;">[BT: ${escapeHtmlBasic(rStr)}]</span>`;
+              } else if (c.isNumeric !== false) {
+                rangeBadge = ` <span class="muted" style="font-size:11px;">(chưa có ngưỡng)</span>`;
+              }
               return `
-                <span class="repo-field-chip" style="padding:5px 9px; font-size:12.5px; cursor:pointer;" title="Chạm để sửa thông số CLS" onclick="openEditRepoLabCatalogModal(${idx})">
-                  <span><strong>${escapeHtmlBasic(c.code)}</strong> · ${escapeHtmlBasic(c.name)}${c.unit ? ` (${escapeHtmlBasic(c.unit)})` : ""}${escapeHtmlBasic(rangeTxt)}</span>
+                <span class="repo-field-chip" style="padding:5px 9px; font-size:12.5px; cursor:pointer;" title="Chạm để sửa thông số & ngưỡng bình thường" onclick="openEditRepoLabCatalogModal(${idx})">
+                  <span><strong>${escapeHtmlBasic(c.code)}</strong> · ${escapeHtmlBasic(c.name)}${c.unit ? ` (${escapeHtmlBasic(c.unit)})` : ""}${rangeBadge}</span>
                   <button type="button" class="btn-xs btn-danger" style="min-height:18px; padding:0 5px; margin-left:4px;" onclick="event.stopPropagation(); deleteRepoLabCatalogItem(${idx})" title="Xóa khỏi danh mục">×</button>
                 </span>
               `;
@@ -4687,6 +4699,11 @@ function applyBulkImportLabCatalog() {
 function openEditRepoLabCatalogModal(idx) {
   const item = (rulePack.labCatalog || [])[idx];
   if (!item) return;
+  const extra = (typeof EXTRA_LAB_RANGES !== "undefined" && item.isNumeric !== false)
+    ? EXTRA_LAB_RANGES[String(item.code || "").toUpperCase()]
+    : null;
+  const effLow = item.low !== undefined ? item.low : (extra ? extra[0] : "");
+  const effHigh = item.high !== undefined ? item.high : (extra ? extra[1] : "");
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
@@ -4704,8 +4721,9 @@ function openEditRepoLabCatalogModal(idx) {
           <option value="0" ${item.isNumeric === false ? "selected" : ""}>Mô tả (chữ)</option>
         </select>
       </div>
-      <div><label>Ngưỡng thấp</label><input type="number" step="any" id="edtLabCatLow" value="${item.low !== undefined ? escapeHtmlBasic(String(item.low)) : ""}" /></div>
-      <div><label>Ngưỡng cao</label><input type="number" step="any" id="edtLabCatHigh" value="${item.high !== undefined ? escapeHtmlBasic(String(item.high)) : ""}" /></div>
+      <div><label>Ngưỡng thấp</label><input type="number" step="any" id="edtLabCatLow" value="${effLow !== "" ? escapeHtmlBasic(String(effLow)) : ""}" placeholder="VD: 0 hoặc 3.5" /></div>
+      <div><label>Ngưỡng cao</label><input type="number" step="any" id="edtLabCatHigh" value="${effHigh !== "" ? escapeHtmlBasic(String(effHigh)) : ""}" placeholder="VD: 17 hoặc 5.0" /></div>
+      <div style="grid-column:1 / -1;"><label>Ngưỡng hiển thị / định tính (tùy chọn)</label><input type="text" id="edtLabCatRef" value="${escapeHtmlBasic(item.ref || "")}" placeholder="VD: Nam < 40; Nữ < 31 hoặc Âm tính (< 0.1)" /></div>
     </div>
     <div style="margin-top:12px;">
       <button type="button" class="btn-primary" style="width:100%;" onclick="saveEditedRepoLabCatalog(${idx})">Lưu thay đổi</button>
@@ -4725,6 +4743,7 @@ function saveEditedRepoLabCatalog(idx) {
   const isNumeric = document.getElementById("edtLabCatNumeric")?.value !== "0";
   const lowRaw = document.getElementById("edtLabCatLow")?.value;
   const highRaw = document.getElementById("edtLabCatHigh")?.value;
+  const refRaw = (document.getElementById("edtLabCatRef")?.value || "").trim();
   if (!code || !name) return alert("Cần nhập mã và tên xét nghiệm.");
 
   pushUndoSnapshot();
@@ -4733,10 +4752,13 @@ function saveEditedRepoLabCatalog(idx) {
   else delete next.low;
   if (highRaw !== "" && !isNaN(Number(highRaw))) next.high = Number(highRaw);
   else delete next.high;
+  if (refRaw) next.ref = refRaw;
+  else delete next.ref;
   rulePack.labCatalog[idx] = next;
   saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   closeModal();
   rerenderActiveRepo();
+  if (getCurrentPatient() && typeof renderLabsSection === "function") renderLabsSection(getCurrentPatient());
   showToast("Đã cập nhật chỉ số CLS");
 }
 

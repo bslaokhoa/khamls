@@ -1774,6 +1774,8 @@ function openAddCustomLabCatalogModal() {
       <div><label>Tên xét nghiệm / CLS</label><input type="text" id="newLabName" placeholder="VD: BNP máu" /></div>
       <div><label>Đơn vị (hoặc "mô tả")</label><input type="text" id="newLabUnit" placeholder="VD: pg/mL" /></div>
       <div><label>Nhóm</label><input type="text" id="newLabGroup" value="Tùy chỉnh" /></div>
+      <div><label>Ngưỡng thấp (tùy chọn)</label><input type="number" step="any" id="newLabLow" placeholder="VD: 0" /></div>
+      <div><label>Ngưỡng cao (tùy chọn)</label><input type="number" step="any" id="newLabHigh" placeholder="VD: 100" /></div>
     </div>
     <div style="margin-top:12px;"><button class="btn-primary" style="width:100%;" onclick="saveCustomLabCatalog()">Lưu loại XN</button></div>
   `;
@@ -1788,11 +1790,16 @@ function saveCustomLabCatalog() {
   const group = document.getElementById("newLabGroup").value.trim() || "Tùy chỉnh";
   if (!code || !name) return alert("Nhập mã và tên xét nghiệm.");
 
+  const lowRaw = document.getElementById("newLabLow")?.value;
+  const highRaw = document.getElementById("newLabHigh")?.value;
   pushUndoSnapshot();
   rulePack.labCatalog = rulePack.labCatalog || [];
-  rulePack.labCatalog.push({
+  const rec = {
     code, name, unit, group, isNumeric: unit !== "mô tả"
-  });
+  };
+  if (lowRaw !== "" && lowRaw !== undefined && !isNaN(Number(lowRaw))) rec.low = Number(lowRaw);
+  if (highRaw !== "" && highRaw !== undefined && !isNaN(Number(highRaw))) rec.high = Number(highRaw);
+  rulePack.labCatalog.push(rec);
   saveDb(getCurrentPatient()?.id || null);
   closeModal();
   if (getCurrentPatient()) renderLabsSection(getCurrentPatient());
