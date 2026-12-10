@@ -1,4 +1,4 @@
-const CACHE_NAME = "kham-ls-pwa-v30.0";
+const CACHE_NAME = "kham-ls-pwa-v1.0";
 const ASSETS = [
   "./",
   "./style.css",
