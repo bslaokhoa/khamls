@@ -45,9 +45,21 @@ function getFirebaseConfig() {
 }
 
 let rulePack = JSON.parse(localStorage.getItem(RULES_KEY) || "null") || JSON.parse(JSON.stringify(DEFAULT_RULE_PACK));
-if (!rulePack.labCatalog || !rulePack.labCatalog.length) {
-  rulePack.labCatalog = DEFAULT_LAB_CATALOG;
+if (!Array.isArray(rulePack.labCatalog) || !rulePack.labCatalog.length) {
+  rulePack.labCatalog = JSON.parse(JSON.stringify(DEFAULT_LAB_CATALOG));
 }
+function ensureAllLabsInCatalog() {
+  rulePack.labCatalog = Array.isArray(rulePack.labCatalog) ? rulePack.labCatalog : [];
+  const existingCodes = new Set(rulePack.labCatalog.map(c => String(c.code || "").toUpperCase()));
+  DEFAULT_LAB_CATALOG.forEach(def => {
+    const codeUp = String(def.code || "").toUpperCase();
+    if (codeUp && !existingCodes.has(codeUp)) {
+      rulePack.labCatalog.push(JSON.parse(JSON.stringify(def)));
+      existingCodes.add(codeUp);
+    }
+  });
+}
+ensureAllLabsInCatalog();
 if (!rulePack.vasopressorPresets || !rulePack.vasopressorPresets.length) {
   rulePack.vasopressorPresets = JSON.parse(JSON.stringify(DEFAULT_RULE_PACK.vasopressorPresets));
 }
@@ -235,6 +247,32 @@ function normalizeToolsPack() {
 normalizeToolsPack();
 
 let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || createSeedDatabase();
+(function syncPatientLabsIntoCatalog() {
+  const existingCodes = new Set((rulePack.labCatalog || []).map(c => String(c.code || "").toUpperCase()));
+  (db.patients || []).forEach(p => {
+    (p.lab_results || []).forEach(r => {
+      const codeUp = String(r.code || "").trim().toUpperCase();
+      if (!codeUp || existingCodes.has(codeUp)) return;
+      const num = parseFloat(String(r.value || "").replace(",", "."));
+      const isNum = r.unit !== "mô tả" && !isNaN(num);
+      const extra = (typeof EXTRA_LAB_RANGES !== "undefined" && isNum) ? EXTRA_LAB_RANGES[codeUp] : null;
+      const entry = {
+        code: codeUp,
+        name: r.name || codeUp,
+        unit: r.unit || "",
+        group: r.group || "Tùy chỉnh",
+        isNumeric: isNum
+      };
+      if (r.low !== undefined && r.low !== null && r.low !== "") entry.low = Number(r.low);
+      else if (extra) entry.low = extra[0];
+      if (r.high !== undefined && r.high !== null && r.high !== "") entry.high = Number(r.high);
+      else if (extra) entry.high = extra[1];
+      if (r.ref) entry.ref = r.ref;
+      rulePack.labCatalog.push(entry);
+      existingCodes.add(codeUp);
+    });
+  });
+})();
 
 const CLS_CHART_PREF_KEY = "khamls_cls_chart_codes_v1";
 const OVERVIEW_LAB_PREF_KEY = "khamls_overview_lab_codes_v1";

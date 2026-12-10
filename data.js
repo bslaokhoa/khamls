@@ -2,32 +2,96 @@
    1. PRESET LAB CATALOG & CLINICAL KNOWLEDGE / SUGGESTION BASE
    ========================================================================== */
 const DEFAULT_LAB_CATALOG = [
-  { code: "K", name: "Kali máu (K+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 3.5, high: 5.0, isNumeric: true },
-  { code: "NA", name: "Natri máu (Na+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 135, high: 145, isNumeric: true },
-  { code: "CL", name: "Clo máu (Cl-)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 98, high: 107, isNumeric: true },
+  // Công thức máu
+  { code: "WBC", name: "Bạch cầu (WBC)", unit: "G/L", group: "Công thức máu", low: 4.0, high: 10.0, isNumeric: true },
+  { code: "NEU_PCT", name: "NEU%", unit: "%", group: "Công thức máu", low: 45, high: 75, isNumeric: true },
+  { code: "NEU_ABS", name: "NEU#", unit: "G/L", group: "Công thức máu", low: 1.8, high: 7.5, isNumeric: true },
+  { code: "LYM_PCT", name: "LYM%", unit: "%", group: "Công thức máu", low: 20, high: 35, isNumeric: true },
+  { code: "LYM_ABS", name: "LYM#", unit: "G/L", group: "Công thức máu", low: 0.8, high: 3.5, isNumeric: true },
+  { code: "MONO_PCT", name: "MONO%", unit: "%", group: "Công thức máu", low: 4, high: 10, isNumeric: true },
+  { code: "MONO_ABS", name: "MONO#", unit: "G/L", group: "Công thức máu", low: 0.16, high: 1.0, isNumeric: true },
+  { code: "EOS_PCT", name: "EOS%", unit: "%", group: "Công thức máu", low: 1, high: 8, isNumeric: true },
+  { code: "EOS_ABS", name: "EOS#", unit: "G/L", group: "Công thức máu", low: 0.01, high: 0.8, isNumeric: true },
+  { code: "BASO_PCT", name: "BASO%", unit: "%", group: "Công thức máu", low: 0, high: 2, isNumeric: true },
+  { code: "BASO_ABS", name: "BASO#", unit: "G/L", group: "Công thức máu", low: 0, high: 0.2, isNumeric: true },
+  { code: "IG_PCT", name: "IG%", unit: "%", group: "Công thức máu", low: 0.16, high: 0.61, isNumeric: true },
+  { code: "RBC", name: "Hồng cầu (RBC)", unit: "T/L", group: "Công thức máu", low: 3.8, high: 5.5, isNumeric: true },
+  { code: "HGB", name: "Hemoglobin (Hb)", unit: "g/L", group: "Công thức máu", low: 120, high: 160, isNumeric: true },
+  { code: "HCT", name: "Hematocrit (HCT)", unit: "%", group: "Công thức máu", low: 35, high: 50, isNumeric: true },
+  { code: "MCV", name: "MCV", unit: "fL", group: "Công thức máu", low: 78, high: 100, isNumeric: true },
+  { code: "MCH", name: "MCH", unit: "pg", group: "Công thức máu", low: 26.7, high: 30.7, isNumeric: true },
+  { code: "MCHC", name: "MCHC", unit: "g/L", group: "Công thức máu", low: 320, high: 350, isNumeric: true },
+  { code: "RDW", name: "RDW", unit: "%", group: "Công thức máu", low: 12, high: 20, isNumeric: true },
+  { code: "NRBC_PCT", name: "NRBC%", unit: "%", group: "Công thức máu", low: 0, high: 2.0, isNumeric: true },
+  { code: "NRBC_ABS", name: "NRBC#", unit: "G/L", group: "Công thức máu", low: 0, high: 2.0, isNumeric: true },
+  { code: "PLT", name: "Tiểu cầu (PLT)", unit: "G/L", group: "Công thức máu", low: 150, high: 450, isNumeric: true },
+  { code: "MPV", name: "MPV", unit: "fL", group: "Công thức máu", low: 7, high: 12, isNumeric: true },
+
+  // Chức năng thận
   { code: "CR", name: "Creatinin máu", unit: "µmol/L", group: "Chức năng thận", low: 53, high: 115, isNumeric: true },
   { code: "URE", name: "Ure máu", unit: "mmol/L", group: "Chức năng thận", low: 2.5, high: 7.5, isNumeric: true },
   { code: "EGFR", name: "eGFR (CKD-EPI)", unit: "ml/ph/1.73m²", group: "Chức năng thận", low: 60, high: 999, isNumeric: true },
-  { code: "GLU", name: "Glucose máu", unit: "mmol/L", group: "Chuyển hóa", low: 3.9, high: 7.8, isNumeric: true },
-  { code: "HBA1C", name: "HbA1c", unit: "%", group: "Chuyển hóa", low: 4.0, high: 6.5, isNumeric: true },
-  { code: "WBC", name: "Bạch cầu (WBC)", unit: "G/L", group: "Huyết học", low: 4.0, high: 10.0, isNumeric: true },
-  { code: "HGB", name: "Hemoglobin (Hb)", unit: "g/L", group: "Huyết học", low: 120, high: 160, isNumeric: true },
-  { code: "PLT", name: "Tiểu cầu (PLT)", unit: "G/L", group: "Huyết học", low: 150, high: 450, isNumeric: true },
+
+  // Sinh hóa - Điện giải
+  { code: "NA", name: "Natri máu (Na+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 135, high: 145, isNumeric: true },
+  { code: "K", name: "Kali máu (K+)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 3.5, high: 5.0, isNumeric: true },
+  { code: "CL", name: "Clo máu (Cl-)", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 98, high: 107, isNumeric: true },
+  { code: "CA", name: "Calci máu toàn phần", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 2.1, high: 2.6, isNumeric: true },
+  { code: "MG", name: "Magie máu", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 0.7, high: 1.05, isNumeric: true },
+  { code: "GLU", name: "Glucose máu", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 3.9, high: 7.8, isNumeric: true },
+  { code: "HBA1C", name: "HbA1c", unit: "%", group: "Sinh hóa - Điện giải", low: 4.0, high: 6.5, isNumeric: true },
+  { code: "AMYLASE", name: "Amylase máu", unit: "U/L", group: "Sinh hóa - Điện giải", low: 28, high: 100, isNumeric: true },
+  { code: "LIPASE", name: "Lipase máu", unit: "U/L", group: "Sinh hóa - Điện giải", low: 13, high: 60, isNumeric: true },
+
+  // Chức năng gan - Mật
+  { code: "AST", name: "AST (GOT)", unit: "U/L", group: "Chức năng gan - Mật", low: 0, high: 40, isNumeric: true },
+  { code: "ALT", name: "ALT (GPT)", unit: "U/L", group: "Chức năng gan - Mật", low: 0, high: 40, isNumeric: true },
+  { code: "GGT", name: "GGT", unit: "U/L", group: "Chức năng gan - Mật", low: 0, high: 40, isNumeric: true },
+  { code: "BIL_T", name: "Bilirubin toàn phần", unit: "µmol/L", group: "Chức năng gan - Mật", low: 0, high: 17.1, isNumeric: true },
+  { code: "BIL_D", name: "Bilirubin trực tiếp", unit: "µmol/L", group: "Chức năng gan - Mật", low: 0, high: 5.0, isNumeric: true },
+  { code: "ALB", name: "Albumin máu", unit: "g/L", group: "Chức năng gan - Mật", low: 35, high: 52, isNumeric: true },
+  { code: "NH3", name: "NH3 máu", unit: "µmol/L", group: "Chức năng gan - Mật", low: 16, high: 60, isNumeric: true },
+
+  // Viêm - Nhiễm trùng
   { code: "CRP", name: "CRP định lượng", unit: "mg/L", group: "Viêm - Nhiễm trùng", low: 0, high: 5.0, isNumeric: true },
-  { code: "PCT", name: "Procalcitonin", unit: "ng/mL", group: "Viêm - Nhiễm trùng", low: 0, high: 0.05, isNumeric: true },
-  { code: "AST", name: "AST (GOT)", unit: "U/L", group: "Men gan", low: 0, high: 40, isNumeric: true },
-  { code: "ALT", name: "ALT (GPT)", unit: "U/L", group: "Men gan", low: 0, high: 40, isNumeric: true },
-  { code: "BIL_T", name: "Bilirubin toàn phần", unit: "µmol/L", group: "Gan mật", low: 0, high: 17.1, isNumeric: true },
-  { code: "ALB", name: "Albumin máu", unit: "g/L", group: "Gan mật", low: 35, high: 52, isNumeric: true },
-  { code: "AMYLASE", name: "Amylase máu", unit: "U/L", group: "Tụy - Tiêu hóa", low: 28, high: 100, isNumeric: true },
-  { code: "LIPASE", name: "Lipase máu", unit: "U/L", group: "Tụy - Tiêu hóa", low: 13, high: 60, isNumeric: true },
-  { code: "LACTATE", name: "Lactate máu", unit: "mmol/L", group: "ICU - Hồi sức", low: 0.5, high: 2.0, isNumeric: true },
+  { code: "PCT", name: "Procalcitonin (PCT)", unit: "ng/mL", group: "Viêm - Nhiễm trùng", low: 0, high: 0.05, isNumeric: true },
+
+  // Tim mạch & Đông máu
   { code: "NTPROBNP", name: "NT-proBNP", unit: "pg/mL", group: "Tim mạch", low: 0, high: 125, isNumeric: true },
   { code: "TROPONIN", name: "Troponin I/T hs", unit: "ng/L", group: "Tim mạch", low: 0, high: 14, isNumeric: true },
   { code: "INR", name: "INR (Đông máu)", unit: "chỉ số", group: "Đông máu", low: 0.8, high: 1.2, isNumeric: true },
-  { code: "ECG", name: "Điện tâm đồ (ECG)", unit: "mô tả", group: "Thăm dò chức năng", isNumeric: false },
-  { code: "CXR", name: "X-quang ngực thẳng", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false },
-  { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Chẩn đoán hình ảnh", isNumeric: false }
+
+  // Khí máu - Hồi sức
+  { code: "PH", name: "pH máu động mạch", unit: "", group: "Khí máu - Hồi sức", low: 7.35, high: 7.45, isNumeric: true },
+  { code: "PCO2", name: "pCO2", unit: "mmHg", group: "Khí máu - Hồi sức", low: 35, high: 45, isNumeric: true },
+  { code: "PO2", name: "pO2", unit: "mmHg", group: "Khí máu - Hồi sức", low: 80, high: 100, isNumeric: true },
+  { code: "HCO3", name: "HCO3-", unit: "mmol/L", group: "Khí máu - Hồi sức", low: 22, high: 26, isNumeric: true },
+  { code: "LACTATE", name: "Lactate máu", unit: "mmol/L", group: "Khí máu - Hồi sức", low: 0.5, high: 2.0, isNumeric: true },
+
+  // Nước tiểu
+  { code: "NA_URINE", name: "Natri niệu", unit: "mmol/L", group: "Nước tiểu", low: 160, high: 250, isNumeric: true },
+  { code: "K_URINE", name: "Kali niệu", unit: "mmol/L", group: "Nước tiểu", low: 26, high: 123, isNumeric: true },
+  { code: "CL_URINE", name: "Clo niệu", unit: "mmol/L", group: "Nước tiểu", low: 200, high: 270, isNumeric: true },
+  { code: "CA_URINE", name: "Calci niệu", unit: "mmol/L", group: "Nước tiểu", low: 2.5, high: 7.5, isNumeric: true },
+  { code: "URINE_SG", name: "Tỷ trọng nước tiểu (SG)", unit: "", group: "Nước tiểu", low: 1.01, high: 1.025, isNumeric: true },
+  { code: "URINE_PH", name: "pH nước tiểu", unit: "", group: "Nước tiểu", low: 4.8, high: 7.5, isNumeric: true },
+  { code: "URINE_PRO", name: "Protein niệu", unit: "g/L", group: "Nước tiểu", low: 0, high: 0.1, isNumeric: true },
+  { code: "URINE_LEU", name: "Bạch cầu niệu", unit: "Leu/µL", group: "Nước tiểu", low: 0, high: 10, isNumeric: true },
+  { code: "URINE_URO", name: "Urobilinogen niệu", unit: "µmol/L", group: "Nước tiểu", low: 0, high: 17, isNumeric: true },
+  { code: "URINE_ALB_CR", name: "uACR (Albumin/Creatinin niệu)", unit: "mg/g", group: "Nước tiểu", low: 0, high: 30, isNumeric: true },
+  { code: "URINE_GLU", name: "Glucose niệu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+  { code: "URINE_BIL", name: "Bilirubin niệu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+  { code: "URINE_KET", name: "Ketone niệu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+  { code: "URINE_NIT", name: "Nitrit niệu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+  { code: "URINE_BLD", name: "Hồng cầu niệu (BLD)", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+  { code: "URINE_COLOR", name: "Màu sắc nước tiểu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+  { code: "URINE_CLARITY", name: "Độ trong nước tiểu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
+
+  // Chẩn đoán hình ảnh & TDCN
+  { code: "ECG", name: "Điện tâm đồ (ECG)", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
+  { code: "CXR", name: "X-quang ngực thẳng", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
+  { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
+  { code: "US_ABD", name: "Siêu âm bụng tổng quát", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false }
 ];
 
 const DEFAULT_CLINICAL_TOOLS = [

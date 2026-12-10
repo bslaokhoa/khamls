@@ -403,7 +403,7 @@ function autoDetectToolCheckedIndices(pt, tool) {
 }
 
 function autoDetectChildPughChoices(pt) {
-  const f = extractPatientClinicalFacts(pt);
+  const f = buildPatientClinicalFacts(pt);
   const choices = { bil: 1, alb: 1, inr: 1, ascites: 1, encephalopathy: 1 };
   const reasons = [];
 
@@ -731,6 +731,7 @@ function openEditToolModal(toolId) {
 
 function openToolEditorModal(existingTool) {
   const isEdit = !!existingTool;
+  const isChildPugh = !!(existingTool && existingTool.type === "cirrhosis_child_pugh" && Array.isArray(existingTool.childPughDomains));
   const items = existingTool ? normalizeChecklistItems(existingTool.checklistItems, existingTool.fields) : [
     { label: "Tiêu chí / hạng mục 1", points: 1 },
     { label: "Tiêu chí / hạng mục 2", points: 1 }
@@ -770,21 +771,42 @@ function openToolEditorModal(existingTool) {
       <input type="text" id="tiLowText" value="${(existingTool?.lowText || "Chưa ghi nhận bất thường.").replace(/"/g, "&quot;")}" />
     </div>
 
-    <div style="margin-top:12px;">
-      <div class="prob-top" style="margin-bottom:6px;">
-        <label style="margin:0;">Danh sách tiêu chí / câu hỏi (chỉnh sửa trực tiếp hoặc thêm dòng)</label>
-        <button type="button" class="btn-xs btn-primary" onclick="addToolEditorCriterionRow()">+ Thêm dòng</button>
+    ${isChildPugh ? `
+      <div style="margin-top:12px;">
+        <label style="margin-bottom:6px; display:block;">5 nhóm thông số Child-Pugh (1đ / 2đ / 3đ mỗi nhóm)</label>
+        <div id="tiChildPughDomainsBox" style="display:flex; flex-direction:column; gap:8px;">
+          ${existingTool.childPughDomains.map((dom, dIdx) => `
+            <div class="ti-cp-domain prob-item" data-domain-key="${escapeHtmlBasic(dom.key)}" style="background:#fff; margin:0; padding:8px;">
+              <input type="text" class="ti-cp-dom-lbl" value="${escapeHtmlBasic(dom.label)}" style="font-weight:700; margin-bottom:6px;" />
+              <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;">
+                ${(dom.options || []).map(opt => `
+                  <div>
+                    <span class="muted" style="font-size:11px; font-weight:700;">${opt.points} điểm:</span>
+                    <input type="text" class="ti-cp-opt-lbl" data-pts="${opt.points}" value="${escapeHtmlBasic(opt.label)}" style="font-size:12.5px;" />
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
       </div>
-      <div id="tiCriteriaRows">
-        ${items.map(it => `
-          <div class="ti-crit-row" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
-            <input type="text" class="ti-lbl" value="${it.label.replace(/"/g, "&quot;")}" placeholder="Nội dung tiêu chí..." style="flex:1;" />
-            <input type="number" class="ti-pts" value="${it.points}" style="width:74px; min-height:42px;" title="Điểm" />
-            <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
-          </div>
-        `).join("")}
+    ` : `
+      <div style="margin-top:12px;">
+        <div class="prob-top" style="margin-bottom:6px;">
+          <label style="margin:0;">Danh sách tiêu chí / câu hỏi (chỉnh sửa trực tiếp hoặc thêm dòng)</label>
+          <button type="button" class="btn-xs btn-primary" onclick="addToolEditorCriterionRow()">+ Thêm dòng</button>
+        </div>
+        <div id="tiCriteriaRows">
+          ${items.map(it => `
+            <div class="ti-crit-row" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+              <input type="text" class="ti-lbl" value="${it.label.replace(/"/g, "&quot;")}" placeholder="Nội dung tiêu chí..." style="flex:1;" />
+              <input type="number" class="ti-pts" value="${it.points}" style="width:74px; min-height:42px;" title="Điểm" />
+              <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
+            </div>
+          `).join("")}
+        </div>
       </div>
-    </div>
+    `}
 
     <div style="margin-top:14px;">
       <button type="button" class="btn-primary" style="width:100%;" onclick="saveToolFromEditor(${isEdit ? `'${existingTool.id}'` : "null"})">
@@ -815,20 +837,36 @@ function saveToolFromEditor(existingId) {
   const name = document.getElementById("tiName").value.trim();
   if (!name) return alert("Vui lòng nhập tên công cụ.");
 
-  const critRows = Array.from(document.querySelectorAll("#tiCriteriaRows .ti-crit-row"));
-  const checklistItems = critRows.map(r => ({
-    label: (r.querySelector(".ti-lbl")?.value || "").trim(),
-    points: Number(r.querySelector(".ti-pts")?.value ?? 1)
-  })).filter(it => it.label);
+  const cpBox = document.getElementById("tiChildPughDomainsBox");
+  let childPughDomains = null;
+  let checklistItems = [];
 
-  if (!checklistItems.length) return alert("Vui lòng nhập ít nhất 1 tiêu chí.");
+  if (cpBox) {
+    childPughDomains = Array.from(cpBox.querySelectorAll(".ti-cp-domain")).map(domEl => {
+      const key = domEl.dataset.domainKey || "";
+      const label = (domEl.querySelector(".ti-cp-dom-lbl")?.value || "").trim();
+      const options = Array.from(domEl.querySelectorAll(".ti-cp-opt-lbl")).map(optEl => ({
+        points: Number(optEl.dataset.pts || 1),
+        label: (optEl.value || "").trim()
+      }));
+      return { key, label, options };
+    });
+  } else {
+    const critRows = Array.from(document.querySelectorAll("#tiCriteriaRows .ti-crit-row"));
+    checklistItems = critRows.map(r => ({
+      label: (r.querySelector(".ti-lbl")?.value || "").trim(),
+      points: Number(r.querySelector(".ti-pts")?.value ?? 1)
+    })).filter(it => it.label);
+    if (!checklistItems.length) return alert("Vui lòng nhập ít nhất 1 tiêu chí.");
+  }
 
+  const existingObj = existingId ? rulePack.clinicalTools.find(x => x.id === existingId) : null;
   const toolObj = {
     id: existingId || ("custom_tool_" + Date.now()),
     name,
     diseaseTag: document.getElementById("tiDisease").value.trim() || "Tổng quát",
-    type: existingId ? ((rulePack.clinicalTools.find(x => x.id === existingId)?.type) || "checklist_panel") : "checklist_panel",
-    checklistItems,
+    type: existingObj?.type || "checklist_panel",
+    ...(childPughDomains ? { childPughDomains } : { checklistItems }),
     thresholdHigh: Number(document.getElementById("tiThreshold").value ?? 2),
     highText: document.getElementById("tiHighText").value.trim() || "Có dấu hiệu bất thường.",
     lowText: document.getElementById("tiLowText").value.trim() || "Chưa ghi nhận bất thường."
@@ -3490,7 +3528,7 @@ function renderRepositoryIntoTarget(container) {
   container.innerHTML = `
     <div class="card">
       <div class="card-title">
-        <span>📦 Kho gợi ý (Chẩn đoán, Tiền sử, Lý do vào viện, Sinh hoạt, Thuốc, Khám cơ quan, Đề nghị CLS)</span>
+        <span>📦 Kho gợi ý (Chẩn đoán, Tiền sử, Lý do vào viện, Sinh hoạt, Thuốc, Khám cơ quan, CLS)</span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-sm" onclick="downloadCurrentRulePack()">⬇ Xuất JSON</button>
           <button type="button" class="btn-sm" onclick="openRuleImportModal()">⬆ Nạp JSON</button>
@@ -3504,7 +3542,7 @@ function renderRepositoryIntoTarget(container) {
         <button type="button" class="chip ${sub === "functional" ? "active" : ""}" onclick="switchRepoSubTab('functional')">Sinh hoạt</button>
         <button type="button" class="chip ${sub === "drugs" ? "active" : ""}" onclick="switchRepoSubTab('drugs')">Thuốc &amp; Liều</button>
         <button type="button" class="chip ${sub === "organs" ? "active" : ""}" onclick="switchRepoSubTab('organs')">Khám cơ quan</button>
-        <button type="button" class="chip ${sub === "next_labs" ? "active" : ""}" onclick="switchRepoSubTab('next_labs')">Đề nghị CLS</button>
+        <button type="button" class="chip ${sub === "next_labs" ? "active" : ""}" onclick="switchRepoSubTab('next_labs')">CLS</button>
       </div>
 
       <div style="margin-bottom:10px;">

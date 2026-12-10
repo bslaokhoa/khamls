@@ -366,13 +366,15 @@
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span>Biểu đồ diễn tiến CLS</span>
-              <button type="button" class="btn-sm" onclick="openClsChartPickerModal()">⚙ Chọn chỉ số biểu đồ</button>
+            <div class="card-title" style="flex-wrap:wrap; gap:6px;">
+              <span>Bảng diễn tiến CLS theo chỉ số</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-sm" id="btnToggleLabPool" onclick="toggleLabMultiSelectPool()">⚙ Chọn chỉ số ▾</button>
+                <button type="button" class="btn-sm" onclick="openClsChartPickerModal()">📋 Danh mục</button>
+              </div>
             </div>
-            <div class="muted">Chọn sẵn các chỉ số để hiển thị biểu đồ tự động bên dưới (chạm từng thẻ để bật/tắt nhanh).</div>
-            <div id="labMultiSelectPool" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
-            <div id="labInlineChartsContainer" style="margin-top:10px;"></div>
+            <div id="labMultiSelectPool" style="display:none; flex-wrap:wrap; gap:6px; margin-top:8px; padding:8px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;"></div>
+            <div id="labInlineMatrixTableContainer" style="margin-top:8px;"></div>
           </div>
 
           <div class="card">

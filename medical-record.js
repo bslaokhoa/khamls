@@ -1172,7 +1172,7 @@ function renderLabsSection(pt) {
       }).join("");
     }
   }
-  renderInlineLabCharts(pt);
+  renderInlineLabMatrixTable(pt);
 
   const dates = Array.from(new Set((pt.lab_results || []).map(r => r.date).filter(Boolean))).sort().reverse();
   const dateFilter = document.getElementById("labDateFilterSelect");
@@ -2533,54 +2533,97 @@ function toggleClsChartCode(code) {
   if (pt) renderLabsSection(pt);
 }
 
-function renderInlineLabCharts(pt) {
-  const box = document.getElementById("labInlineChartsContainer");
+function toggleLabMultiSelectPool() {
+  const pool = document.getElementById("labMultiSelectPool");
+  const btn = document.getElementById("btnToggleLabPool");
+  if (!pool) return;
+  const isHidden = pool.style.display === "none" || getComputedStyle(pool).display === "none";
+  pool.style.display = isHidden ? "flex" : "none";
+  if (btn) btn.textContent = isHidden ? "⚙ Ẩn chọn chỉ số ▴" : "⚙ Chọn chỉ số ▾";
+}
+
+function renderInlineLabMatrixTable(pt) {
+  const box = document.getElementById("labInlineMatrixTableContainer");
   if (!box || !pt) return;
   const selectedCodes = Array.from(uiState.selectedBatchLabCodes || []);
   if (!selectedCodes.length) {
-    box.innerHTML = `<div class="muted" style="padding:8px 0;">Chưa chọn chỉ số nào để vẽ biểu đồ. Chạm vào các thẻ phía trên hoặc bấm <b>⚙ Chọn chỉ số biểu đồ</b>.</div>`;
+    box.innerHTML = `<div class="muted" style="padding:6px 0;">Chưa chọn chỉ số nào. Bấm <b>⚙ Chọn chỉ số</b> hoặc <b>📋 Danh mục</b> để chọn.</div>`;
     return;
   }
 
-  const palette = ["#0f6cbd", "#0f766e", "#b45309", "#7c3aed", "#dc2626", "#0369a1"];
-  const cardsHtml = selectedCodes.map((code, idx) => {
-    const items = (pt.lab_results || [])
-      .filter(r => r.code === code)
-      .sort((a, b) => `${a.date} ${a.time || "00:00"}`.localeCompare(`${b.date} ${b.time || "00:00"}`));
-    if (!items.length) return "";
+  const allLabs = Array.isArray(pt.lab_results) ? pt.lab_results : [];
+  const relevantRows = [];
+  const timeSlotSet = new Set();
+
+  selectedCodes.forEach(code => {
+    const items = allLabs.filter(r => r.code === code);
+    if (!items.length) return;
     const meta = (rulePack.labCatalog || []).find(c => c.code === code);
     const name = meta ? meta.name : (items[0].name || code);
     const unit = meta ? meta.unit : (items[0].unit || "");
-    const points = items.map(r => ({
-      fullTime: r.time ? `${r.date} ${r.time}` : r.date,
-      shortDate: r.date ? r.date.slice(5) : "-",
-      time: r.time || "",
-      val: parseFloat(String(r.value).replace(",", ".")),
-      rawVal: r.value
-    }));
-    const numericPts = points.filter(p => !isNaN(p.val));
-    if (!numericPts.length) return "";
-    const latest = items[items.length - 1];
-    const abn = isLabAbnormal(latest);
-    const color = palette[idx % palette.length];
-    return `
-      <div class="prob-item" style="background:#fff; margin-bottom:10px; padding:10px;">
-        <div class="prob-top" style="margin-bottom:6px; cursor:pointer;" onclick="openSingleLabTrendModal('${escapeHtml(code)}')">
-          <div>
-            <strong>${escapeHtml(name)}</strong>
-            ${unit && unit !== "mô tả" ? `<span class="muted">(${escapeHtml(unit)})</span>` : ""}
-          </div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span class="badge ${abn ? "badge-danger" : "badge-ok"}">Gần nhất: ${escapeHtml(latest.value)}</span>
-            <button type="button" class="btn-xs" onclick="event.stopPropagation(); openSingleLabTrendModal('${escapeHtml(code)}')">Mở lớn</button>
-          </div>
-        </div>
-        ${buildSvgLineChart(points, unit, color)}
-      </div>
-    `;
-  }).filter(Boolean).join("");
+    const extra = (typeof EXTRA_LAB_RANGES !== "undefined") ? EXTRA_LAB_RANGES[String(code).toUpperCase()] : null;
+    const low = meta?.low !== undefined ? meta.low : (extra ? extra[0] : undefined);
+    const high = meta?.high !== undefined ? meta.high : (extra ? extra[1] : undefined);
+    const refStr = meta?.ref || ((low !== undefined && high !== undefined) ? (low === 0 ? `< ${high}` : `${low}–${high}`) : (items[0].ref || ""));
 
-  box.innerHTML = cardsHtml || `<div class="muted" style="padding:8px 0;">Các chỉ số đang chọn (${selectedCodes.join(", ")}) chưa có dữ liệu số ở bệnh nhân này.</div>`;
+    const cellMap = {};
+    items.forEach(r => {
+      const slot = `${r.date || ""} ${r.time || "00:00"}`.trim();
+      timeSlotSet.add(slot);
+      cellMap[slot] = r;
+    });
+    relevantRows.push({ code, name, unit, refStr, cellMap });
+  });
+
+  if (!relevantRows.length) {
+    box.innerHTML = `<div class="muted" style="padding:6px 0;">Các chỉ số đang chọn (${escapeHtml(selectedCodes.join(", "))}) chưa có kết quả ở bệnh nhân này.</div>`;
+    return;
+  }
+
+  const slots = Array.from(timeSlotSet).sort((a, b) => b.localeCompare(a));
+
+  box.innerHTML = `
+    <div class="table-scroll" style="max-height:360px;">
+      <table class="data-table" style="font-size:12.5px;">
+        <thead>
+          <tr>
+            <th style="position:sticky; left:0; background:#f1f5f9; z-index:2; min-width:130px;">Chỉ số (ĐV)</th>
+            <th style="min-width:72px;">BT</th>
+            ${slots.map(s => {
+              const parts = s.split(" ");
+              const dShort = parts[0] ? parts[0].slice(5) : "-";
+              const tShort = parts[1] && parts[1] !== "00:00" ? parts[1] : "";
+              return `<th style="white-space:nowrap; text-align:center;">${escapeHtml(dShort)}${tShort ? `<br/><span class="muted" style="font-weight:400; font-size:10.5px;">${escapeHtml(tShort)}</span>` : ""}</th>`;
+            }).join("")}
+          </tr>
+        </thead>
+        <tbody>
+          ${relevantRows.map(row => `
+            <tr>
+              <td style="position:sticky; left:0; background:#fff; z-index:1; cursor:pointer;" onclick="openSingleLabTrendModal('${escapeHtml(row.code)}')" title="Chạm để xem biểu đồ diễn tiến">
+                <strong style="color:#0b2545;">${escapeHtml(row.name)}</strong>
+                ${row.unit && row.unit !== "mô tả" ? `<span class="muted" style="font-size:11px;"> (${escapeHtml(row.unit)})</span>` : ""}
+              </td>
+              <td class="muted" style="white-space:nowrap; font-size:11.5px;">${escapeHtml(row.refStr || "-")}</td>
+              ${slots.map(s => {
+                const it = row.cellMap[s];
+                if (!it) return `<td class="muted" style="text-align:center;">-</td>`;
+                const abn = isLabAbnormal(it);
+                const dir = (typeof getLabDirectionTag === "function") ? getLabDirectionTag(it).dir : (abn ? "!" : "");
+                return `<td style="text-align:center; white-space:nowrap; cursor:pointer; ${abn ? "color:#b91c1c; font-weight:700; background:#fef2f2;" : ""}"
+                  ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(it.id || "")}')"
+                  onclick="openSingleLabTrendModal('${escapeHtml(row.code)}')"
+                  title="Chạm xem biểu đồ • Chạm đúp sửa/xóa">
+                  ${escapeHtml(it.value)}${abn && dir ? ` <span style="font-size:10.5px;">${escapeHtml(dir)}</span>` : ""}
+                </td>`;
+              }).join("")}
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div class="muted" style="font-size:11.5px; margin-top:4px;">Chạm tên chỉ số hoặc ô số để xem biểu đồ • Chạm đúp ô số để sửa/xóa.</div>
+  `;
 }
 
 function openClsChartPickerModal() {
