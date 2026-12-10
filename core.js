@@ -293,6 +293,13 @@ function getLocalDateTimeStr(d = new Date()) {
   return `${getLocalDateStr(d)} ${getLocalTimeStr(d)}`;
 }
 
+function formatDateDDMM(isoDateStr, includeYear = false) {
+  const s = String(isoDateStr || "").trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return s || "-";
+  return includeYear ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}/${m[2]}`;
+}
+
 function loadClsChartCodes() {
   try {
     const raw = localStorage.getItem(CLS_CHART_PREF_KEY);
@@ -2051,8 +2058,8 @@ function openSingleLabTrendModal(labCode) {
   const unit = meta ? meta.unit : (items[0]?.unit || "");
 
   const points = items.map(r => ({
-    fullTime: r.time ? `${r.date} ${r.time}` : r.date,
-    shortDate: r.date ? r.date.slice(5) : "-",
+    fullTime: r.time ? `${formatDateDDMM(r.date, true)} ${r.time}` : formatDateDDMM(r.date, true),
+    shortDate: formatDateDDMM(r.date),
     time: r.time || "",
     val: parseFloat(String(r.value).replace(",", ".")),
     rawVal: r.value

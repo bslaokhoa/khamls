@@ -2198,8 +2198,18 @@ function renderLabsByDateList(pt, selectedDate = "all") {
     });
     const sortedDateKeys = Array.from(byDate.keys()).sort((a, b) => b.localeCompare(a));
 
+    uiState.expandedCbcDates = uiState.expandedCbcDates || new Set();
+    const formatDkDisplay = (dkStr) => {
+      const parts = String(dkStr || "").split(" ");
+      const dFormatted = (typeof formatDateDDMM === "function" && /^\d{4}-\d{2}-\d{2}$/.test(parts[0]))
+        ? formatDateDDMM(parts[0], true)
+        : parts[0];
+      return parts[1] ? `${dFormatted} ${parts[1]}` : dFormatted;
+    };
+
     const bodyHtml = sortedDateKeys.map(dk => {
       const dayItems = byDate.get(dk);
+      const dkLabel = formatDkDisplay(dk);
       if (grp === "Công thức máu") {
         const sortByOrder = (arr) => [...arr].sort((a, b) => {
           const ia = CBC_CODES_ORDER.indexOf(String(a.code || "").toUpperCase());
@@ -2209,34 +2219,53 @@ function renderLabsByDateList(pt, selectedDate = "all") {
           if (ib !== -1) return 1;
           return String(a.name || "").localeCompare(String(b.name || ""), "vi");
         });
+        const sortedAll = sortByOrder(dayItems);
+        const primaryCodes = new Set(["WBC", "HGB", "PLT"]);
+        const primaryList = sortedAll.filter(it => primaryCodes.has(String(it.code || "").toUpperCase()));
+        const subList = sortedAll.filter(it => !primaryCodes.has(String(it.code || "").toUpperCase()));
+        const subAbnCount = subList.filter(it => typeof isLabAbnormal === "function" && isLabAbnormal(it)).length;
+        const isCbcExpanded = isSearching || uiState.expandedCbcDates.has(dk) || primaryList.length === 0;
+
         const wbcList = [];
         const rbcList = [];
         const pltList = [];
         const otherCbc = [];
-        sortByOrder(dayItems).forEach(it => {
-          const c = String(it.code || "").toUpperCase();
-          const n = String(it.name || "").toLowerCase();
-          if (CBC_WBC_CODES.includes(c) || /bạch cầu|neu|lym|mono|eos|baso|nrbc/i.test(n)) wbcList.push(it);
-          else if (CBC_RBC_CODES.includes(c) || /hồng cầu|hemoglobin|hematocrit|mcv|mch|rdw/i.test(n)) rbcList.push(it);
-          else if (CBC_PLT_CODES.includes(c) || /tiểu cầu|mpv|pdw/i.test(n)) pltList.push(it);
-          else otherCbc.push(it);
-        });
+        if (isCbcExpanded) {
+          sortedAll.forEach(it => {
+            const c = String(it.code || "").toUpperCase();
+            const n = String(it.name || "").toLowerCase();
+            if (CBC_WBC_CODES.includes(c) || /bạch cầu|neu|lym|mono|eos|baso|nrbc/i.test(n)) wbcList.push(it);
+            else if (CBC_RBC_CODES.includes(c) || /hồng cầu|hemoglobin|hematocrit|mcv|mch|rdw/i.test(n)) rbcList.push(it);
+            else if (CBC_PLT_CODES.includes(c) || /tiểu cầu|mpv|pdw/i.test(n)) pltList.push(it);
+            else otherCbc.push(it);
+          });
+        }
         return `
           <div class="cbc-date-block">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <strong style="font-size:13px; color:#0b2545;">🩸 Công thức máu — ${escapeHtml(dk)}</strong>
-              <span class="muted" style="font-size:12px;">${dayItems.length} chỉ số</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <strong style="font-size:13px; color:#0b2545;">🩸 Công thức máu — ${escapeHtml(dkLabel)}</strong>
+              <div style="display:flex; align-items:center; gap:6px;">
+                ${subList.length > 0 ? `
+                  <button type="button" class="btn-xs" data-cbc-dk="${escapeHtml(dk)}" onclick="toggleCbcDateExpand(this.dataset.cbcDk)">
+                    ${isCbcExpanded ? "Thu gọn" : `Mở rộng (+${subList.length} chỉ số phụ${subAbnCount ? ` • ${subAbnCount} !` : ""})`}
+                  </button>
+                ` : `<span class="muted" style="font-size:12px;">${dayItems.length} chỉ số</span>`}
+              </div>
             </div>
-            ${renderCbcLineageGrid("Bạch cầu & Công thức bạch cầu", wbcList)}
-            ${renderCbcLineageGrid("Hồng cầu & Hemoglobin", rbcList)}
-            ${renderCbcLineageGrid("Tiểu cầu", pltList)}
-            ${renderCbcLineageGrid("Chỉ số khác", otherCbc)}
+            ${isCbcExpanded ? `
+              ${renderCbcLineageGrid("Bạch cầu & Công thức bạch cầu", wbcList)}
+              ${renderCbcLineageGrid("Hồng cầu & Hemoglobin", rbcList)}
+              ${renderCbcLineageGrid("Tiểu cầu", pltList)}
+              ${renderCbcLineageGrid("Chỉ số khác", otherCbc)}
+            ` : `
+              ${renderCbcLineageGrid("Chỉ số chính (BC • Hb • TC)", primaryList)}
+            `}
           </div>
         `;
       }
       return `
         <div style="margin-bottom:10px;">
-          <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:5px;">📅 ${escapeHtml(dk)}</div>
+          <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:5px;">📅 ${escapeHtml(dkLabel)}</div>
           ${renderLabGroupItemsHtml(dayItems)}
         </div>
       `;
@@ -2259,6 +2288,17 @@ function renderLabsByDateList(pt, selectedDate = "all") {
     : `<div class="muted" style="font-size:13px; padding:4px 0;">Bấm vào tên nhóm CLS phía trên để mở xem kết quả chi tiết.</div>`);
   if (typeof bindLabLongPressHandlers === "function") bindLabLongPressHandlers(pt);
 }
+function toggleCbcDateExpand(dk) {
+  uiState.expandedCbcDates = uiState.expandedCbcDates || new Set();
+  if (uiState.expandedCbcDates.has(dk)) uiState.expandedCbcDates.delete(dk);
+  else uiState.expandedCbcDates.add(dk);
+  const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
+  if (pt) {
+    const df = document.getElementById("labDateFilterSelect")?.value || "all";
+    renderLabsByDateList(pt, df);
+  }
+}
+window.toggleCbcDateExpand = toggleCbcDateExpand;
 window.renderLabsByDateList = renderLabsByDateList;
 window.toggleLabGroupPanel = toggleLabGroupPanel;
 window.setAllLabGroupsExpanded = setAllLabGroupsExpanded;

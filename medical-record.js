@@ -164,7 +164,15 @@ function renderOverviewSection(pt) {
   const selectedOvCodes = uiState.selectedOverviewLabCodes instanceof Set ? uiState.selectedOverviewLabCodes : new Set();
   const pinnedLabs = Array.from(selectedOvCodes).map(code => latestMap[code]).filter(Boolean);
   const pinnedCodeSet = new Set(pinnedLabs.map(x => x.code));
-  const abnormalLabs = latestList.filter(item => isLabAbnormal(item) && !pinnedCodeSet.has(item.code));
+  const CBC_PRIMARY_ONLY = new Set(["WBC", "HGB", "PLT"]);
+  const isSecondaryCbcItem = (it) => {
+    const c = String(it?.code || "").toUpperCase();
+    if (CBC_PRIMARY_ONLY.has(c)) return false;
+    if (typeof CBC_CODES_ORDER !== "undefined" && CBC_CODES_ORDER.includes(c)) return true;
+    const grp = typeof getNormalizedLabGroup === "function" ? getNormalizedLabGroup(it) : (it?.group || "");
+    return grp === "Công thức máu";
+  };
+  const abnormalLabs = latestList.filter(item => isLabAbnormal(item) && !pinnedCodeSet.has(item.code) && !isSecondaryCbcItem(item));
   const topAbnormalLabs = abnormalLabs.slice(0, 5);
   const labsStrip = document.getElementById("overviewLabsStrip");
 
@@ -195,7 +203,7 @@ function renderOverviewSection(pt) {
         <div class="ov-abn-val" style="color:${abn ? "" : "#0f172a"};">${escapeHtml(item.value)} <span style="font-size:11.5px; font-weight:500; color:var(--muted);">${unitTxt}</span></div>
         <div class="ov-abn-meta">
           <span>${refTxt}</span>
-          <span>${escapeHtml((item.date || "").slice(5))}</span>
+          <span>${escapeHtml(typeof formatDateDDMM === "function" ? formatDateDDMM(item.date) : (item.date || "").slice(5))}</span>
         </div>
       </div>
     `;
@@ -1143,7 +1151,8 @@ function renderLabsSection(pt) {
   const sel = document.getElementById("labCatalogSelect");
   if (sel) {
     const prevCode = sel.value;
-    sel.innerHTML = (rulePack.labCatalog || []).map(c =>
+    const sortedCatalog = [...(rulePack.labCatalog || [])].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "vi", { sensitivity: "base" }));
+    sel.innerHTML = sortedCatalog.map(c =>
       `<option value="${c.code}">${c.name} (${c.unit}) — ${c.group}</option>`
     ).join("");
     if (prevCode && (rulePack.labCatalog || []).some(c => c.code === prevCode)) {
@@ -1159,9 +1168,13 @@ function renderLabsSection(pt) {
   if (pool) {
     const availableCodes = Array.from(new Set((pt.lab_results || []).map(r => r.code)));
     const selectedSet = uiState.selectedBatchLabCodes instanceof Set ? uiState.selectedBatchLabCodes : new Set();
-    const displayCodes = Array.from(new Set([...availableCodes, ...Array.from(selectedSet)]));
+    const displayCodes = Array.from(new Set([...availableCodes, ...Array.from(selectedSet)])).sort((a, b) => {
+      const ma = (rulePack.labCatalog || []).find(c => c.code === a);
+      const mb = (rulePack.labCatalog || []).find(c => c.code === b);
+      return String(ma?.name || a).localeCompare(String(mb?.name || b), "vi", { sensitivity: "base" });
+    });
     if (displayCodes.length === 0) {
-      pool.innerHTML = `<span class="muted">Chưa có chỉ số CLS nào. Bấm <b>⚙ Chọn chỉ số biểu đồ</b> để chọn sẵn chỉ số.</span>`;
+      pool.innerHTML = `<span class="muted">Chưa có chỉ số CLS nào. Bấm <b>📋 Danh mục</b> để chọn sẵn chỉ số.</span>`;
     } else {
       pool.innerHTML = displayCodes.map(code => {
         const meta = (rulePack.labCatalog || []).find(c => c.code === code);
@@ -1179,7 +1192,7 @@ function renderLabsSection(pt) {
   if (dateFilter) {
     const curFilterVal = dateFilter.value;
     dateFilter.innerHTML = `<option value="all">Tất cả các ngày (${dates.length} ngày)</option>` +
-      dates.map(d => `<option value="${d}">${d}</option>`).join("");
+      dates.map(d => `<option value="${d}">${typeof formatDateDDMM === "function" ? formatDateDDMM(d, true) : d}</option>`).join("");
     if (curFilterVal && (curFilterVal === "all" || dates.includes(curFilterVal))) {
       dateFilter.value = curFilterVal;
     }
@@ -2591,7 +2604,7 @@ function renderInlineLabMatrixTable(pt) {
             <th style="min-width:72px;">BT</th>
             ${slots.map(s => {
               const parts = s.split(" ");
-              const dShort = parts[0] ? parts[0].slice(5) : "-";
+              const dShort = parts[0] ? (typeof formatDateDDMM === "function" ? formatDateDDMM(parts[0]) : parts[0].slice(5)) : "-";
               const tShort = parts[1] && parts[1] !== "00:00" ? parts[1] : "";
               return `<th style="white-space:nowrap; text-align:center;">${escapeHtml(dShort)}${tShort ? `<br/><span class="muted" style="font-weight:400; font-size:10.5px;">${escapeHtml(tShort)}</span>` : ""}</th>`;
             }).join("")}
@@ -2626,6 +2639,79 @@ function renderInlineLabMatrixTable(pt) {
   `;
 }
 
+function buildGroupedLabPickerModalHtml(opts) {
+  const { title, subtitle, allItems, availSet, selectedSet, chkClass, listId, searchId, saveFn, clearFn } = opts;
+  const sortedItems = [...allItems].sort((a, b) =>
+    String(a.name || a.code || "").localeCompare(String(b.name || b.code || ""), "vi", { sensitivity: "base" })
+  );
+  const groups = Array.from(new Set(sortedItems.map(c => String(c.group || "Khác").trim() || "Khác")))
+    .sort((a, b) => a.localeCompare(b, "vi", { sensitivity: "base" }));
+
+  return `
+    <div class="modal-header">
+      <strong>${title}</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">${subtitle}</div>
+    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;" id="${listId}_groupBar">
+      <button type="button" class="chip active" data-grp="ALL" onclick="filterPickerByGroup('${listId}', '${searchId}', 'ALL', this)">Tất cả (${sortedItems.length})</button>
+      ${groups.map(g => {
+        const cnt = sortedItems.filter(c => (String(c.group || "Khác").trim() || "Khác") === g).length;
+        return `<button type="button" class="chip" data-grp="${escapeHtml(g)}" onclick="filterPickerByGroup('${listId}', '${searchId}', this.dataset.grp, this)">${escapeHtml(g)} (${cnt})</button>`;
+      }).join("")}
+    </div>
+    <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+      <input type="text" id="${searchId}" placeholder="Tìm tên hoặc mã xét nghiệm..." oninput="applyPickerModalFilters('${listId}', '${searchId}')" style="flex:1;" />
+      <button type="button" class="btn-xs btn-danger" onclick="${clearFn}()">Bỏ chọn hết</button>
+    </div>
+    <div id="${listId}" data-active-group="ALL" style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px;">
+      ${sortedItems.map(c => {
+        const g = String(c.group || "Khác").trim() || "Khác";
+        return `
+          <label class="check-item-row" data-group="${escapeHtml(g)}" data-search="${escapeHtml((c.name + ' ' + c.code + ' ' + g).toLowerCase())}" style="margin:0; padding:6px 8px; font-size:13px;">
+            <input type="checkbox" class="${chkClass}" value="${escapeHtml(c.code)}" ${selectedSet.has(c.code) ? "checked" : ""} />
+            <span style="flex:1;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
+          </label>
+        `;
+      }).join("")}
+    </div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" class="btn-primary" style="flex:1;" onclick="${saveFn}()">Lưu lựa chọn</button>
+    </div>
+  `;
+}
+
+function filterPickerByGroup(listId, searchId, groupVal, btnEl) {
+  const list = document.getElementById(listId);
+  const bar = document.getElementById(`${listId}_groupBar`);
+  if (list) list.dataset.activeGroup = groupVal || "ALL";
+  if (bar) {
+    bar.querySelectorAll(".chip").forEach(ch => ch.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+  }
+  applyPickerModalFilters(listId, searchId);
+}
+
+function applyPickerModalFilters(listId, searchId) {
+  const list = document.getElementById(listId);
+  if (!list) return;
+  const activeGroup = list.dataset.activeGroup || "ALL";
+  const q = String(document.getElementById(searchId)?.value || "").trim().toLowerCase();
+  list.querySelectorAll("[data-search]").forEach(row => {
+    const matchGrp = activeGroup === "ALL" || row.dataset.group === activeGroup;
+    const matchSearch = !q || row.dataset.search.includes(q);
+    row.style.display = (matchGrp && matchSearch) ? "" : "none";
+  });
+}
+
+function clearClsChartPickerChecks() {
+  document.querySelectorAll(".cls-chart-pick-chk").forEach(chk => { chk.checked = false; });
+}
+
+function clearOverviewLabPickerChecks() {
+  document.querySelectorAll(".ov-lab-pick-chk").forEach(chk => { chk.checked = false; });
+}
+
 function openClsChartPickerModal() {
   const pt = getCurrentPatient();
   const availSet = new Set((pt?.lab_results || []).map(r => r.code));
@@ -2633,49 +2719,19 @@ function openClsChartPickerModal() {
   const selected = uiState.selectedBatchLabCodes instanceof Set ? uiState.selectedBatchLabCodes : new Set();
 
   const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header">
-      <strong>⚙ Chọn sẵn chỉ số hiển thị biểu đồ CLS</strong>
-      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
-    </div>
-    <div class="muted" style="margin-bottom:8px;">Danh sách được lưu cố định cho mọi bệnh nhân. Chỉ số có dữ liệu ở bệnh nhân hiện tại được đánh dấu ✓.</div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-      <button type="button" class="btn-xs" onclick="applyClsChartPreset('default')">Mặc định</button>
-      <button type="button" class="btn-xs" onclick="applyClsChartPreset('renal')">Thận - Điện giải</button>
-      <button type="button" class="btn-xs" onclick="applyClsChartPreset('liver')">Gan - Mật</button>
-      <button type="button" class="btn-xs" onclick="applyClsChartPreset('cbc')">Công thức máu</button>
-      <button type="button" class="btn-xs" onclick="applyClsChartPreset('inflam')">Viêm - Nhiễm trùng</button>
-      <button type="button" class="btn-xs btn-danger" onclick="applyClsChartPreset('clear')">Bỏ chọn hết</button>
-    </div>
-    <input type="text" id="clsChartPickerSearch" placeholder="Tìm tên hoặc mã xét nghiệm..." oninput="filterPickerModalRows('clsChartPickerList', this.value)" style="margin-bottom:8px;" />
-    <div id="clsChartPickerList" style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px;">
-      ${catalog.map(c => `
-        <label class="check-item-row" data-search="${escapeHtml((c.name + ' ' + c.code + ' ' + (c.group || '')).toLowerCase())}" style="margin:0; padding:6px 8px; font-size:13px;">
-          <input type="checkbox" class="cls-chart-pick-chk" value="${escapeHtml(c.code)}" ${selected.has(c.code) ? "checked" : ""} />
-          <span style="flex:1;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
-        </label>
-      `).join("")}
-    </div>
-    <div style="margin-top:12px; display:flex; gap:8px;">
-      <button type="button" class="btn-primary" style="flex:1;" onclick="saveClsChartPickerModal()">Lưu lựa chọn</button>
-    </div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-}
-
-function applyClsChartPreset(preset) {
-  const presets = {
-    default: ["CR", "EGFR", "K", "NA", "WBC", "HGB", "CRP"],
-    renal: ["CR", "URE", "EGFR", "NA", "K", "CL"],
-    liver: ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "ALB", "NH3"],
-    cbc: ["WBC", "NEU_PCT", "HGB", "PLT"],
-    inflam: ["WBC", "NEU_PCT", "CRP", "PCT", "LACTATE"],
-    clear: []
-  };
-  const set = new Set(presets[preset] || []);
-  document.querySelectorAll(".cls-chart-pick-chk").forEach(chk => {
-    chk.checked = set.has(chk.value);
+  modal.innerHTML = buildGroupedLabPickerModalHtml({
+    title: "📋 Chọn chỉ số hiển thị bảng diễn tiến CLS",
+    subtitle: "Sắp xếp A–Z. Bấm vào tên nhóm để xem các chỉ số trong nhóm rồi chọn từng chỉ số cần theo dõi.",
+    allItems: catalog,
+    availSet,
+    selectedSet: selected,
+    chkClass: "cls-chart-pick-chk",
+    listId: "clsChartPickerList",
+    searchId: "clsChartPickerSearch",
+    saveFn: "saveClsChartPickerModal",
+    clearFn: "clearClsChartPickerChecks"
   });
+  document.getElementById("modalBackdrop").classList.add("open");
 }
 
 function saveClsChartPickerModal() {
@@ -2686,7 +2742,7 @@ function saveClsChartPickerModal() {
   closeModal();
   const pt = getCurrentPatient();
   if (pt) renderLabsSection(pt);
-  showToast(`Đã lưu ${nextSet.size} chỉ số biểu đồ CLS`);
+  showToast(`Đã lưu ${nextSet.size} chỉ số CLS theo dõi`);
 }
 
 function openOverviewLabPickerModal() {
@@ -2701,47 +2757,19 @@ function openOverviewLabPickerModal() {
   const selected = uiState.selectedOverviewLabCodes instanceof Set ? uiState.selectedOverviewLabCodes : new Set();
 
   const modal = document.getElementById("modalContent");
-  modal.innerHTML = `
-    <div class="modal-header">
-      <strong>⚙ Chọn chỉ số CLS hiển thị trên Tổng quan</strong>
-      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
-    </div>
-    <div class="muted" style="margin-bottom:8px;">Các chỉ số được chọn sẽ luôn hiển thị trên tab Tổng quan (kể cả khi bình thường), kèm theo các chỉ số bất thường khác.</div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('renal')">Thận - Điện giải</button>
-      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('liver')">Gan - Mật</button>
-      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('cbc')">CTM cơ bản</button>
-      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('inflam')">Viêm - Nhiễm trùng</button>
-      <button type="button" class="btn-xs btn-danger" onclick="applyOverviewLabPreset('clear')">Bỏ chọn hết</button>
-    </div>
-    <input type="text" id="ovLabPickerSearch" placeholder="Tìm tên hoặc mã xét nghiệm..." oninput="filterPickerModalRows('ovLabPickerList', this.value)" style="margin-bottom:8px;" />
-    <div id="ovLabPickerList" style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px;">
-      ${allItems.map(c => `
-        <label class="check-item-row" data-search="${escapeHtml((c.name + ' ' + c.code + ' ' + (c.group || '')).toLowerCase())}" style="margin:0; padding:6px 8px; font-size:13px;">
-          <input type="checkbox" class="ov-lab-pick-chk" value="${escapeHtml(c.code)}" ${selected.has(c.code) ? "checked" : ""} />
-          <span style="flex:1;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
-        </label>
-      `).join("")}
-    </div>
-    <div style="margin-top:12px; display:flex; gap:8px;">
-      <button type="button" class="btn-primary" style="flex:1;" onclick="saveOverviewLabPickerModal()">Lưu lựa chọn</button>
-    </div>
-  `;
-  document.getElementById("modalBackdrop").classList.add("open");
-}
-
-function applyOverviewLabPreset(preset) {
-  const presets = {
-    renal: ["CR", "EGFR", "K", "NA"],
-    liver: ["AST", "ALT", "BIL_T", "ALB"],
-    cbc: ["WBC", "HGB", "PLT"],
-    inflam: ["WBC", "CRP", "PCT"],
-    clear: []
-  };
-  const set = new Set(presets[preset] || []);
-  document.querySelectorAll(".ov-lab-pick-chk").forEach(chk => {
-    chk.checked = set.has(chk.value);
+  modal.innerHTML = buildGroupedLabPickerModalHtml({
+    title: "⚙ Chọn chỉ số CLS hiển thị trên Tổng quan",
+    subtitle: "Sắp xếp A–Z. Bấm vào nhóm để lọc chỉ số trong nhóm rồi tích chọn các chỉ số cần ghim lên Tổng quan.",
+    allItems,
+    availSet,
+    selectedSet: selected,
+    chkClass: "ov-lab-pick-chk",
+    listId: "ovLabPickerList",
+    searchId: "ovLabPickerSearch",
+    saveFn: "saveOverviewLabPickerModal",
+    clearFn: "clearOverviewLabPickerChecks"
   });
+  document.getElementById("modalBackdrop").classList.add("open");
 }
 
 function saveOverviewLabPickerModal() {
