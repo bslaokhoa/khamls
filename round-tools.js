@@ -349,16 +349,16 @@ function autoDetectToolCheckedIndices(pt, tool) {
     if (f.hasAntiplateletOrNsaid) addMatch(7, "Dùng thuốc kháng kết tập tiểu cầu / NSAID");
   } else if (tool.id === "gi_child_pugh_score") {
     if (!isNaN(f.bil)) {
-      if (f.bil > 50) addMatch(1, `Bilirubin ${f.bil} µmol/L (> 50)`);
-      else if (f.bil >= 34) addMatch(0, `Bilirubin ${f.bil} µmol/L (34–50)`);
+      if (f.bil > 50) addMatch(0, `Bilirubin ${f.bil} µmol/L (> 50: 3đ)`);
+      else if (f.bil >= 34) addMatch(0, `Bilirubin ${f.bil} µmol/L (34–50: 2đ)`);
     }
     if (!isNaN(f.alb)) {
-      if (f.alb < 28) addMatch(3, `Albumin ${f.alb} g/L (< 28)`);
-      else if (f.alb <= 35) addMatch(2, `Albumin ${f.alb} g/L (28–35)`);
+      if (f.alb < 28) addMatch(1, `Albumin ${f.alb} g/L (< 28: 3đ)`);
+      else if (f.alb <= 35) addMatch(1, `Albumin ${f.alb} g/L (28–35: 2đ)`);
     }
-    if (!isNaN(f.inr) && f.inr >= 1.7) addMatch(4, `INR ${f.inr}`);
-    if (f.hasAscites) addMatch(5, "Có báng bụng / dịch báng");
-    if (f.hasDelirium) addMatch(6, "Dấu hiệu bệnh não gan / lơ mơ");
+    if (!isNaN(f.inr) && f.inr >= 1.7) addMatch(2, `INR ${f.inr}`);
+    if (f.hasAscites) addMatch(3, "Có báng bụng / dịch báng");
+    if (f.hasDelirium) addMatch(4, "Dấu hiệu bệnh não gan / lơ mơ");
   } else if (tool.id === "gi_bisap_pancreatitis") {
     if (!isNaN(f.ure) && f.ure > 8.9) addMatch(0, `Ure ${f.ure} mmol/L (> 8.9)`);
     if (f.hasDelirium) addMatch(1, "Suy giảm tri giác");
@@ -402,21 +402,115 @@ function autoDetectToolCheckedIndices(pt, tool) {
   return { indices: Array.from(autoIdx), reasons };
 }
 
+function autoDetectChildPughChoices(pt) {
+  const f = extractPatientClinicalFacts(pt);
+  const choices = { bil: 1, alb: 1, inr: 1, ascites: 1, encephalopathy: 1 };
+  const reasons = [];
+
+  if (!isNaN(f.bil)) {
+    if (f.bil > 50) { choices.bil = 3; reasons.push(`Bilirubin ${f.bil} µmol/L (> 50 → 3đ)`); }
+    else if (f.bil >= 34) { choices.bil = 2; reasons.push(`Bilirubin ${f.bil} µmol/L (34–50 → 2đ)`); }
+    else { choices.bil = 1; reasons.push(`Bilirubin ${f.bil} µmol/L (< 34 → 1đ)`); }
+  }
+  if (!isNaN(f.alb)) {
+    if (f.alb < 28) { choices.alb = 3; reasons.push(`Albumin ${f.alb} g/L (< 28 → 3đ)`); }
+    else if (f.alb <= 35) { choices.alb = 2; reasons.push(`Albumin ${f.alb} g/L (28–35 → 2đ)`); }
+    else { choices.alb = 1; reasons.push(`Albumin ${f.alb} g/L (> 35 → 1đ)`); }
+  }
+  if (!isNaN(f.inr)) {
+    if (f.inr > 2.3) { choices.inr = 3; reasons.push(`INR ${f.inr} (> 2.3 → 3đ)`); }
+    else if (f.inr >= 1.7) { choices.inr = 2; reasons.push(`INR ${f.inr} (1.7–2.3 → 2đ)`); }
+    else { choices.inr = 1; reasons.push(`INR ${f.inr} (< 1.7 → 1đ)`); }
+  }
+  if (f.hasAscites) {
+    choices.ascites = 2;
+    reasons.push("Có báng bụng (mặc định mức nhẹ 2đ — chỉnh nếu căng/nhiều)");
+  }
+  if (f.hasDelirium) {
+    choices.encephalopathy = 2;
+    reasons.push("Có dấu hiệu bệnh não gan / lơ mơ (mặc định độ I–II 2đ)");
+  }
+  return { choices, reasons };
+}
+
+function getChildPughClassInfo(score) {
+  if (score >= 10) {
+    return {
+      cls: "C",
+      badgeClass: "badge-danger",
+      title: "Child-Pugh C (10–15 điểm): Xơ gan mất bù nặng",
+      detail: "Tiên lượng sống 1 năm ~45%, 2 năm ~35% • Nguy cơ biến chứng và tử vong rất cao."
+    };
+  }
+  if (score >= 7) {
+    return {
+      cls: "B",
+      badgeClass: "badge-warn",
+      title: "Child-Pugh B (7–9 điểm): Xơ gan mất bù mức độ vừa",
+      detail: "Tiên lượng sống 1 năm ~80%, 2 năm ~60% • Cần theo dõi sát, chỉnh liều thuốc chuyển hóa qua gan."
+    };
+  }
+  return {
+    cls: "A",
+    badgeClass: "badge-ok",
+    title: "Child-Pugh A (5–6 điểm): Xơ gan còn bù",
+    detail: "Tiên lượng sống 1 năm ~100%, 2 năm ~85% • Tiếp tục điều trị nguyên nhân và tầm soát biến chứng."
+  };
+}
+
 function openToolEvaluatorModal(toolId) {
   const isScratchpad = !!uiState.isStandaloneToolsMode;
   const pt = isScratchpad ? null : getCurrentPatient();
   const t = (rulePack.clinicalTools || []).find(item => item.id === toolId);
   if (!t) return;
 
-  const items = normalizeChecklistItems(t.checklistItems, t.fields);
+  const isChildPugh = t.type === "cirrhosis_child_pugh" && Array.isArray(t.childPughDomains);
   const prevAsm = pt ? getLatestAssessmentForTool(pt, t.id) : null;
-  const autoDetected = pt ? autoDetectToolCheckedIndices(pt, t) : { indices: [], reasons: [] };
-  const mergedIndices = new Set([
-    ...(prevAsm && Array.isArray(prevAsm.checkedIndices) ? prevAsm.checkedIndices : []),
-    ...autoDetected.indices
-  ]);
-  const isLowerBetter = t.scoreMode === "lower_abnormal";
-  const maxPossible = items.reduce((s, it) => s + Number(it.points || 1), 0);
+  let bodyHtml = "";
+  let autoDetected = { indices: [], reasons: [] };
+
+  if (isChildPugh) {
+    const cpAuto = pt ? autoDetectChildPughChoices(pt) : { choices: { bil: 1, alb: 1, inr: 1, ascites: 1, encephalopathy: 1 }, reasons: [] };
+    autoDetected = cpAuto;
+    const savedChoices = (prevAsm && prevAsm.childPughChoices) ? prevAsm.childPughChoices : {};
+    bodyHtml = `
+      <div id="toolEvalChildPughBox" style="display:flex; flex-direction:column; gap:10px;">
+        ${t.childPughDomains.map(dom => {
+          const activePts = Number(savedChoices[dom.key] || cpAuto.choices[dom.key] || 1);
+          return `
+            <div class="prob-item" style="background:#fff; margin:0; padding:10px;">
+              <div style="font-weight:700; color:#0b2545; margin-bottom:6px;">${dom.label}</div>
+              <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;">
+                ${dom.options.map(opt => `
+                  <label style="display:flex; align-items:flex-start; gap:6px; padding:7px 8px; border:1px solid var(--border); border-radius:8px; cursor:pointer; background:var(--surface-2); font-size:12.5px; margin:0;">
+                    <input type="radio" name="cp_${dom.key}" class="cp-radio" data-domain="${dom.key}" value="${opt.points}" ${activePts === opt.points ? "checked" : ""} onchange="recalcToolModalPreview('${t.id}')" style="width:auto; min-height:auto; margin-top:2px;" />
+                    <span><strong>${opt.points}đ:</strong> ${opt.label}</span>
+                  </label>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else {
+    const items = normalizeChecklistItems(t.checklistItems, t.fields);
+    autoDetected = pt ? autoDetectToolCheckedIndices(pt, t) : { indices: [], reasons: [] };
+    const mergedIndices = new Set([
+      ...(prevAsm && Array.isArray(prevAsm.checkedIndices) ? prevAsm.checkedIndices : []),
+      ...autoDetected.indices
+    ]);
+    bodyHtml = `
+      <div id="toolEvalChecklistBox">
+        ${items.map((it, idx) => `
+          <label class="check-item-row">
+            <input type="checkbox" class="eval-chk" data-pts="${Number(it.points || 1)}" data-idx="${idx}" ${mergedIndices.has(idx) ? "checked" : ""} onchange="recalcToolModalPreview('${t.id}')" />
+            <span style="flex:1;">${it.label}</span>
+          </label>
+        `).join("")}
+      </div>
+    `;
+  }
 
   const autoBannerHtml = autoDetected.reasons.length
     ? `<div class="alert-box alert-info" style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -441,15 +535,7 @@ function openToolEvaluatorModal(toolId) {
     </div>
 
     ${autoBannerHtml}
-
-    <div id="toolEvalChecklistBox">
-      ${items.map((it, idx) => `
-        <label class="check-item-row">
-          <input type="checkbox" class="eval-chk" data-pts="${Number(it.points || 1)}" data-idx="${idx}" ${mergedIndices.has(idx) ? "checked" : ""} onchange="recalcToolModalPreview('${t.id}')" />
-          <span style="flex:1;">${it.label}</span>
-        </label>
-      `).join("")}
-    </div>
+    ${bodyHtml}
 
     <div id="toolEvalLivePreview" class="calc-result-box"></div>
 
@@ -472,6 +558,18 @@ function reapplyAutoDetectToToolModal(toolId) {
   const pt = getCurrentPatient();
   const t = (rulePack.clinicalTools || []).find(item => item.id === toolId);
   if (!pt || !t) return;
+  if (t.type === "cirrhosis_child_pugh" && Array.isArray(t.childPughDomains)) {
+    const cpAuto = autoDetectChildPughChoices(pt);
+    Object.entries(cpAuto.choices).forEach(([domKey, pts]) => {
+      const radio = document.querySelector(`#toolEvalChildPughBox input[name="cp_${domKey}"][value="${pts}"]`);
+      if (radio) radio.checked = true;
+    });
+    recalcToolModalPreview(toolId);
+    showToast(cpAuto.reasons.length
+      ? `Đã tự động điền ${cpAuto.reasons.length} thông số Child-Pugh từ hồ sơ`
+      : "Chưa phát hiện dữ liệu Bilirubin/Albumin/INR trong hồ sơ");
+    return;
+  }
   const autoDetected = autoDetectToolCheckedIndices(pt, t);
   const autoSet = new Set(autoDetected.indices);
   document.querySelectorAll("#toolEvalChecklistBox .eval-chk").forEach(chk => {
@@ -488,6 +586,35 @@ function recalcToolModalPreview(toolId) {
   const t = (rulePack.clinicalTools || []).find(item => item.id === toolId);
   const box = document.getElementById("toolEvalLivePreview");
   if (!t || !box) return;
+
+  if (t.type === "cirrhosis_child_pugh" && Array.isArray(t.childPughDomains)) {
+    let score = 0;
+    t.childPughDomains.forEach(dom => {
+      const sel = document.querySelector(`#toolEvalChildPughBox input[name="cp_${dom.key}"]:checked`);
+      score += Number(sel ? sel.value : 1);
+    });
+    const info = getChildPughClassInfo(score);
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong style="font-size:15px;">Tổng điểm: ${score} / 15 điểm — Phân độ ${info.cls}</strong>
+        <span class="badge ${info.badgeClass}">Child-Pugh ${info.cls}</span>
+      </div>
+      <div style="margin-top:6px; font-weight:600;">${info.title}</div>
+      <div class="muted" style="margin-top:2px;">${info.detail}</div>
+      <div style="margin-top:10px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px;">
+        <div style="padding:7px 8px; border-radius:8px; border:1px solid ${info.cls === "A" ? "#16a34a" : "var(--border)"}; background:${info.cls === "A" ? "#f0fdf4" : "#fff"}; font-size:12px;">
+          <strong style="color:#15803d;">Độ A (5–6 điểm)</strong><br/>Xơ gan còn bù<br/><span class="muted">Sống 1 năm ~100%</span>
+        </div>
+        <div style="padding:7px 8px; border-radius:8px; border:1px solid ${info.cls === "B" ? "#d97706" : "var(--border)"}; background:${info.cls === "B" ? "#fffbeb" : "#fff"}; font-size:12px;">
+          <strong style="color:#b45309;">Độ B (7–9 điểm)</strong><br/>Mất bù vừa<br/><span class="muted">Sống 1 năm ~80%</span>
+        </div>
+        <div style="padding:7px 8px; border-radius:8px; border:1px solid ${info.cls === "C" ? "#dc2626" : "var(--border)"}; background:${info.cls === "C" ? "#fef2f2" : "#fff"}; font-size:12px;">
+          <strong style="color:#b91c1c;">Độ C (10–15 điểm)</strong><br/>Mất bù nặng<br/><span class="muted">Sống 1 năm ~45%</span>
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
   const checkedCount = chks.filter(c => c.checked).length;
@@ -520,6 +647,42 @@ function saveToolAssessmentToPatient(toolId, forceAbnormal = false) {
   const t = (rulePack.clinicalTools || []).find(item => item.id === toolId);
   if (!pt || !t) return alert("Vui lòng chọn bệnh nhân trước khi lưu kết quả.");
 
+  const ts = getLocalDateTimeStr();
+
+  if (t.type === "cirrhosis_child_pugh" && Array.isArray(t.childPughDomains)) {
+    const childPughChoices = {};
+    let score = 0;
+    t.childPughDomains.forEach(dom => {
+      const sel = document.querySelector(`#toolEvalChildPughBox input[name="cp_${dom.key}"]:checked`);
+      const pts = Number(sel ? sel.value : 1);
+      childPughChoices[dom.key] = pts;
+      score += pts;
+    });
+    const info = getChildPughClassInfo(score);
+    const isAbnormal = forceAbnormal ? true : (score >= 7);
+
+    pushUndoSnapshot();
+    pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
+    pt.assessments.unshift({
+      id: "ASM-" + Date.now(),
+      toolId: t.id,
+      toolName: t.name,
+      score,
+      maxScore: 15,
+      scoreText: `Child-Pugh ${info.cls} (${score}đ)`,
+      childPughChoices,
+      isAbnormal,
+      summary: `${info.title} (${score}/15 điểm)`,
+      timestamp: ts
+    });
+
+    saveDb(pt.id);
+    closeModal();
+    renderToolsSection(pt);
+    if (uiState.activeSection === "overview") renderOverviewSection(pt);
+    return;
+  }
+
   const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
   const checkedIndices = chks.filter(c => c.checked).map(c => Number(c.dataset.idx));
   const checkedCount = checkedIndices.length;
@@ -534,9 +697,6 @@ function saveToolAssessmentToPatient(toolId, forceAbnormal = false) {
   const interpText = isAbnormal
     ? (t.highText || "Kết quả bất thường.")
     : (t.lowText || "Kết quả bình thường.");
-
-  const now = new Date();
-  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
 
   pushUndoSnapshot();
   pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
@@ -1580,7 +1740,7 @@ function saveGraceAssessmentToPatient() {
   const isAbnormal = g.total > 108;
   const riskText = g.total > 140 ? "Nguy cơ cao (>140)" : (g.total >= 109 ? "Nguy cơ trung bình (109–140)" : "Nguy cơ thấp (≤108)");
   const now = new Date();
-  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  const ts = getLocalDateTimeStr(now);
 
   pushUndoSnapshot();
   pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "cv_grace_acs_calc");
@@ -1683,7 +1843,7 @@ function saveWellsDvtToPatient() {
   const score = chks.filter(c => c.checked).reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
   const isAbnormal = score >= 2;
   const now = new Date();
-  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  const ts = getLocalDateTimeStr(now);
 
   pushUndoSnapshot();
   pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "cv_wells_dvt_calc");
@@ -1787,7 +1947,7 @@ function saveWellsPeToPatient() {
   const score = chks.filter(c => c.checked).reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
   const isAbnormal = score > 4;
   const now = new Date();
-  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  const ts = getLocalDateTimeStr(now);
 
   pushUndoSnapshot();
   pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "cv_wells_pe_calc");
@@ -1944,7 +2104,7 @@ function saveMeldNaToPatient() {
   if (!m.ready) return alert("Vui lòng nhập đầy đủ Creatinin, Bilirubin, INR và Na+.");
   const isAbnormal = m.meldNa >= 15;
   const now = new Date();
-  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  const ts = getLocalDateTimeStr(now);
 
   pushUndoSnapshot();
   pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "gi_meld_na_calc");
@@ -2122,7 +2282,7 @@ function saveSofaToPatient() {
   const total = getSofaTotal();
   const isAbnormal = total >= 2;
   const now = new Date();
-  const ts = `${now.toISOString().slice(0, 10)} ${now.toTimeString().slice(0, 5)}`;
+  const ts = getLocalDateTimeStr(now);
 
   pushUndoSnapshot();
   pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "icu_sofa_calc");
@@ -2774,10 +2934,38 @@ function toggleRoundHistoryExpand(rIdx) {
   }
 }
 
+function onRoundEntryDateTimeChanged() {
+  const dEl = document.getElementById("roundEntryDateInput");
+  const tEl = document.getElementById("roundEntryTimeInput");
+  if (dEl) dEl.dataset.userEdited = "1";
+  if (tEl) tEl.dataset.userEdited = "1";
+  const d = (dEl?.value || getLocalDateStr()).trim();
+  const t = (tEl?.value || getLocalTimeStr()).trim();
+  const isEditing = typeof uiState.editingRoundIdx === "number";
+  const lbl = document.getElementById("roundDateLabel");
+  if (lbl) lbl.textContent = isEditing ? `Đang sửa phiếu: ${d} ${t}` : `Phiên đi buồng: ${d} ${t}`;
+  const bannerTime = document.getElementById("roundEditingBannerTime");
+  if (bannerTime && isEditing) bannerTime.textContent = `${d} ${t}`;
+}
+
+function resetRoundEntryDateTimeToNow() {
+  const dEl = document.getElementById("roundEntryDateInput");
+  const tEl = document.getElementById("roundEntryTimeInput");
+  const d = getLocalDateStr();
+  const t = getLocalTimeStr();
+  if (dEl) { dEl.value = d; delete dEl.dataset.userEdited; }
+  if (tEl) { tEl.value = t; delete tEl.dataset.userEdited; }
+  const isEditing = typeof uiState.editingRoundIdx === "number";
+  const lbl = document.getElementById("roundDateLabel");
+  if (lbl) lbl.textContent = isEditing ? `Đang sửa phiếu: ${d} ${t}` : `Phiên đi buồng: ${d} ${t}`;
+  const bannerTime = document.getElementById("roundEditingBannerTime");
+  if (bannerTime && isEditing) bannerTime.textContent = `${d} ${t}`;
+}
+
 function renderRoundSection(pt) {
   ensureCurrentDiagnoses(pt);
   const rs = ensureRoundState(pt);
-  const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const nowStr = getLocalDateTimeStr();
   document.getElementById("roundDateLabel").textContent = `Phiên đi buồng: ${nowStr}`;
 
   const rpContainer = document.getElementById("roundProblemsContainer");
@@ -2942,15 +3130,29 @@ function renderRoundSection(pt) {
   const btnDelBottom = document.getElementById("btnDeleteEditingRoundBottom");
   const btnCancelBottom = document.getElementById("btnCancelEditingRoundBottom");
 
+  const roundDateInp = document.getElementById("roundEntryDateInput");
+  const roundTimeInp = document.getElementById("roundEntryTimeInput");
+
   if (editingIdx !== null) {
     const er = pt.rounds[editingIdx];
-    document.getElementById("roundDateLabel").textContent = `Đang sửa phiếu: ${er.timestamp}`;
+    const parts = String(er.timestamp || "").trim().split(" ");
+    const dPart = parts[0] || getLocalDateStr();
+    const tPart = (parts[1] || getLocalTimeStr()).slice(0, 5);
+    if (roundDateInp) roundDateInp.value = dPart;
+    if (roundTimeInp) roundTimeInp.value = tPart;
+    document.getElementById("roundDateLabel").textContent = `Đang sửa phiếu: ${dPart} ${tPart}`;
     if (editBanner) editBanner.style.display = "flex";
-    if (editBannerTime) editBannerTime.textContent = er.timestamp;
+    if (editBannerTime) editBannerTime.textContent = `${dPart} ${tPart}`;
     if (btnSaveMain) btnSaveMain.textContent = "Cập nhật phiếu đi buồng đang sửa";
     if (btnDelBottom) btnDelBottom.style.display = "inline-flex";
     if (btnCancelBottom) btnCancelBottom.style.display = "inline-flex";
   } else {
+    if (roundDateInp && (!roundDateInp.dataset.userEdited || !roundDateInp.value)) {
+      roundDateInp.value = getLocalDateStr();
+    }
+    if (roundTimeInp && (!roundTimeInp.dataset.userEdited || !roundTimeInp.value)) {
+      roundTimeInp.value = getLocalTimeStr();
+    }
     if (editBanner) editBanner.style.display = "none";
     if (btnSaveMain) btnSaveMain.textContent = "💾 Lưu phiếu đi buồng & Cập nhật Tổng quan";
     if (btnDelBottom) btnDelBottom.style.display = "none";
@@ -3170,16 +3372,17 @@ function saveWardRound() {
   if (customNext) nextLabs.push(customNext);
 
   const handover = document.getElementById("rndHandoverInput").value.trim();
-  const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10);
-  const timeStr = now.toTimeString().slice(0, 5);
+  const dateInpVal = (document.getElementById("roundEntryDateInput")?.value || "").trim();
+  const timeInpVal = (document.getElementById("roundEntryTimeInput")?.value || "").trim();
+  const dateStr = dateInpVal || getLocalDateStr();
+  const timeStr = timeInpVal || getLocalTimeStr();
   const ts = `${dateStr} ${timeStr}`;
 
   const isEditingExisting = (typeof uiState.editingRoundIdx === "number" && pt.rounds && pt.rounds[uiState.editingRoundIdx]);
   const targetRound = isEditingExisting ? pt.rounds[uiState.editingRoundIdx] : null;
   const confirmTitle = isEditingExisting ? "Cập nhật phiếu đi buồng" : "Lưu phiếu đi buồng";
   const confirmMsg = isEditingExisting
-    ? `Lưu chỉnh sửa cho phiếu đi buồng (${targetRound.timestamp})?`
+    ? `Lưu chỉnh sửa cho phiếu đi buồng (${ts})?`
     : `Lưu phiếu đi buồng (${ts}) và cập nhật diễn tiến lên Tổng quan?`;
 
   askConfirm(confirmTitle, confirmMsg, () => {
@@ -3220,7 +3423,7 @@ function saveWardRound() {
 
     const roundPayload = {
       id: isEditingExisting ? targetRound.id : ("RND-" + Date.now()),
-      timestamp: isEditingExisting ? targetRound.timestamp : ts,
+      timestamp: ts,
       problemUpdates: updates,
       admissionSymptomsSnapshot: [...(rs.admissionSymptoms || [])],
       newSymptomsSnapshot: [...(rs.newSymptoms || [])],
@@ -3238,6 +3441,11 @@ function saveWardRound() {
     } else {
       pt.rounds.unshift(roundPayload);
     }
+    pt.rounds.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+    const dEl = document.getElementById("roundEntryDateInput");
+    const tEl = document.getElementById("roundEntryTimeInput");
+    if (dEl) delete dEl.dataset.userEdited;
+    if (tEl) delete tEl.dataset.userEdited;
 
     const latestR = pt.rounds[0];
     rs.admissionSymptoms = [...(latestR.admissionSymptomsSnapshot || latestR.symptomsSnapshot || [])];
@@ -4973,7 +5181,7 @@ function saveEditedPatientInfo() {
 }
 
 function openNewPatientModal() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateStr();
   const nextNum = db.patients.length + 1;
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
@@ -5021,7 +5229,7 @@ function createNewPatient() {
   if (!name) return alert("Vui lòng nhập tên hoặc viết tắt bệnh nhân.");
 
   const now = new Date().toISOString();
-  const tsNow = `${new Date().toISOString().slice(0, 10)} ${new Date().toTimeString().slice(0, 5)}`;
+  const tsNow = getLocalDateTimeStr();
   const rawDxLines = (document.getElementById("npDx").value || "")
     .split(/\r?\n|;/)
     .map(s => s.trim())
@@ -5041,7 +5249,7 @@ function createNewPatient() {
     age: Number(document.getElementById("npAge").value) || 65,
     sex: document.getElementById("npSex").value,
     room_bed: document.getElementById("npRoom").value.trim() || "Chưa xếp buồng",
-    admission_date: document.getElementById("npAdmDate").value || new Date().toISOString().slice(0, 10),
+    admission_date: document.getElementById("npAdmDate").value || getLocalDateStr(),
     status: "active",
     acuity_level: document.getElementById("npAcuity").value,
     allergies,
@@ -5109,7 +5317,7 @@ function openVitalsModal(editIdx = null) {
   if (!pt) return;
   const isEditing = typeof editIdx === "number" && pt.vitals_history && pt.vitals_history[editIdx];
   const last = isEditing ? pt.vitals_history[editIdx] : ((pt.vitals_history && pt.vitals_history[0]) || {});
-  const nowStr = `${new Date().toISOString().slice(0, 10)} ${new Date().toTimeString().slice(0, 5)}`;
+  const nowStr = getLocalDateTimeStr();
   const timeVal = isEditing ? (last.timestamp || nowStr) : nowStr;
 
   const modal = document.getElementById("modalContent");
@@ -5298,7 +5506,7 @@ function saveHandoverNote() {
 function openArchiveModal() {
   const pt = getCurrentPatient();
   if (!pt) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateStr();
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header"><strong>Kết hồ sơ / Chuyển lưu trữ — ${pt.display_name}</strong><button class="btn-sm" onclick="closeModal()">Đóng</button></div>

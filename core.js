@@ -152,10 +152,14 @@ ensureNextLabsSuggestionsInit();
     }
   });
 
-  // Ensure Musculoskeletal (Cơ xương khớp) exists in organSystems
+  // Ensure Toàn trạng (general) is first & Musculoskeletal (Cơ xương khớp) exists in organSystems
   DEFAULT_RULE_PACK.organSystems.forEach(defOrg => {
     if (!rulePack.organSystems.some(o => o.system === defOrg.system)) {
-      rulePack.organSystems.push(JSON.parse(JSON.stringify(defOrg)));
+      if (defOrg.system === "general") {
+        rulePack.organSystems.unshift(JSON.parse(JSON.stringify(defOrg)));
+      } else {
+        rulePack.organSystems.push(JSON.parse(JSON.stringify(defOrg)));
+      }
     }
   });
 })();
@@ -217,6 +221,13 @@ function normalizeToolsPack() {
       ...t,
       checklistItems: normalizeChecklistItems(t.checklistItems, base.checklistItems || t.fields || [])
     };
+    if (t.id === "gi_child_pugh_score" && Array.isArray(base.childPughDomains)) {
+      merged.childPughDomains = JSON.parse(JSON.stringify(base.childPughDomains));
+      merged.maxScore = base.maxScore || 15;
+      merged.thresholdHigh = base.thresholdHigh || 7;
+      merged.highText = base.highText || merged.highText;
+      merged.lowText = base.lowText || merged.lowText;
+    }
     map.set(t.id, merged);
   });
   rulePack.clinicalTools = Array.from(map.values());
@@ -225,12 +236,68 @@ normalizeToolsPack();
 
 let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || createSeedDatabase();
 
+const CLS_CHART_PREF_KEY = "khamls_cls_chart_codes_v1";
+const OVERVIEW_LAB_PREF_KEY = "khamls_overview_lab_codes_v1";
+
+function getLocalDateStr(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d);
+  const pad = n => String(n).padStart(2, "0");
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+}
+
+function getLocalTimeStr(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d);
+  const pad = n => String(n).padStart(2, "0");
+  return `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+function getLocalDateTimeStr(d = new Date()) {
+  return `${getLocalDateStr(d)} ${getLocalTimeStr(d)}`;
+}
+
+function loadClsChartCodes() {
+  try {
+    const raw = localStorage.getItem(CLS_CHART_PREF_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return new Set(arr.filter(Boolean));
+    }
+  } catch {}
+  return new Set(["CR", "EGFR", "K", "NA", "WBC", "HGB", "CRP"]);
+}
+
+function saveClsChartCodes(setOrArr) {
+  try {
+    const arr = Array.from(setOrArr || []);
+    localStorage.setItem(CLS_CHART_PREF_KEY, JSON.stringify(arr));
+  } catch {}
+}
+
+function loadOverviewLabCodes() {
+  try {
+    const raw = localStorage.getItem(OVERVIEW_LAB_PREF_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return new Set(arr.filter(Boolean));
+    }
+  } catch {}
+  return new Set();
+}
+
+function saveOverviewLabCodes(setOrArr) {
+  try {
+    const arr = Array.from(setOrArr || []);
+    localStorage.setItem(OVERVIEW_LAB_PREF_KEY, JSON.stringify(arr));
+  } catch {}
+}
+
 let uiState = {
   wardTab: "active",
   wardFilter: "all",
   selectedPatientId: db.patients[0]?.id || null,
   activeSection: "overview",
-  selectedBatchLabCodes: new Set(["K", "CR", "EGFR", "NTPROBNP"]),
+  selectedBatchLabCodes: loadClsChartCodes(),
+  selectedOverviewLabCodes: loadOverviewLabCodes(),
   medicalRecordMode: "view",
   activeToolSubTab: "checklist",
   toolSearchQuery: "",
@@ -628,6 +695,84 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
     const inIntakeSec = !!el.closest("#sec-intake");
     const inRoundSec = !!el.closest("#sec-round");
     const showInlineSaveBtn = !!sugCtx;
+
+    if (isTextarea && el.dataset.doubleSpaceNewlineBound !== "1") {
+      el.dataset.doubleSpaceNewlineBound = "1";
+      let lastKeySpaceAt = 0;
+      let lastInputSpaceAt = 0;
+      let lastInputSpacePos = -1;
+
+      el.addEventListener("keydown", (ev) => {
+        if ((ev.key === " " || ev.code === "Space") && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          const now = Date.now();
+          const pos = el.selectionStart;
+          if (
+            now - lastKeySpaceAt <= 450 &&
+            typeof pos === "number" &&
+            pos === el.selectionEnd &&
+            pos > 0 &&
+            el.value[pos - 1] === " "
+          ) {
+            ev.preventDefault();
+            const v = el.value;
+            el.value = v.slice(0, pos - 1) + "\n" + v.slice(pos);
+            el.setSelectionRange(pos, pos);
+            lastKeySpaceAt = 0;
+            lastInputSpaceAt = 0;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            return;
+          }
+          lastKeySpaceAt = now;
+        } else if (ev.key !== "Unidentified" && ev.key !== "Process") {
+          lastKeySpaceAt = 0;
+        }
+      });
+
+      el.addEventListener("input", (ev) => {
+        if (ev.inputType && ev.inputType !== "insertText") {
+          lastInputSpaceAt = 0;
+          return;
+        }
+        const now = Date.now();
+        const pos = el.selectionStart;
+        const data = ev.data;
+        if (data === " ") {
+          if (
+            lastInputSpaceAt > 0 &&
+            now - lastInputSpaceAt <= 450 &&
+            typeof pos === "number" &&
+            pos >= 2 &&
+            el.value.slice(pos - 2, pos) === "  "
+          ) {
+            const v = el.value;
+            el.value = v.slice(0, pos - 2) + "\n" + v.slice(pos);
+            el.setSelectionRange(pos - 1, pos - 1);
+            lastInputSpaceAt = 0;
+            lastInputSpacePos = -1;
+            return;
+          }
+          lastInputSpaceAt = now;
+          lastInputSpacePos = typeof pos === "number" ? pos : -1;
+        } else if (data === ". ") {
+          if (
+            lastInputSpaceAt > 0 &&
+            now - lastInputSpaceAt <= 450 &&
+            typeof pos === "number" &&
+            pos >= 2 &&
+            lastInputSpacePos === pos - 1
+          ) {
+            const v = el.value;
+            el.value = v.slice(0, pos - 2) + "\n" + v.slice(pos);
+            el.setSelectionRange(pos - 1, pos - 1);
+            lastInputSpaceAt = 0;
+            lastInputSpacePos = -1;
+          }
+        } else {
+          lastInputSpaceAt = 0;
+          lastInputSpacePos = -1;
+        }
+      });
+    }
 
     const wrap = document.createElement("div");
     wrap.className = "clearable-field-wrap" + (isTextarea ? " is-textarea" : "") + (showInlineSaveBtn ? " has-inline-save" : "");

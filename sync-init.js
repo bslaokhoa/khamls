@@ -1064,7 +1064,7 @@ function exportBackupJson() {
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateStr();
     a.href = url;
     a.download = `khamls-backup-${getActiveWardId()}-${dateStr}.json`;
     document.body.appendChild(a);
@@ -1289,7 +1289,7 @@ function bindLongPressToElement(el, callback, durationMs = 450) {
 function renderRoundTodayLabsPreview(pt) {
   const box = document.getElementById("roundTodayLabsPreview");
   if (!box || !pt) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateStr();
   const allLabs = Array.isArray(pt.labs) ? pt.labs : [];
   const todayLabs = allLabs.filter(l => String(l.date || "").slice(0, 10) === today);
   const showLabs = todayLabs.length ? todayLabs : allLabs.slice(0, 8);
@@ -1481,6 +1481,10 @@ function loadRoundIntoEntryForm(idx) {
 function cancelEditingRoundMode() {
   const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
   uiState.editingRoundIdx = null;
+  const dEl = document.getElementById("roundEntryDateInput");
+  const tEl = document.getElementById("roundEntryTimeInput");
+  if (dEl) delete dEl.dataset.userEdited;
+  if (tEl) delete tEl.dataset.userEdited;
   if (pt) renderRoundSection(pt);
   showToast("Đã hủy chế độ sửa phiếu");
 }
@@ -1807,7 +1811,7 @@ function downloadCurrentRulePack() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `khamls_du_lieu_nen_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `khamls_du_lieu_nen_${getLocalDateStr()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   } catch (e) {

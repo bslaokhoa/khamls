@@ -178,18 +178,64 @@ const DEFAULT_CLINICAL_TOOLS = [
     diseaseTag: "Xơ gan",
     priorityRank: 9,
     type: "cirrhosis_child_pugh",
-    checklistItems: [
-      { label: "Bilirubin toàn phần 34–50 µmol/L (2–3 mg/dL) (+1đ cộng thêm)", points: 1 },
-      { label: "Bilirubin toàn phần > 50 µmol/L (> 3 mg/dL) (+2đ cộng thêm)", points: 2 },
-      { label: "Albumin máu 28–35 g/L (+1đ cộng thêm)", points: 1 },
-      { label: "Albumin máu < 28 g/L (+2đ cộng thêm)", points: 2 },
-      { label: "INR 1.7–2.3 (+1đ) HOẶC INR > 2.3 (+2đ)", points: 1 },
-      { label: "Báng bụng nhẹ (+1đ) HOẶC báng bụng trung bình–nhiều (+2đ)", points: 1 },
-      { label: "Bệnh não gan độ I–II (+1đ) HOẶC độ III–IV (+2đ)", points: 1 }
+    maxScore: 15,
+    childPughDomains: [
+      {
+        key: "bil",
+        label: "1. Bilirubin toàn phần",
+        options: [
+          { points: 1, label: "< 34 µmol/L (< 2 mg/dL)" },
+          { points: 2, label: "34–50 µmol/L (2–3 mg/dL)" },
+          { points: 3, label: "> 50 µmol/L (> 3 mg/dL)" }
+        ]
+      },
+      {
+        key: "alb",
+        label: "2. Albumin máu",
+        options: [
+          { points: 1, label: "> 35 g/L (> 3.5 g/dL)" },
+          { points: 2, label: "28–35 g/L (2.8–3.5 g/dL)" },
+          { points: 3, label: "< 28 g/L (< 2.8 g/dL)" }
+        ]
+      },
+      {
+        key: "inr",
+        label: "3. INR (hoặc PT kéo dài)",
+        options: [
+          { points: 1, label: "< 1.7 (PT kéo dài < 4 giây)" },
+          { points: 2, label: "1.7–2.3 (PT kéo dài 4–6 giây)" },
+          { points: 3, label: "> 2.3 (PT kéo dài > 6 giây)" }
+        ]
+      },
+      {
+        key: "ascites",
+        label: "4. Báng bụng (Cổ trướng)",
+        options: [
+          { points: 1, label: "Không có" },
+          { points: 2, label: "Nhẹ (đáp ứng lợi tiểu / thấy trên siêu âm)" },
+          { points: 3, label: "Trung bình – Nhiều (căng / kháng trị)" }
+        ]
+      },
+      {
+        key: "encephalopathy",
+        label: "5. Bệnh não gan",
+        options: [
+          { points: 1, label: "Không có (Độ 0)" },
+          { points: 2, label: "Độ I–II (nhẹ – vừa)" },
+          { points: 3, label: "Độ III–IV (nặng / hôn mê)" }
+        ]
+      }
     ],
-    thresholdHigh: 2,
-    highText: "Child-Pugh B hoặc C: Xơ gan mất bù → Nguy cơ biến chứng cao.",
-    lowText: "Child-Pugh A: Xơ gan còn bù."
+    checklistItems: [
+      { label: "Bilirubin toàn phần 34–50 µmol/L (+2đ) / > 50 µmol/L (+3đ)", points: 1 },
+      { label: "Albumin máu 28–35 g/L (+2đ) / < 28 g/L (+3đ)", points: 1 },
+      { label: "INR 1.7–2.3 (+2đ) / > 2.3 (+3đ)", points: 1 },
+      { label: "Báng bụng nhẹ (+2đ) / trung bình–nhiều (+3đ)", points: 1 },
+      { label: "Bệnh não gan độ I–II (+2đ) / độ III–IV (+3đ)", points: 1 }
+    ],
+    thresholdHigh: 7,
+    highText: "Child-Pugh B (7–9đ) hoặc C (10–15đ): Xơ gan mất bù → Nguy cơ biến chứng cao.",
+    lowText: "Child-Pugh A (5–6đ): Xơ gan còn bù."
   },
   {
     id: "gi_bisap_pancreatitis",
@@ -460,6 +506,20 @@ const DEFAULT_RULE_PACK = {
     }
   ],
   organSystems: [
+    {
+      system: "general",
+      label: "Toàn trạng",
+      findings: [
+        { code: "good_general", label: "Bệnh tỉnh, tiếp xúc tốt, da niêm hồng, không phù, không xuất huyết dưới da, hạch ngoại vi không sờ chạm" },
+        { code: "pale", label: "Da niêm nhợt (thiếu máu)" },
+        { code: "jaundice", label: "Vàng da, vàng mắt" },
+        { code: "general_edema", label: "Phù toàn thân / phù 2 chi dưới ấn lõm" },
+        { code: "purpura", label: "Xuất huyết dưới da (chấm / mảng bầm)" },
+        { code: "dehydration", label: "Dấu mất nước (môi khô, lưỡi dơ, véo da mất chậm)" },
+        { code: "fever_sweat", label: "Sốt / vã mồ hôi / rét run" },
+        { code: "cachexia", label: "Thể trạng gầy / suy kiệt" }
+      ]
+    },
     {
       system: "cardio",
       label: "Tim mạch",

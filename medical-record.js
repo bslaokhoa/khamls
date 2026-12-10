@@ -161,57 +161,86 @@ function renderOverviewSection(pt) {
 
   const latestMap = getLatestLabMap(pt);
   const latestList = Object.values(latestMap);
-  const abnormalLabs = latestList.filter(item => isLabAbnormal(item));
+  const selectedOvCodes = uiState.selectedOverviewLabCodes instanceof Set ? uiState.selectedOverviewLabCodes : new Set();
+  const pinnedLabs = Array.from(selectedOvCodes).map(code => latestMap[code]).filter(Boolean);
+  const pinnedCodeSet = new Set(pinnedLabs.map(x => x.code));
+  const abnormalLabs = latestList.filter(item => isLabAbnormal(item) && !pinnedCodeSet.has(item.code));
   const topAbnormalLabs = abnormalLabs.slice(0, 5);
   const labsStrip = document.getElementById("overviewLabsStrip");
+
+  const renderOvLabCard = (item, isPinned = false) => {
+    const abn = isLabAbnormal(item);
+    const meta = (rulePack.labCatalog || []).find(c => c.code === item.code);
+    const num = parseFloat(String(item.value).replace(",", "."));
+    let dirBadge = abn ? "!" : "BT";
+    if (abn && meta && meta.isNumeric && !isNaN(num)) {
+      if (meta.high !== undefined && num > meta.high) dirBadge = "↑ Cao";
+      else if (meta.low !== undefined && num < meta.low) dirBadge = "↓ Thấp";
+    }
+    const refTxt = (meta && meta.isNumeric && meta.low !== undefined && meta.high !== undefined && meta.high < 900)
+      ? `BT: ${meta.low}–${meta.high}` : (item.ref ? `BT: ${escapeHtml(item.ref)}` : "");
+    const unitTxt = item.unit && item.unit !== "mô tả" ? escapeHtml(item.unit) : "";
+    const cardStyle = abn
+      ? ""
+      : "background:#f8fafc; border-color:var(--border);";
+    const badgeCls = abn ? "badge-danger" : "badge-ok";
+    return `
+      <div class="ov-abn-card" data-longpress-key="${escapeHtml(item.code)}" style="${cardStyle} cursor:pointer;" onclick="openSingleLabTrendModal('${escapeHtml(item.code)}')">
+        <div class="ov-abn-top">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:${abn ? "#991b1b" : "#0b2545"};">
+            ${isPinned ? "📌 " : ""}${escapeHtml(item.name)}
+          </span>
+          <span class="badge ${badgeCls}" style="font-size:10px; padding:1px 5px; flex-shrink:0;">${dirBadge}</span>
+        </div>
+        <div class="ov-abn-val" style="color:${abn ? "" : "#0f172a"};">${escapeHtml(item.value)} <span style="font-size:11.5px; font-weight:500; color:var(--muted);">${unitTxt}</span></div>
+        <div class="ov-abn-meta">
+          <span>${refTxt}</span>
+          <span>${escapeHtml((item.date || "").slice(5))}</span>
+        </div>
+      </div>
+    `;
+  };
+
   if (latestList.length === 0) {
-    labsStrip.innerHTML = `<span class="muted">Chưa có kết quả CLS. <a href="javascript:void(0)" onclick="switchDetailSection('labs')">Nhập CLS</a></span>`;
-  } else if (abnormalLabs.length === 0) {
+    labsStrip.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="muted">Chưa có kết quả CLS. <a href="javascript:void(0)" onclick="switchDetailSection('labs')">Nhập CLS</a></span>
+        <button type="button" class="btn-xs" onclick="openOverviewLabPickerModal()">⚙ Chọn chỉ số</button>
+      </div>
+    `;
+  } else if (pinnedLabs.length === 0 && abnormalLabs.length === 0) {
     labsStrip.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <span class="muted">CLS gần nhất: Chưa ghi nhận chỉ số bất thường (${latestList.length} chỉ số đã nhập).</span>
-        <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" class="btn-xs" onclick="openOverviewLabPickerModal()">⚙ Chọn chỉ số</button>
+          <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
+        </div>
       </div>
     `;
   } else {
     const moreCount = abnormalLabs.length - topAbnormalLabs.length;
+    const headerTitle = pinnedLabs.length > 0 && topAbnormalLabs.length > 0
+      ? `📌 CLS theo dõi (${pinnedLabs.length}) &amp; ⚠ Bất thường (${topAbnormalLabs.length})`
+      : (pinnedLabs.length > 0
+        ? `📌 CLS theo dõi (${pinnedLabs.length} chỉ số đã chọn)`
+        : `⚠ CLS bất thường (${topAbnormalLabs.length}/${abnormalLabs.length} chỉ số)`);
+    const headerColor = topAbnormalLabs.length > 0 ? "#991b1b" : "#0b2545";
     labsStrip.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:13px; font-weight:700; color:#991b1b;">
-          ⚠ CLS bất thường (${topAbnormalLabs.length}/${abnormalLabs.length} chỉ số)
-          <span class="muted" style="font-weight:400; font-size:12px;">• nhấn giữ xem biểu đồ</span>
+        <span style="font-size:13px; font-weight:700; color:${headerColor};">
+          ${headerTitle}
+          <span class="muted" style="font-weight:400; font-size:12px;">• chạm xem biểu đồ</span>
         </span>
-        <div style="display:flex; gap:6px; align-items:center;">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="btn-xs" onclick="openOverviewLabPickerModal()">⚙ Chọn chỉ số${selectedOvCodes.size ? ` (${selectedOvCodes.size})` : ""}</button>
           ${moreCount > 0 ? `<button type="button" class="btn-xs" onclick="switchDetailSection('labs')">+${moreCount} khác</button>` : ""}
           <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
         </div>
       </div>
       <div class="ov-abn-grid">
-        ${topAbnormalLabs.map(item => {
-          const meta = (rulePack.labCatalog || []).find(c => c.code === item.code);
-          const num = parseFloat(String(item.value).replace(",", "."));
-          let dirBadge = "!";
-          if (meta && meta.isNumeric && !isNaN(num)) {
-            if (meta.high !== undefined && num > meta.high) dirBadge = "↑ Cao";
-            else if (meta.low !== undefined && num < meta.low) dirBadge = "↓ Thấp";
-          }
-          const refTxt = (meta && meta.isNumeric && meta.low !== undefined && meta.high !== undefined && meta.high < 900)
-            ? `BT: ${meta.low}–${meta.high}` : "";
-          const unitTxt = item.unit && item.unit !== "mô tả" ? escapeHtml(item.unit) : "";
-          return `
-            <div class="ov-abn-card" data-longpress-key="${escapeHtml(item.code)}">
-              <div class="ov-abn-top">
-                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(item.name)}</span>
-                <span class="badge badge-danger" style="font-size:10px; padding:1px 5px; flex-shrink:0;">${dirBadge}</span>
-              </div>
-              <div class="ov-abn-val">${escapeHtml(item.value)} <span style="font-size:11.5px; font-weight:500; color:var(--muted);">${unitTxt}</span></div>
-              <div class="ov-abn-meta">
-                <span>${refTxt}</span>
-                <span>${escapeHtml((item.date || "").slice(5))}</span>
-              </div>
-            </div>
-          `;
-        }).join("")}
+        ${pinnedLabs.map(item => renderOvLabCard(item, true)).join("")}
+        ${topAbnormalLabs.map(item => renderOvLabCard(item, false)).join("")}
       </div>
     `;
     bindLongPressHandlers(labsStrip, openSingleLabTrendModal);
@@ -1124,22 +1153,26 @@ function renderLabsSection(pt) {
   }
 
   const dateInp = document.getElementById("labEntryDate");
-  if (dateInp && !dateInp.value) dateInp.value = new Date().toISOString().slice(0, 10);
+  if (dateInp && !dateInp.value) dateInp.value = getLocalDateStr();
 
   const pool = document.getElementById("labMultiSelectPool");
   if (pool) {
     const availableCodes = Array.from(new Set((pt.lab_results || []).map(r => r.code)));
-    if (availableCodes.length === 0) {
-      pool.innerHTML = `<span class="muted">Chưa có chỉ số CLS nào để so sánh.</span>`;
+    const selectedSet = uiState.selectedBatchLabCodes instanceof Set ? uiState.selectedBatchLabCodes : new Set();
+    const displayCodes = Array.from(new Set([...availableCodes, ...Array.from(selectedSet)]));
+    if (displayCodes.length === 0) {
+      pool.innerHTML = `<span class="muted">Chưa có chỉ số CLS nào. Bấm <b>⚙ Chọn chỉ số biểu đồ</b> để chọn sẵn chỉ số.</span>`;
     } else {
-      pool.innerHTML = availableCodes.map(code => {
+      pool.innerHTML = displayCodes.map(code => {
         const meta = (rulePack.labCatalog || []).find(c => c.code === code);
-        const label = meta ? `${meta.name} (${meta.unit})` : code;
-        const active = uiState.selectedBatchLabCodes.has(code);
-        return `<span class="select-tag ${active ? "selected" : ""}" onclick="uiState.selectedBatchLabCodes.${active ? "delete" : "add"}('${code}'); renderLabsSection(getCurrentPatient());">${label}</span>`;
+        const label = meta ? `${meta.name}${meta.unit && meta.unit !== "mô tả" ? ` (${meta.unit})` : ""}` : code;
+        const active = selectedSet.has(code);
+        const hasData = availableCodes.includes(code);
+        return `<span class="select-tag ${active ? "selected" : ""}" style="${hasData ? "" : "opacity:0.6; border-style:dashed;"}" onclick="toggleClsChartCode('${escapeHtml(code)}')">${escapeHtml(label)}</span>`;
       }).join("");
     }
   }
+  renderInlineLabCharts(pt);
 
   const dates = Array.from(new Set((pt.lab_results || []).map(r => r.date).filter(Boolean))).sort().reverse();
   const dateFilter = document.getElementById("labDateFilterSelect");
@@ -1341,7 +1374,7 @@ function openLabActionSheet(labId) {
 function openAddLabEntryModal() {
   const pt = getCurrentPatient();
   if (!pt) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateStr();
   const modal = document.getElementById("modalContent");
   modal.innerHTML = `
     <div class="modal-header">
@@ -1572,7 +1605,7 @@ function previewImportLabsJson() {
     return;
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateStr();
   const existingKeys = new Set(
     (pt.lab_results || []).map(r => `${String(r.code || "").toUpperCase()}|${r.date || ""}|${String(r.value || "").trim()}`)
   );
@@ -2118,7 +2151,7 @@ function saveCurrentPrescriptionSnapshot() {
   if (activeOrders.length === 0) return alert("Chưa có thuốc nào trong đơn để lưu.");
 
   const now = new Date();
-  const dateStr = now.toISOString().slice(0, 10);
+  const dateStr = getLocalDateStr(now);
   const timeStr = now.toTimeString().slice(0, 5);
 
   askConfirm("Lưu đơn thuốc theo ngày", `Lưu đơn thuốc gồm ${activeOrders.length} thuốc cho ngày ${dateStr} (${timeStr})?`, () => {
@@ -2482,3 +2515,376 @@ function deleteHistoryItem(idx) {
     window.saveDb = wrappedSaveDb;
   }
 })();
+
+/* ==========================================================================
+   11B. INLINE CLS CHARTS, OVERVIEW LAB PICKER & IMPORT RX JSON
+   ========================================================================== */
+function toggleClsChartCode(code) {
+  if (!(uiState.selectedBatchLabCodes instanceof Set)) {
+    uiState.selectedBatchLabCodes = new Set();
+  }
+  if (uiState.selectedBatchLabCodes.has(code)) {
+    uiState.selectedBatchLabCodes.delete(code);
+  } else {
+    uiState.selectedBatchLabCodes.add(code);
+  }
+  saveClsChartCodes(uiState.selectedBatchLabCodes);
+  const pt = getCurrentPatient();
+  if (pt) renderLabsSection(pt);
+}
+
+function renderInlineLabCharts(pt) {
+  const box = document.getElementById("labInlineChartsContainer");
+  if (!box || !pt) return;
+  const selectedCodes = Array.from(uiState.selectedBatchLabCodes || []);
+  if (!selectedCodes.length) {
+    box.innerHTML = `<div class="muted" style="padding:8px 0;">Chưa chọn chỉ số nào để vẽ biểu đồ. Chạm vào các thẻ phía trên hoặc bấm <b>⚙ Chọn chỉ số biểu đồ</b>.</div>`;
+    return;
+  }
+
+  const palette = ["#0f6cbd", "#0f766e", "#b45309", "#7c3aed", "#dc2626", "#0369a1"];
+  const cardsHtml = selectedCodes.map((code, idx) => {
+    const items = (pt.lab_results || [])
+      .filter(r => r.code === code)
+      .sort((a, b) => `${a.date} ${a.time || "00:00"}`.localeCompare(`${b.date} ${b.time || "00:00"}`));
+    if (!items.length) return "";
+    const meta = (rulePack.labCatalog || []).find(c => c.code === code);
+    const name = meta ? meta.name : (items[0].name || code);
+    const unit = meta ? meta.unit : (items[0].unit || "");
+    const points = items.map(r => ({
+      fullTime: r.time ? `${r.date} ${r.time}` : r.date,
+      shortDate: r.date ? r.date.slice(5) : "-",
+      time: r.time || "",
+      val: parseFloat(String(r.value).replace(",", ".")),
+      rawVal: r.value
+    }));
+    const numericPts = points.filter(p => !isNaN(p.val));
+    if (!numericPts.length) return "";
+    const latest = items[items.length - 1];
+    const abn = isLabAbnormal(latest);
+    const color = palette[idx % palette.length];
+    return `
+      <div class="prob-item" style="background:#fff; margin-bottom:10px; padding:10px;">
+        <div class="prob-top" style="margin-bottom:6px; cursor:pointer;" onclick="openSingleLabTrendModal('${escapeHtml(code)}')">
+          <div>
+            <strong>${escapeHtml(name)}</strong>
+            ${unit && unit !== "mô tả" ? `<span class="muted">(${escapeHtml(unit)})</span>` : ""}
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge ${abn ? "badge-danger" : "badge-ok"}">Gần nhất: ${escapeHtml(latest.value)}</span>
+            <button type="button" class="btn-xs" onclick="event.stopPropagation(); openSingleLabTrendModal('${escapeHtml(code)}')">Mở lớn</button>
+          </div>
+        </div>
+        ${buildSvgLineChart(points, unit, color)}
+      </div>
+    `;
+  }).filter(Boolean).join("");
+
+  box.innerHTML = cardsHtml || `<div class="muted" style="padding:8px 0;">Các chỉ số đang chọn (${selectedCodes.join(", ")}) chưa có dữ liệu số ở bệnh nhân này.</div>`;
+}
+
+function openClsChartPickerModal() {
+  const pt = getCurrentPatient();
+  const availSet = new Set((pt?.lab_results || []).map(r => r.code));
+  const catalog = rulePack.labCatalog || [];
+  const selected = uiState.selectedBatchLabCodes instanceof Set ? uiState.selectedBatchLabCodes : new Set();
+
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>⚙ Chọn sẵn chỉ số hiển thị biểu đồ CLS</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">Danh sách được lưu cố định cho mọi bệnh nhân. Chỉ số có dữ liệu ở bệnh nhân hiện tại được đánh dấu ✓.</div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+      <button type="button" class="btn-xs" onclick="applyClsChartPreset('default')">Mặc định</button>
+      <button type="button" class="btn-xs" onclick="applyClsChartPreset('renal')">Thận - Điện giải</button>
+      <button type="button" class="btn-xs" onclick="applyClsChartPreset('liver')">Gan - Mật</button>
+      <button type="button" class="btn-xs" onclick="applyClsChartPreset('cbc')">Công thức máu</button>
+      <button type="button" class="btn-xs" onclick="applyClsChartPreset('inflam')">Viêm - Nhiễm trùng</button>
+      <button type="button" class="btn-xs btn-danger" onclick="applyClsChartPreset('clear')">Bỏ chọn hết</button>
+    </div>
+    <input type="text" id="clsChartPickerSearch" placeholder="Tìm tên hoặc mã xét nghiệm..." oninput="filterPickerModalRows('clsChartPickerList', this.value)" style="margin-bottom:8px;" />
+    <div id="clsChartPickerList" style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px;">
+      ${catalog.map(c => `
+        <label class="check-item-row" data-search="${escapeHtml((c.name + ' ' + c.code + ' ' + (c.group || '')).toLowerCase())}" style="margin:0; padding:6px 8px; font-size:13px;">
+          <input type="checkbox" class="cls-chart-pick-chk" value="${escapeHtml(c.code)}" ${selected.has(c.code) ? "checked" : ""} />
+          <span style="flex:1;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
+        </label>
+      `).join("")}
+    </div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" class="btn-primary" style="flex:1;" onclick="saveClsChartPickerModal()">Lưu lựa chọn</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function applyClsChartPreset(preset) {
+  const presets = {
+    default: ["CR", "EGFR", "K", "NA", "WBC", "HGB", "CRP"],
+    renal: ["CR", "URE", "EGFR", "NA", "K", "CL"],
+    liver: ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "ALB", "NH3"],
+    cbc: ["WBC", "NEU_PCT", "HGB", "PLT"],
+    inflam: ["WBC", "NEU_PCT", "CRP", "PCT", "LACTATE"],
+    clear: []
+  };
+  const set = new Set(presets[preset] || []);
+  document.querySelectorAll(".cls-chart-pick-chk").forEach(chk => {
+    chk.checked = set.has(chk.value);
+  });
+}
+
+function saveClsChartPickerModal() {
+  const nextSet = new Set();
+  document.querySelectorAll(".cls-chart-pick-chk:checked").forEach(chk => nextSet.add(chk.value));
+  uiState.selectedBatchLabCodes = nextSet;
+  saveClsChartCodes(nextSet);
+  closeModal();
+  const pt = getCurrentPatient();
+  if (pt) renderLabsSection(pt);
+  showToast(`Đã lưu ${nextSet.size} chỉ số biểu đồ CLS`);
+}
+
+function openOverviewLabPickerModal() {
+  const pt = getCurrentPatient();
+  const availSet = new Set((pt?.lab_results || []).map(r => r.code));
+  const catalog = rulePack.labCatalog || [];
+  const extraCodes = Array.from(availSet).filter(code => !catalog.some(c => c.code === code)).map(code => {
+    const it = (pt?.lab_results || []).find(r => r.code === code);
+    return { code, name: it?.name || code, group: it?.group || "Khác" };
+  });
+  const allItems = [...catalog, ...extraCodes];
+  const selected = uiState.selectedOverviewLabCodes instanceof Set ? uiState.selectedOverviewLabCodes : new Set();
+
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>⚙ Chọn chỉ số CLS hiển thị trên Tổng quan</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">Các chỉ số được chọn sẽ luôn hiển thị trên tab Tổng quan (kể cả khi bình thường), kèm theo các chỉ số bất thường khác.</div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('renal')">Thận - Điện giải</button>
+      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('liver')">Gan - Mật</button>
+      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('cbc')">CTM cơ bản</button>
+      <button type="button" class="btn-xs" onclick="applyOverviewLabPreset('inflam')">Viêm - Nhiễm trùng</button>
+      <button type="button" class="btn-xs btn-danger" onclick="applyOverviewLabPreset('clear')">Bỏ chọn hết</button>
+    </div>
+    <input type="text" id="ovLabPickerSearch" placeholder="Tìm tên hoặc mã xét nghiệm..." oninput="filterPickerModalRows('ovLabPickerList', this.value)" style="margin-bottom:8px;" />
+    <div id="ovLabPickerList" style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px;">
+      ${allItems.map(c => `
+        <label class="check-item-row" data-search="${escapeHtml((c.name + ' ' + c.code + ' ' + (c.group || '')).toLowerCase())}" style="margin:0; padding:6px 8px; font-size:13px;">
+          <input type="checkbox" class="ov-lab-pick-chk" value="${escapeHtml(c.code)}" ${selected.has(c.code) ? "checked" : ""} />
+          <span style="flex:1;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
+        </label>
+      `).join("")}
+    </div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" class="btn-primary" style="flex:1;" onclick="saveOverviewLabPickerModal()">Lưu lựa chọn</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function applyOverviewLabPreset(preset) {
+  const presets = {
+    renal: ["CR", "EGFR", "K", "NA"],
+    liver: ["AST", "ALT", "BIL_T", "ALB"],
+    cbc: ["WBC", "HGB", "PLT"],
+    inflam: ["WBC", "CRP", "PCT"],
+    clear: []
+  };
+  const set = new Set(presets[preset] || []);
+  document.querySelectorAll(".ov-lab-pick-chk").forEach(chk => {
+    chk.checked = set.has(chk.value);
+  });
+}
+
+function saveOverviewLabPickerModal() {
+  const nextSet = new Set();
+  document.querySelectorAll(".ov-lab-pick-chk:checked").forEach(chk => nextSet.add(chk.value));
+  uiState.selectedOverviewLabCodes = nextSet;
+  saveOverviewLabCodes(nextSet);
+  closeModal();
+  const pt = getCurrentPatient();
+  if (pt) renderOverviewSection(pt);
+  showToast(`Đã lưu ${nextSet.size} chỉ số CLS trên Tổng quan`);
+}
+
+function filterPickerModalRows(listId, query) {
+  const q = String(query || "").trim().toLowerCase();
+  const list = document.getElementById(listId);
+  if (!list) return;
+  list.querySelectorAll("[data-search]").forEach(row => {
+    row.style.display = (!q || row.dataset.search.includes(q)) ? "" : "none";
+  });
+}
+
+let pendingImportRxParsed = null;
+
+function openImportRxJsonModal() {
+  const pt = getCurrentPatient();
+  if (!pt) return alert("Vui lòng chọn bệnh nhân trước.");
+  pendingImportRxParsed = null;
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>⬆ Nạp JSON đơn thuốc (từ ảnh chụp / Gemini)</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">
+      Chọn tệp <code>.json</code> hoặc dán JSON đơn thuốc (từ skill <b>rx-photo-to-json</b>) vào ô bên dưới để nạp vào đơn của <b>${escapeHtml(pt.display_name)}</b>.
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+      <input type="file" id="importRxJsonFile" accept=".json,application/json" onchange="handleImportRxJsonFile(event)" style="flex:1; min-width:200px;" />
+      <button type="button" class="btn-sm" onclick="previewImportRxJson()">Kiểm tra JSON</button>
+    </div>
+    <textarea id="importRxJsonText" style="min-height:130px; font-family:monospace; font-size:12px;"
+      placeholder='{"type":"khamls_rx","date":"2026-12-10","time":"08:00","orders":[{"drugName":"Furosemide 40mg","route":"PO","regimen":"1 viên uống sáng"}]}'
+      oninput="previewImportRxJson()"></textarea>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:13px;">
+      <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+        <input type="radio" name="importRxMode" value="append" checked style="width:auto; min-height:auto;" />
+        <span>Thêm vào đơn hiện tại</span>
+      </label>
+      <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+        <input type="radio" name="importRxMode" value="replace" style="width:auto; min-height:auto;" />
+        <span>Thay thế đơn hiện tại</span>
+      </label>
+      <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer;">
+        <input type="checkbox" id="importRxAlsoSaveSnapshot" checked style="width:auto; min-height:auto;" />
+        <span>Lưu kèm vào "Đơn theo ngày"</span>
+      </label>
+    </div>
+    <div id="importRxJsonPreview" style="margin-top:10px;"></div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button type="button" id="btnConfirmImportRx" class="btn-primary" style="flex:1;" onclick="confirmImportRxJson()" disabled>Nạp vào đơn thuốc</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function handleImportRxJsonFile(ev) {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const ta = document.getElementById("importRxJsonText");
+    if (ta) ta.value = String(reader.result || "");
+    previewImportRxJson();
+  };
+  reader.readAsText(file);
+}
+
+function previewImportRxJson() {
+  const preview = document.getElementById("importRxJsonPreview");
+  const ta = document.getElementById("importRxJsonText");
+  const btn = document.getElementById("btnConfirmImportRx");
+  if (!preview || !ta || !btn) return;
+
+  pendingImportRxParsed = null;
+  btn.disabled = true;
+  const raw = (ta.value || "").trim();
+  if (!raw) {
+    preview.innerHTML = "";
+    return;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    let rawItems = [];
+    let rxDate = getLocalDateStr();
+    let rxTime = getLocalTimeStr();
+    if (Array.isArray(parsed)) {
+      rawItems = parsed;
+    } else if (parsed && typeof parsed === "object") {
+      rawItems = parsed.orders || parsed.items || parsed.prescriptions || [];
+      if (parsed.date) rxDate = String(parsed.date).trim();
+      if (parsed.time) rxTime = String(parsed.time).trim();
+    }
+    const items = (Array.isArray(rawItems) ? rawItems : []).map(it => ({
+      drugName: String(it.drugName || it.name || it.drug || "").trim(),
+      route: String(it.route || "PO").trim() || "PO",
+      regimen: String(it.regimen || it.dose || it.usage || "").trim()
+    })).filter(it => it.drugName);
+
+    if (!items.length) {
+      preview.innerHTML = `<div class="alert-box alert-warn">Không tìm thấy thuốc hợp lệ trong JSON (cần mảng <code>orders</code> với trường <code>drugName</code>).</div>`;
+      return;
+    }
+
+    pendingImportRxParsed = { date: rxDate, time: rxTime, items };
+    btn.disabled = false;
+    preview.innerHTML = `
+      <div class="alert-box alert-info" style="margin-bottom:8px;">
+        Đã nhận diện <strong>${items.length} thuốc</strong> (ngày ${escapeHtml(rxDate)} ${escapeHtml(rxTime)}).
+      </div>
+      <div class="table-scroll" style="max-height:220px;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Tên thuốc</th><th>Đường dùng</th><th>Liều dùng</th></tr></thead>
+          <tbody>
+            ${items.map((it, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td><strong>${escapeHtml(it.drugName)}</strong></td>
+                <td>${escapeHtml(it.route)}</td>
+                <td>${escapeHtml(it.regimen || "-")}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (err) {
+    preview.innerHTML = `<div class="alert-box alert-warn">JSON không hợp lệ: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function confirmImportRxJson() {
+  const pt = getCurrentPatient();
+  if (!pt || !pendingImportRxParsed || !pendingImportRxParsed.items.length) return;
+  const mode = document.querySelector('input[name="importRxMode"]:checked')?.value || "append";
+  const alsoSnapshot = !!document.getElementById("importRxAlsoSaveSnapshot")?.checked;
+  const { date, time, items } = pendingImportRxParsed;
+
+  pushUndoSnapshot();
+  pt.orders = pt.orders || [];
+  if (mode === "replace") {
+    pt.orders = [];
+  }
+  const baseTs = Date.now();
+  items.forEach((it, idx) => {
+    if (it.regimen) recordDoseHistory(it.drugName, it.route, it.regimen);
+    pt.orders.push({
+      id: "ORD-" + (baseTs + idx),
+      drugName: it.drugName,
+      route: it.route || "PO",
+      regimen: it.regimen || "",
+      note: "",
+      status: "active"
+    });
+  });
+  sortPatientOrders(pt.orders);
+
+  if (alsoSnapshot) {
+    pt.saved_prescriptions = pt.saved_prescriptions || [];
+    pt.saved_prescriptions.unshift({
+      id: "RX-" + Date.now(),
+      date,
+      time,
+      timestamp: `${date} ${time}`,
+      items: items.map(it => ({
+        drugName: it.drugName,
+        route: it.route || "PO",
+        regimen: it.regimen || ""
+      }))
+    });
+  }
+
+  saveDb(pt.id);
+  closeModal();
+  renderOrdersSection(pt);
+  enhanceAllInputsWithClearAndSuggest();
+  showToast(`Đã nạp ${items.length} thuốc vào đơn`);
+}
