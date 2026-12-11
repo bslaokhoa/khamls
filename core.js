@@ -1602,12 +1602,29 @@ function positionActiveAcMenu() {
   }
 }
 
-if (typeof window !== "undefined") {
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", () => positionActiveAcMenu(), { passive: true });
-    window.visualViewport.addEventListener("scroll", () => positionActiveAcMenu(), { passive: true });
+function syncVisualViewportVars() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : (window.innerHeight || document.documentElement?.clientHeight || 0);
+  const top = vv ? vv.offsetTop : 0;
+  if (h > 0 && document.documentElement?.style?.setProperty) {
+    document.documentElement.style.setProperty("--vv-height", `${Math.round(h)}px`);
+    document.documentElement.style.setProperty("--vv-offset-top", `${Math.round(top)}px`);
   }
-  window.addEventListener("resize", () => positionActiveAcMenu(), { passive: true });
+  if (document.body?.classList) {
+    const fullH = window.innerHeight || h;
+    const kbOpen = vv ? (fullH - vv.height > 120) : false;
+    document.body.classList.toggle("kb-open", kbOpen);
+  }
+}
+
+if (typeof window !== "undefined") {
+  syncVisualViewportVars();
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", () => { syncVisualViewportVars(); positionActiveAcMenu(); }, { passive: true });
+    window.visualViewport.addEventListener("scroll", () => { syncVisualViewportVars(); positionActiveAcMenu(); }, { passive: true });
+  }
+  window.addEventListener("resize", () => { syncVisualViewportVars(); positionActiveAcMenu(); }, { passive: true });
 }
 
 function triggerAutoSaveAfterSuggestionPick(inp) {

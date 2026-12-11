@@ -736,30 +736,34 @@
     /* Modal & Confirmation Dialog */
     .modal-backdrop {
       position: fixed;
-      inset: 0;
+      left: 0;
+      right: 0;
+      top: var(--vv-offset-top, 0px);
+      height: var(--vv-height, 100dvh);
       background: rgba(15, 23, 42, 0.58);
       z-index: 60;
       display: none;
-      align-items: flex-end;
+      align-items: flex-start;
       justify-content: center;
+      padding: max(10px, env(safe-area-inset-top)) 8px 10px;
     }
     @media (min-width: 720px) {
       .modal-backdrop { align-items: center; padding: 16px; }
+      body.kb-open .modal-backdrop { align-items: flex-start; padding-top: 12px; }
     }
     .modal-backdrop.open { display: flex; }
     .modal {
       background: #fff;
-      border-radius: 16px 16px 0 0;
+      border-radius: 16px;
       width: 100%;
       max-width: 820px;
-      max-height: 92vh;
-      max-height: 92dvh;
+      max-height: calc(var(--vv-height, 100dvh) - 20px);
       overflow-y: auto !important;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
-      padding: 16px 14px calc(18px + var(--safe-bottom));
-      box-shadow: 0 -6px 28px rgba(0,0,0,0.24);
+      padding: 14px 14px calc(16px + var(--safe-bottom));
+      box-shadow: 0 8px 28px rgba(0,0,0,0.24);
     }
     .ac-scroll-list {
       max-height: 222px;
