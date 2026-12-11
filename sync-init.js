@@ -120,7 +120,7 @@ async function ensureValidIdToken(forceRefresh = false) {
   }
 
   if (!s.refreshToken) {
-    if (jwtExp && now >= jwtExp) {
+    if (!effectiveExp || now >= effectiveExp) {
       saveAuthSession(null);
       return null;
     }
@@ -1212,6 +1212,28 @@ window.createAndSwitchWard = createAndSwitchWard;
 window.exportBackupJson = exportBackupJson;
 window.importBackupJson = importBackupJson;
 window.logoutFirebase = logoutFirebase;
+
+async function hardResetAuthAndCache() {
+  try {
+    syncAllInFlight = false;
+    syncAllQueued = false;
+    localStorage.removeItem(SYNC_AUTH_STORAGE_KEY);
+    if (window.firebase && typeof window.firebase.auth === "function") {
+      await window.firebase.auth().signOut().catch(() => {});
+    }
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    if ("serviceWorker" in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+  } catch (_) {}
+  window.location.reload();
+}
+window.hardResetAuthAndCache = hardResetAuthAndCache;
+
 window.syncNow = () => syncAllNow({ silent: false });
 window.syncFirebaseNow = () => syncAllNow({ silent: false });
 window.syncAllNow = syncAllNow;
@@ -1234,7 +1256,7 @@ window.addEventListener("DOMContentLoaded", () => {
   }
   updateAuthUI();
   const form = document.getElementById("emailLoginForm") || document.getElementById("firebaseEmailLoginForm");
-  if (form) {
+  if (form && !form.getAttribute("onsubmit")) {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       window.submitFirebaseEmailLogin();

@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Khám Lâm Sàng Bs Phước — Version 10.5</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=30.6" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -26,7 +26,7 @@
       <button id="btnRedo" class="btn-ghost-light btn-sm" onclick="performRedo()" disabled title="Làm lại (Redo)">↷ Redo</button>
       <button class="btn-ghost-light btn-sm" onclick="openSyncModal()">
         <span id="syncDot" class="sync-dot"></span>
-        <span id="syncLabel">Offline</span>
+        <span id="syncLabel">Đang kiểm tra...</span>
       </button>
       <button class="btn-ghost-light btn-sm" onclick="exportBackupJson()" title="Tải toàn bộ bệnh án xuống (JSON)">⬇ Tải bệnh án</button>
       <button class="btn-ghost-light btn-sm" onclick="downloadCurrentRulePack()" title="Tải toàn bộ dữ liệu nền gợi ý xuống (JSON)">⬇ Dữ liệu nền</button>
@@ -683,6 +683,7 @@
           <button type="button" class="btn-primary btn-sm" onclick="syncNow()">🔄 Đồng bộ ngay</button>
           <button type="button" class="btn-sm" onclick="closeAuthModal(); openSyncModal();">⚙ Cấu hình khoa</button>
           <button type="button" class="btn-danger btn-sm" onclick="logoutFirebase()">Đăng xuất</button>
+          <button type="button" class="btn-sm" onclick="hardResetAuthAndCache()" title="Xóa cache cũ & tải lại phiên đăng nhập">🧹 Làm mới phiên</button>
         </div>
       </div>
       <div id="authLoginFormsBox">
@@ -695,7 +696,7 @@
           <div id="googleSignInBtnContainer" style="margin-top:8px;"></div>
         </div>
         <div class="divider"></div>
-        <form id="emailLoginForm" style="margin-top:12px;">
+        <form id="emailLoginForm" style="margin-top:12px;" onsubmit="event.preventDefault(); if(window.submitFirebaseEmailLogin) window.submitFirebaseEmailLogin(); return false;">
           <div style="font-size:13px; font-weight:600; margin-bottom:8px; color:var(--muted);">Cách 2: Đăng nhập Email / Mật khẩu (Bác sĩ)</div>
           <label for="fbLoginEmail">Email</label>
           <input type="email" id="fbLoginEmail" placeholder="bacsi@hospital.vn" autocomplete="username" required />
@@ -703,6 +704,9 @@
           <input type="password" id="fbLoginPassword" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
           <button type="submit" class="btn-primary" style="width:100%; margin-top:12px;">Đăng nhập bằng Email</button>
         </form>
+        <div style="margin-top:10px; text-align:right;">
+          <button type="button" class="btn-xs" onclick="hardResetAuthAndCache()">🧹 Xóa cache cũ &amp; tải lại trang</button>
+        </div>
       </div>
     </div>
   </div>
@@ -714,7 +718,7 @@
         <h3 style="margin:0; font-size:17px;">☁ Chọn khoa, Tạo khoa &amp; Đồng bộ</h3>
         <button type="button" class="btn-sm" onclick="closeSyncModal()">✕</button>
       </div>
-      <div id="syncStatusText" style="padding:8px 12px; border-radius:8px; background:var(--surface-2); font-size:13px; margin-bottom:12px;">Trạng thái: Offline</div>
+      <div id="syncStatusText" style="padding:8px 12px; border-radius:8px; background:var(--surface-2); font-size:13px; margin-bottom:12px;">Trạng thái: Chưa đồng bộ</div>
 
       <label for="syncWardSelect">Chọn khoa đang làm việc</label>
       <select id="syncWardSelect" onchange="onSelectWardChange(this.value)" style="width:100%; margin-bottom:10px;"></select>
@@ -744,12 +748,12 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="data.js"></script>
-  <script src="core.js"></script>
-  <script src="medical-record.js"></script>
-  <script src="round-tools.js"></script>
-  <script src="rx-auditor.js"></script>
-  <script src="sync-init.js"></script>
+  <script src="data.js?v=30.6"></script>
+  <script src="core.js?v=30.6"></script>
+  <script src="medical-record.js?v=30.6"></script>
+  <script src="round-tools.js?v=30.6"></script>
+  <script src="rx-auditor.js?v=30.6"></script>
+  <script src="sync-init.js?v=30.6"></script>
   <script>
     function applyWardPaneCollapsedState(collapsed) {
       var val = collapsed ? "1" : "0";
@@ -778,7 +782,15 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+          .then((reg) => { try { reg.update(); } catch (_) {} })
+          .catch(() => {});
       });
     }
   </script>
