@@ -172,7 +172,13 @@ function renderOverviewSection(pt) {
     const grp = typeof getNormalizedLabGroup === "function" ? getNormalizedLabGroup(it) : (it?.group || "");
     return grp === "Công thức máu";
   };
-  const abnormalLabs = latestList.filter(item => isLabAbnormal(item) && !pinnedCodeSet.has(item.code) && !isSecondaryCbcItem(item));
+  const isSecondaryUrineItem = (it) => {
+    const grp = typeof getNormalizedLabGroup === "function" ? getNormalizedLabGroup(it) : (it?.group || "");
+    if (grp !== "Nước tiểu") return false;
+    if (typeof getUrinePrimarySlotIndex === "function") return getUrinePrimarySlotIndex(it) === -1;
+    return false;
+  };
+  const abnormalLabs = latestList.filter(item => isLabAbnormal(item) && !pinnedCodeSet.has(item.code) && !isSecondaryCbcItem(item) && !isSecondaryUrineItem(item));
   const topAbnormalLabs = abnormalLabs.slice(0, 5);
   const labsStrip = document.getElementById("overviewLabsStrip");
 
@@ -2646,7 +2652,19 @@ function buildGroupedLabPickerModalHtml(opts) {
           ? normalizeLabGroupName(c.group, c.code, c.name)
           : (String(c.group || "CLS khác").trim() || "CLS khác"))
   );
-  const sortedItems = [...allItems].sort((a, b) =>
+  const dedupedMap = new Map();
+  (allItems || []).forEach(c => {
+    if (!c || !c.code) return;
+    const g = getGrp(c);
+    const canonCode = typeof canonicalizeLabCode === "function" ? canonicalizeLabCode(c.code) : String(c.code).toUpperCase();
+    const baseName = typeof normalizeLabDedupName === "function" ? normalizeLabDedupName(c.name || c.code) : String(c.name || c.code).toLowerCase();
+    const k = `${g}::${baseName || canonCode}`;
+    const prev = dedupedMap.get(k);
+    if (!prev || (!availSet.has(prev.code) && availSet.has(c.code))) {
+      dedupedMap.set(k, c);
+    }
+  });
+  const sortedItems = Array.from(dedupedMap.values()).sort((a, b) =>
     String(a.name || a.code || "").localeCompare(String(b.name || b.code || ""), "vi", { sensitivity: "base" })
   );
   const groups = Array.from(new Set(sortedItems.map(c => getGrp(c))))
@@ -2725,6 +2743,10 @@ function filterPickerCatalogForCbc(items) {
       : (typeof normalizeLabGroupName === "function" ? normalizeLabGroupName(c.group, c.code, c.name) : String(c.group || ""));
     if (grp === "Công thức máu") {
       return keepCbc.has(String(c.code || "").toUpperCase());
+    }
+    if (grp === "Nước tiểu") {
+      if (typeof getUrinePrimarySlotIndex === "function") return getUrinePrimarySlotIndex(c) !== -1;
+      return ["URINE_GLU", "URINE_KET", "URINE_PRO", "URINE_BLD", "URINE_NIT", "URINE_LEU"].includes(String(c.code || "").toUpperCase());
     }
     return true;
   });

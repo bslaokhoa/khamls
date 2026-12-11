@@ -79,11 +79,11 @@ function normalizeLabGroupName(rawGroup, code = "", name = "") {
     return "Công thức máu";
   }
   if (
-    grpLower.includes("gan") || grpLower.includes("mật") ||
-    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB", "NH3", "ALP", "TP_PROT"].includes(codeUp) ||
-    nameLower.includes("bilirubin") || nameLower.includes("albumin") || nameLower.includes("amoniac")
+    grpLower.includes("gan") || grpLower.includes("mật") || grpLower.includes("tụy") || grpLower.includes("tiêu hóa") ||
+    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "TBIL", "DBIL", "IBIL", "ALB", "NH3", "ALP", "TP_PROT", "TP", "AMYLASE", "LIPASE"].includes(codeUp) ||
+    nameLower.includes("bilirubin") || nameLower.includes("albumin") || nameLower.includes("amoniac") || nameLower.includes("amylase") || nameLower.includes("lipase") || nameLower.includes("protein toàn phần")
   ) {
-    return "Chức năng gan - Mật";
+    return "Gan - Mật - Tụy";
   }
   if (
     grpLower.includes("hồi sức") || grpLower.includes("khí máu") ||
@@ -98,16 +98,94 @@ function normalizeLabGroupName(rawGroup, code = "", name = "") {
   ) {
     return "Chẩn đoán hình ảnh & TDCN";
   }
-  if (grpLower.includes("tim mạch") || ["TROP_I", "TROP_T", "BNP", "PRO_BNP", "CK_MB"].includes(codeUp)) {
+  if (grpLower.includes("tim mạch") || ["TROP_I", "TROP_T", "BNP", "PRO_BNP", "CK_MB", "NTPROBNP", "TROPONIN"].includes(codeUp)) {
     return "Tim mạch";
   }
   if (
-    grpLower === "chuyển hóa" || grpLower.includes("tụy") || grpLower.includes("tiêu hóa") ||
-    grpLower.includes("sinh hóa") || grpLower.includes("điện giải")
+    grpLower === "chuyển hóa" || grpLower.includes("sinh hóa") || grpLower.includes("điện giải")
   ) {
     return "Sinh hóa - Điện giải";
   }
   return rawGrp || "CLS khác";
+}
+
+
+const LAB_CODE_ALIASES = {
+  GOT: "AST", GPT: "ALT",
+  TBIL: "BIL_T", BIL_TP: "BIL_T",
+  DBIL: "BIL_D", BIL_TT: "BIL_D",
+  IBIL: "BIL_I", BIL_GT: "BIL_I",
+  CREA: "CR", CREATININE: "CR",
+  UREA: "URE",
+  HB: "HGB",
+  TP: "TP_PROT", PROTEIN_T: "TP_PROT", PROTEIN_TP: "TP_PROT",
+  TROP_I: "TROPONIN", TROP_T: "TROPONIN",
+  PRO_BNP: "NTPROBNP", BNP: "NTPROBNP",
+  GLU_U: "URINE_GLU", PRO_U: "URINE_PRO", KET_U: "URINE_KET",
+  NIT_U: "URINE_NIT", LEU_U: "URINE_LEU", BLD_U: "URINE_BLD", ERY_U: "URINE_BLD",
+  URINE_ERY: "URINE_BLD", URINE_WBC: "URINE_LEU", URINE_RBC: "URINE_BLD"
+};
+
+function canonicalizeLabCode(code) {
+  const up = String(code || "").trim().toUpperCase();
+  return LAB_CODE_ALIASES[up] || up;
+}
+
+function normalizeLabDedupName(name) {
+  return String(name || "")
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\b(mau|huyet thanh|dong mach|tinh mach|dinh luong|tong quat)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function deduplicateLabCatalog(preferredAvailSet = null) {
+  rulePack.labCatalog = Array.isArray(rulePack.labCatalog) ? rulePack.labCatalog : [];
+  const defaultCodes = new Set((typeof DEFAULT_LAB_CATALOG !== "undefined" ? DEFAULT_LAB_CATALOG : []).map(d => String(d.code || "").toUpperCase()));
+  const byKey = new Map();
+  const scoreItem = (c) => {
+    const codeUp = String(c.code || "").toUpperCase();
+    let sc = 0;
+    if (preferredAvailSet && preferredAvailSet.has(c.code)) sc += 100;
+    if (defaultCodes.has(codeUp)) sc += 20;
+    if (c.low !== undefined || c.high !== undefined || c.ref) sc += 5;
+    if (c.unit && c.unit !== "mô tả") sc += 2;
+    return sc;
+  };
+  for (const raw of rulePack.labCatalog) {
+    if (!raw || !raw.code) continue;
+    const item = { ...raw };
+    item.group = normalizeLabGroupName(item.group, item.code, item.name);
+    const canonCode = canonicalizeLabCode(item.code);
+    const baseName = normalizeLabDedupName(item.name || item.code);
+    const nameKey = baseName ? `${item.group}::${baseName}` : `${item.group}::${canonCode}`;
+    const codeKey = `CODE::${canonCode}`;
+
+    const existing = byKey.get(codeKey) || byKey.get(nameKey);
+    if (!existing) {
+      byKey.set(codeKey, item);
+      byKey.set(nameKey, item);
+    } else if (scoreItem(item) > scoreItem(existing)) {
+      const oldNameKey = `${existing.group}::${normalizeLabDedupName(existing.name || existing.code)}`;
+      const oldCodeKey = `CODE::${canonicalizeLabCode(existing.code)}`;
+      byKey.set(oldCodeKey, item);
+      byKey.set(oldNameKey, item);
+      byKey.set(codeKey, item);
+      byKey.set(nameKey, item);
+    }
+  }
+  const unique = [];
+  const seenRefs = new Set();
+  for (const v of byKey.values()) {
+    if (!seenRefs.has(v)) {
+      seenRefs.add(v);
+      unique.push(v);
+    }
+  }
+  rulePack.labCatalog = unique;
 }
 
 function ensureAllLabsInCatalog() {
@@ -125,6 +203,7 @@ function ensureAllLabsInCatalog() {
       existingCodes.add(codeUp);
     }
   });
+  deduplicateLabCatalog();
 }
 ensureAllLabsInCatalog();
 if (!rulePack.vasopressorPresets || !rulePack.vasopressorPresets.length) {
@@ -352,6 +431,7 @@ function syncPatientLabsIntoCatalog(targetPatient = null) {
       changed = true;
     });
   });
+  deduplicateLabCatalog();
   return changed;
 }
 syncPatientLabsIntoCatalog();

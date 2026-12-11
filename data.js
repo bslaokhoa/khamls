@@ -40,17 +40,17 @@ const DEFAULT_LAB_CATALOG = [
   { code: "MG", name: "Magie máu", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 0.7, high: 1.05, isNumeric: true },
   { code: "GLU", name: "Glucose máu", unit: "mmol/L", group: "Sinh hóa - Điện giải", low: 3.9, high: 7.8, isNumeric: true },
   { code: "HBA1C", name: "HbA1c", unit: "%", group: "Sinh hóa - Điện giải", low: 4.0, high: 6.5, isNumeric: true },
-  { code: "AMYLASE", name: "Amylase máu", unit: "U/L", group: "Sinh hóa - Điện giải", low: 28, high: 100, isNumeric: true },
-  { code: "LIPASE", name: "Lipase máu", unit: "U/L", group: "Sinh hóa - Điện giải", low: 13, high: 60, isNumeric: true },
+  { code: "AMYLASE", name: "Amylase máu", unit: "U/L", group: "Gan - Mật - Tụy", low: 28, high: 100, isNumeric: true },
+  { code: "LIPASE", name: "Lipase máu", unit: "U/L", group: "Gan - Mật - Tụy", low: 13, high: 60, isNumeric: true },
 
   // Chức năng gan - Mật
-  { code: "AST", name: "AST (GOT)", unit: "U/L", group: "Chức năng gan - Mật", low: 0, high: 40, isNumeric: true },
-  { code: "ALT", name: "ALT (GPT)", unit: "U/L", group: "Chức năng gan - Mật", low: 0, high: 40, isNumeric: true },
-  { code: "GGT", name: "GGT", unit: "U/L", group: "Chức năng gan - Mật", low: 0, high: 40, isNumeric: true },
-  { code: "BIL_T", name: "Bilirubin toàn phần", unit: "µmol/L", group: "Chức năng gan - Mật", low: 0, high: 17.1, isNumeric: true },
-  { code: "BIL_D", name: "Bilirubin trực tiếp", unit: "µmol/L", group: "Chức năng gan - Mật", low: 0, high: 5.0, isNumeric: true },
-  { code: "ALB", name: "Albumin máu", unit: "g/L", group: "Chức năng gan - Mật", low: 35, high: 52, isNumeric: true },
-  { code: "NH3", name: "NH3 máu", unit: "µmol/L", group: "Chức năng gan - Mật", low: 16, high: 60, isNumeric: true },
+  { code: "AST", name: "AST (GOT)", unit: "U/L", group: "Gan - Mật - Tụy", low: 0, high: 40, isNumeric: true },
+  { code: "ALT", name: "ALT (GPT)", unit: "U/L", group: "Gan - Mật - Tụy", low: 0, high: 40, isNumeric: true },
+  { code: "GGT", name: "GGT", unit: "U/L", group: "Gan - Mật - Tụy", low: 0, high: 40, isNumeric: true },
+  { code: "BIL_T", name: "Bilirubin toàn phần", unit: "µmol/L", group: "Gan - Mật - Tụy", low: 0, high: 17.1, isNumeric: true },
+  { code: "BIL_D", name: "Bilirubin trực tiếp", unit: "µmol/L", group: "Gan - Mật - Tụy", low: 0, high: 5.0, isNumeric: true },
+  { code: "ALB", name: "Albumin máu", unit: "g/L", group: "Gan - Mật - Tụy", low: 35, high: 52, isNumeric: true },
+  { code: "NH3", name: "NH3 máu", unit: "µmol/L", group: "Gan - Mật - Tụy", low: 16, high: 60, isNumeric: true },
 
   // Viêm - Nhiễm trùng
   { code: "CRP", name: "CRP định lượng", unit: "mg/L", group: "Viêm - Nhiễm trùng", low: 0, high: 5.0, isNumeric: true },

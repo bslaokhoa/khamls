@@ -2049,11 +2049,11 @@ function getNormalizedLabGroup(item) {
     return "Nước tiểu";
   }
   if (
-    grpLower.includes("gan") || grpLower.includes("mật") ||
-    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB", "NH3", "ALP", "TP_PROT"].includes(code) ||
-    name.includes("bilirubin") || name.includes("albumin") || name.includes("amoniac")
+    grpLower.includes("gan") || grpLower.includes("mật") || grpLower.includes("tụy") || grpLower.includes("tiêu hóa") ||
+    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "TBIL", "DBIL", "IBIL", "ALB", "NH3", "ALP", "TP_PROT", "TP", "AMYLASE", "LIPASE"].includes(code) ||
+    name.includes("bilirubin") || name.includes("albumin") || name.includes("amoniac") || name.includes("amylase") || name.includes("lipase") || name.includes("protein toàn phần")
   ) {
-    return "Chức năng gan - Mật";
+    return "Gan - Mật - Tụy";
   }
   if (
     grpLower.includes("hồi sức") || grpLower.includes("khí máu") ||
@@ -2231,6 +2231,34 @@ function renderLabGroupItemsHtml(dayItems) {
   return html;
 }
 
+
+const URINE_PRIMARY_ORDER = ["URINE_GLU", "URINE_KET", "URINE_PRO", "URINE_BLD", "URINE_NIT", "URINE_LEU"];
+
+function getUrinePrimarySlotIndex(item) {
+  const code = String(item?.code || "").toUpperCase();
+  const canon = (typeof canonicalizeLabCode === "function") ? canonicalizeLabCode(code) : code;
+  const idx = URINE_PRIMARY_ORDER.indexOf(canon);
+  if (idx !== -1) return idx;
+  const name = String(item?.name || "").toLowerCase();
+  if (name.includes("glucose") || name.includes("đường")) return 0;
+  if (name.includes("ceton") || name.includes("keton")) return 1;
+  if ((name.includes("protein") || name.includes("đạm")) && !name.includes("creatinin") && !name.includes("uacr")) return 2;
+  if (name.includes("hồng cầu") || name.includes("bld") || name.includes("blood") || name.includes("ery")) return 3;
+  if (name.includes("nitrit")) return 4;
+  if (name.includes("bạch cầu") || name.includes("leu")) return 5;
+  return -1;
+}
+
+function toggleUrineDateExpand(dk) {
+  if (typeof uiState === "undefined") return;
+  uiState.expandedUrineDates = uiState.expandedUrineDates || new Set();
+  if (uiState.expandedUrineDates.has(dk)) uiState.expandedUrineDates.delete(dk);
+  else uiState.expandedUrineDates.add(dk);
+  const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
+  const dateVal = document.getElementById("labDateFilterSelect")?.value || "all";
+  if (pt) renderLabsByDateList(pt, dateVal);
+}
+
 function renderLabsByDateList(pt, selectedDate = "all") {
   const container = document.getElementById("labsByDateContainer");
   if (!container || !pt) return;
@@ -2268,13 +2296,12 @@ function renderLabsByDateList(pt, selectedDate = "all") {
 
   const preferredOrder = [
     "Công thức máu",
-    "Chức năng gan - Mật",
+    "Gan - Mật - Tụy",
     "Chức năng thận",
     "Sinh hóa - Điện giải",
     "Viêm - Nhiễm trùng",
     "Tim mạch",
     "Đông máu",
-    "Chuyển hóa",
     "Khí máu - Hồi sức",
     "Nước tiểu",
     "Chẩn đoán hình ảnh & TDCN"
@@ -2393,6 +2420,36 @@ function renderLabsByDateList(pt, selectedDate = "all") {
             ` : `
               ${renderCbcLineageGrid("Chỉ số chính (BC • Hb • TC)", primaryList)}
             `}
+          </div>
+        `;
+      }
+      if (grp === "Nước tiểu") {
+        uiState.expandedUrineDates = uiState.expandedUrineDates || new Set();
+        const primaryUrine = [];
+        const subUrine = [];
+        dayItems.forEach(it => {
+          const slotIdx = getUrinePrimarySlotIndex(it);
+          if (slotIdx !== -1) primaryUrine.push({ it, slotIdx });
+          else subUrine.push(it);
+        });
+        primaryUrine.sort((a, b) => a.slotIdx - b.slotIdx);
+        const primaryList = primaryUrine.map(x => x.it);
+        const subAbnCount = subUrine.filter(it => typeof isLabAbnormal === "function" && isLabAbnormal(it)).length;
+        const isUrineExpanded = isSearching || uiState.expandedUrineDates.has(dk) || primaryList.length === 0;
+        const displayList = isUrineExpanded ? [...primaryList, ...subUrine] : primaryList;
+        return `
+          <div class="cbc-date-block">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <strong style="font-size:13px; color:#0b2545;">🧪 Nước tiểu — ${escapeHtml(dkLabel)}</strong>
+              <div style="display:flex; align-items:center; gap:6px;">
+                ${subUrine.length > 0 ? `
+                  <button type="button" class="btn-xs" data-urine-dk="${escapeHtml(dk)}" onclick="toggleUrineDateExpand(this.dataset.urineDk)">
+                    ${isUrineExpanded ? "Thu gọn" : `Mở rộng (+${subUrine.length} chỉ số phụ${subAbnCount ? ` • ${subAbnCount} !` : ""})`}
+                  </button>
+                ` : `<span class="muted" style="font-size:12px;">${dayItems.length} chỉ số</span>`}
+              </div>
+            </div>
+            ${renderLabGroupItemsHtml(displayList)}
           </div>
         `;
       }
