@@ -259,19 +259,41 @@ function buildPatientClinicalFacts(pt) {
   const spo2 = Number(latestV.spo2 || 0);
 
   const labMap = getLatestLabMap(pt);
-  const getLabNum = (code) => {
-    const it = labMap[code];
+  const getLabEntry = (...codes) => {
+    for (const c of codes) {
+      if (labMap[c]) return labMap[c];
+      const up = String(c).toUpperCase();
+      if (labMap[up]) return labMap[up];
+    }
+    if (typeof canonicalizeLabCode === "function") {
+      const targetCanon = new Set(codes.map(c => canonicalizeLabCode(c)));
+      for (const [k, it] of Object.entries(labMap)) {
+        if (targetCanon.has(canonicalizeLabCode(k))) return it;
+      }
+    }
+    return null;
+  };
+  const getLabNum = (...codes) => {
+    const it = getLabEntry(...codes);
     if (!it) return NaN;
     const v = parseFloat(String(it.value).replace(",", "."));
     return isNaN(v) ? NaN : v;
   };
-  const cr = getLabNum("CR");
+  const cr = getLabNum("CR", "CREA", "CREATININ");
   const egfr = getLabNum("EGFR");
-  const ure = getLabNum("URE");
-  const hgb = getLabNum("HGB");
-  const bil = getLabNum("BIL_T");
-  const alb = getLabNum("ALB");
-  const inr = getLabNum("INR");
+  const ure = getLabNum("URE", "UREA");
+  const hgb = getLabNum("HGB", "HB");
+  const bilEntry = getLabEntry("BIL_T", "TBIL", "BIL_TP", "BILT");
+  let bil = bilEntry ? parseFloat(String(bilEntry.value).replace(",", ".")) : NaN;
+  if (!isNaN(bil) && /mg\/dl|mg%/i.test(String(bilEntry?.unit || ""))) {
+    bil = Math.round(bil * 17.1 * 10) / 10;
+  }
+  const albEntry = getLabEntry("ALB", "ALBUMIN", "ALB_M");
+  let alb = albEntry ? parseFloat(String(albEntry.value).replace(",", ".")) : NaN;
+  if (!isNaN(alb) && /g\/dl|g%/i.test(String(albEntry?.unit || ""))) {
+    alb = Math.round(alb * 10 * 10) / 10;
+  }
+  const inr = getLabNum("INR", "PT_INR");
 
   const dxTexts = [
     ...(pt.diagnoses || []).map(d => formatDiagnosisLineText(d)),
@@ -298,10 +320,18 @@ function buildPatientClinicalFacts(pt) {
   const hasSevereRenal = hasAny(["lọc máu", "ghép thận", "suy thận giai đoạn cuối"]) || (!isNaN(cr) && cr > 200);
   const hasCirrhosis = hasAny(["xơ gan", "cirrhosis", "suy gan", "viêm gan mạn", "cổ trướng", "dịch báng"]);
   const hasBleedHistory = hasAny(["xuất huyết tiêu hóa", "xhth", "nôn ra máu", "phân đen", "chảy máu", "thiếu máu"]);
-  const hasDelirium = hasAny(["lú lẫn", "lơ mơ", "rối loạn tri giác", "hôn mê", "bệnh não gan"]) ||
-    ((pt.organ_notes && pt.organ_notes.neuro) || "").toLowerCase().includes("lơ mơ") ||
-    ((pt.organ_notes && pt.organ_notes.neuro) || "").toLowerCase().includes("lú lẫn");
-  const hasAscites = hasAny(["cổ trướng", "dịch báng", "gõ đục vùng thấp"]);
+  const giNote = ((pt.organ_notes && pt.organ_notes.gi) || "").toLowerCase();
+  const neuroNote = ((pt.organ_notes && pt.organ_notes.neuro) || "").toLowerCase();
+  const roundText = (Array.isArray(pt.round_notes) ? pt.round_notes.map(r => `${r.note || ""} ${r.assessment || ""}`).join(" ") : "").toLowerCase();
+  const clinicalCombined = `${allText} | ${giNote} | ${neuroNote} | ${roundText}`;
+  const hasPositivePhrase = (text, keywords) => keywords.some(kw => {
+    const idx = text.indexOf(kw);
+    if (idx === -1) return false;
+    const prefix = text.slice(Math.max(0, idx - 22), idx);
+    return !/(không|chưa|ko|k)\s*(có|ghi nhận|thấy|bị)?\s*$/.test(prefix);
+  });
+  const hasDelirium = hasPositivePhrase(clinicalCombined, ["lú lẫn", "lơ mơ", "rối loạn tri giác", "hôn mê", "bệnh não gan"]);
+  const hasAscites = hasPositivePhrase(clinicalCombined, ["cổ trướng", "dịch báng", "báng bụng", "dịch ổ bụng", "dịch màng bụng", "gõ đục vùng thấp", "ascites"]);
   const hasPleuralEffusion = hasAny(["tràn dịch màng phổi", "hội chứng 3 giảm"]);
   const hasMelena = hasAny(["phân đen", "melena"]);
   const hasSyncope = hasAny(["ngất", "syncope"]);

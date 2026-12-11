@@ -305,6 +305,9 @@
       .app-shell.detail-open .ward-pane { display: none; }
       .app-shell:not(.detail-open) .detail-pane { display: none; }
       .detail-pane { padding-bottom: calc(120px + var(--safe-bottom)); }
+      body.kb-open .detail-pane { padding-bottom: 55vh; }
+      body.kb-open .mobile-bottom-nav { display: none !important; }
+      input, textarea, select { scroll-margin-top: 115px; scroll-margin-bottom: 80px; }
     }
 
     /* Ward Pane */

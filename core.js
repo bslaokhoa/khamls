@@ -1602,19 +1602,46 @@ function positionActiveAcMenu() {
   }
 }
 
+let baseViewportWidth = typeof window !== "undefined" ? (window.innerWidth || 0) : 0;
+let baseViewportHeight = typeof window !== "undefined" ? Math.max(window.innerHeight || 0, window.visualViewport?.height || 0) : 0;
+
 function syncVisualViewportVars() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   const vv = window.visualViewport;
+  const w = window.innerWidth || 0;
   const h = vv ? vv.height : (window.innerHeight || document.documentElement?.clientHeight || 0);
   const top = vv ? vv.offsetTop : 0;
+  if (Math.abs(w - baseViewportWidth) > 80) {
+    baseViewportWidth = w;
+    baseViewportHeight = Math.max(window.innerHeight || 0, h);
+  } else if (h > baseViewportHeight) {
+    baseViewportHeight = h;
+  }
   if (h > 0 && document.documentElement?.style?.setProperty) {
     document.documentElement.style.setProperty("--vv-height", `${Math.round(h)}px`);
     document.documentElement.style.setProperty("--vv-offset-top", `${Math.round(top)}px`);
   }
   if (document.body?.classList) {
-    const fullH = window.innerHeight || h;
-    const kbOpen = vv ? (fullH - vv.height > 120) : false;
+    const ae = document.activeElement;
+    const isTextFocused = !!(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT"));
+    const kbOpen = (baseViewportHeight - h > 120) || (isTextFocused && w < 900 && h < baseViewportHeight - 60);
     document.body.classList.toggle("kb-open", kbOpen);
+  }
+}
+
+function ensureFocusedInputVisible(el) {
+  if (!el || typeof window === "undefined" || (window.innerWidth || 1024) >= 900) return;
+  if (el.closest && el.closest(".modal")) return;
+  const topbar = document.querySelector ? document.querySelector(".topbar") : null;
+  const topH = topbar ? (topbar.getBoundingClientRect().height || 64) : 64;
+  const vv = window.visualViewport;
+  const vpH = vv ? vv.height : (window.innerHeight || 700);
+  const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+  if (!rect) return;
+  if (rect.top < topH + 8 || rect.bottom > vpH - 16) {
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
   }
 }
 
@@ -1625,6 +1652,18 @@ if (typeof window !== "undefined") {
     window.visualViewport.addEventListener("scroll", () => { syncVisualViewportVars(); positionActiveAcMenu(); }, { passive: true });
   }
   window.addEventListener("resize", () => { syncVisualViewportVars(); positionActiveAcMenu(); }, { passive: true });
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("focusin", (e) => {
+      const t = e.target;
+      if (!t || (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA")) return;
+      syncVisualViewportVars();
+      setTimeout(() => { syncVisualViewportVars(); ensureFocusedInputVisible(t); }, 220);
+      setTimeout(() => { syncVisualViewportVars(); ensureFocusedInputVisible(t); }, 450);
+    }, { passive: true });
+    document.addEventListener("focusout", () => {
+      setTimeout(syncVisualViewportVars, 120);
+    }, { passive: true });
+  }
 }
 
 function triggerAutoSaveAfterSuggestionPick(inp) {
