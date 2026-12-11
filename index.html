@@ -7,8 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Khám Lâm Sàng Bs Phước — Version 10.5</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=31.5" />
+  <link rel="manifest" href="manifest.json?v=31.6" />
+  <link rel="icon" type="image/png" href="icon-192.png?v=31.6" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=31.6" />
+  <link rel="stylesheet" href="style.css?v=31.6" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -16,7 +18,7 @@
 <body>
 <!-- TOP BAR WITH UNDO / REDO -->
   <header class="topbar">
-    <div class="brand-title">Khám Lâm Sàng Bs Phước</div>
+    <div class="brand-title"><img src="icon-192.png?v=31.6" alt="Logo BS Phước" class="brand-logo" /><span>Khám Lâm Sàng Bs Phước</span></div>
     <div class="top-actions" id="topActionsBar">
       <button id="btnToggleWardPane" class="btn-ghost-light btn-sm desktop-ward-toggle" onclick="toggleWardPane()" title="Ẩn/Hiện danh sách bệnh nhân">☰ Ẩn DS</button>
       <button class="btn-primary btn-sm" onclick="openNewPatientModal()">+ Tiếp nhận</button>
@@ -744,12 +746,12 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="data.js?v=31.5"></script>
-  <script src="core.js?v=31.5"></script>
-  <script src="medical-record.js?v=31.5"></script>
-  <script src="round-tools.js?v=31.5"></script>
-  <script src="rx-auditor.js?v=31.5"></script>
-  <script src="sync-init.js?v=31.5"></script>
+  <script src="data.js?v=31.6"></script>
+  <script src="core.js?v=31.6"></script>
+  <script src="medical-record.js?v=31.6"></script>
+  <script src="round-tools.js?v=31.6"></script>
+  <script src="rx-auditor.js?v=31.6"></script>
+  <script src="sync-init.js?v=31.6"></script>
   <script>
     function applyWardPaneCollapsedState(collapsed) {
       var val = collapsed ? "1" : "0";
