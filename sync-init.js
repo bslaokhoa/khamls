@@ -95,6 +95,24 @@ function showToast(message, type = "info") {
   }, 3000);
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+  if (typeof AbortController === "undefined") {
+    return fetch(url, options);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new Error("Quá thời gian kết nối máy chủ (timeout). Vui lòng kiểm tra mạng và thử lại.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function getJwtExpMs(token) {
   try {
     if (!token || !token.includes(".")) return 0;
@@ -131,7 +149,7 @@ async function ensureValidIdToken(forceRefresh = false) {
   if (!apiKey) return s.idToken;
 
   try {
-    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(apiKey)}`, {
+    const res = await fetchWithTimeout(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(s.refreshToken)}`
@@ -263,7 +281,7 @@ async function handleGoogleCredentialResponse(response) {
   }
 
   try {
-    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${encodeURIComponent(apiKey)}`, {
+    const res = await fetchWithTimeout(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -338,7 +356,7 @@ async function loginWithEmailPassword(email, password) {
   }
 
   try {
-    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
+    const res = await fetchWithTimeout(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -368,9 +386,7 @@ async function loginWithEmailPassword(email, password) {
       expiresAt: Date.now() + (Number(data.expiresIn || 3600) * 1000)
     });
 
-    if (typeof rtLastStreamStatus !== "undefined") {
-      rtLastStreamStatus = "polling";
-    }
+    window.rtLastStreamStatus = "polling";
     updateAuthUI();
     closeAuthModal();
     await syncAllNow({ silent: false });
@@ -409,9 +425,7 @@ function handleSwitchAccountCleanup(newUid) {
 function logoutFirebase() {
   syncAllInFlight = false;
   syncAllQueued = false;
-  if (typeof rtLastStreamStatus !== "undefined") {
-    rtLastStreamStatus = "idle";
-  }
+  window.rtLastStreamStatus = "idle";
   try {
     if (window.firebase && typeof window.firebase.auth === "function") {
       window.firebase.auth().signOut().catch(() => {});
@@ -532,7 +546,7 @@ async function pullPatientsFromCloud(wardId, idToken) {
     let pageToken = "";
     do {
       const url = `${baseUrl}/wards/${encodeURIComponent(wardId)}/patients?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout(url, {
         headers: { Authorization: `Bearer ${idToken}` }
       });
       if (!res.ok) {
@@ -565,7 +579,7 @@ async function pullPatientsFromCloud(wardId, idToken) {
     }
   };
 
-  const res = await fetch(`${baseUrl}/wards/${encodeURIComponent(wardId)}:runQuery`, {
+  const res = await fetchWithTimeout(`${baseUrl}/wards/${encodeURIComponent(wardId)}:runQuery`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${idToken}`,
@@ -608,7 +622,7 @@ async function pushPatientToCloud(wardId, idToken, patient) {
     if (v !== undefined) fields[k] = toFirestoreValue(v);
   }
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "PATCH",
     headers: {
       Authorization: `Bearer ${idToken}`,
@@ -630,7 +644,7 @@ async function deletePatientFromCloud(patientId) {
   const wardId = getActiveWardId();
   const url = `https://firestore.googleapis.com/v1/projects/${FB_PROJECT_ID}/databases/(default)/documents/wards/${encodeURIComponent(wardId)}/patients/${encodeURIComponent(String(patientId))}`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${idToken}` }
   });
@@ -657,7 +671,7 @@ async function syncSharedMeta(wardId, idToken) {
     for (const [k, v] of Object.entries(metaObj)) {
       if (v !== undefined) fields[k] = toFirestoreValue(v);
     }
-    await fetch(url, {
+    await fetchWithTimeout(url, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${idToken}`,
@@ -669,7 +683,7 @@ async function syncSharedMeta(wardId, idToken) {
     // User thường chỉ kéo kho gợi ý chung nếu máy chưa có dữ liệu local
     const hasLocalRules = Boolean(localStorage.getItem(rulesKey) || localStorage.getItem(META_LOCAL_KEY));
     if (!hasLocalRules) {
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout(url, {
         headers: { Authorization: `Bearer ${idToken}` }
       });
       if (res.ok) {
@@ -692,6 +706,7 @@ async function syncSharedMeta(wardId, idToken) {
 
 let syncAllInFlight = false;
 let syncAllQueued = false;
+let syncAllStartedAt = 0;
 
 // Hàm đồng bộ tổng hợp 2 chiều
 async function syncAllNow(options = {}) {
@@ -700,9 +715,7 @@ async function syncAllNow(options = {}) {
     if (getAuthSession()) {
       saveAuthSession(null);
     }
-    if (typeof rtLastStreamStatus !== "undefined") {
-      rtLastStreamStatus = "idle";
-    }
+    window.rtLastStreamStatus = "idle";
     if (typeof updateSyncIndicator === "function") updateSyncIndicator();
     setSyncStatus("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "error");
     if (!options.silent) {
@@ -712,15 +725,20 @@ async function syncAllNow(options = {}) {
     return;
   }
   if (!navigator.onLine) {
-    if (typeof rtLastStreamStatus !== "undefined") rtLastStreamStatus = "offline";
+    window.rtLastStreamStatus = "offline";
     if (typeof updateSyncIndicator === "function") updateSyncIndicator();
     return;
   }
   if (syncAllInFlight) {
-    syncAllQueued = true;
-    return;
+    if (Date.now() - syncAllStartedAt < 20000) {
+      syncAllQueued = true;
+      return;
+    }
+    syncAllInFlight = false;
   }
   syncAllInFlight = true;
+  syncAllStartedAt = Date.now();
+  if (typeof updateSyncIndicator === "function") updateSyncIndicator();
 
   const wardId = getActiveWardId();
   const uid = getCurrentUserUid();
@@ -850,9 +868,7 @@ async function syncAllNow(options = {}) {
     // 5. Kho meta: Admin đẩy lên Cloud; User thường chỉ dùng localStorage của riêng mình
     await syncSharedMeta(wardId, idToken);
 
-    if (typeof rtLastStreamStatus !== "undefined") {
-      rtLastStreamStatus = "polling";
-    }
+    window.rtLastStreamStatus = "polling";
 
     if (typeof renderWardList === "function") {
       renderWardList();
@@ -879,9 +895,7 @@ async function syncAllNow(options = {}) {
     }
   } catch (err) {
     console.error("[Sync Error]", err);
-    if (typeof rtLastStreamStatus !== "undefined") {
-      rtLastStreamStatus = "error";
-    }
+    window.rtLastStreamStatus = "error";
     if (typeof updateSyncIndicator === "function") {
       updateSyncIndicator();
     }
@@ -1060,7 +1074,7 @@ async function scanWardsOnCloud() {
   for (const w of list) {
     try {
       if (isCurrentUserAdmin()) {
-        const res = await fetch(`${baseUrl}/wards/${encodeURIComponent(w)}/patients?pageSize=300`, {
+        const res = await fetchWithTimeout(`${baseUrl}/wards/${encodeURIComponent(w)}/patients?pageSize=300`, {
           headers: { Authorization: `Bearer ${idToken}` }
         });
         if (res.ok) {

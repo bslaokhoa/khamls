@@ -657,7 +657,7 @@ const DELETED_PATIENTS_KEY = "wardmate_deleted_patients_v1";
 let autoSyncTimer = null;
 let rtSyncIntervalId = null;
 let rtSyncInFlight = false;
-let rtLastStreamStatus = "idle"; // "live" | "polling" | "offline" | "auth_needed" | "error"
+var rtLastStreamStatus = window.rtLastStreamStatus || "idle"; // "live" | "polling" | "offline" | "auth_needed" | "error"
 let rtLastErrorMsg = "";
 let rtEventSource = null;
 let rtEventSourceUrl = "";
@@ -702,7 +702,7 @@ async function deletePatientDocumentFromFirestore(patientId) {
 
 function scheduleAutoSyncToFirebase(delayMs = 550) {
   if (!navigator.onLine) {
-    rtLastStreamStatus = "offline";
+    window.rtLastStreamStatus = "offline";
     updateSyncIndicator();
     return;
   }
@@ -753,7 +753,9 @@ function isUserCurrentlyTypingInForm() {
 }
 
 function updateSyncIndicator() {
-  const pendingCount = db.patients.filter(p => p.sync_meta?.sync_status !== "synced").length;
+  try {
+  const patientsList = (typeof db !== "undefined" && db && Array.isArray(db.patients)) ? db.patients : [];
+  const pendingCount = patientsList.filter(p => p && p.sync_meta?.sync_status !== "synced").length;
   const dot = document.getElementById("syncDot");
   const label = document.getElementById("syncLabel");
   if (!dot || !label) return;
@@ -768,11 +770,11 @@ function updateSyncIndicator() {
     dot.classList.remove("synced");
     label.textContent = "Chưa đăng nhập";
     label.title = "Chưa đăng nhập Cloud — dữ liệu đang lưu cục bộ trên máy";
-  } else if (typeof rtLastStreamStatus !== "undefined" && rtLastStreamStatus === "error") {
+  } else if (window.rtLastStreamStatus === "error") {
     dot.classList.remove("synced");
     label.textContent = "Lỗi sync";
     label.title = "Đồng bộ Cloud gặp lỗi — bấm để kiểm tra hoặc đồng bộ lại";
-  } else if (pendingCount === 0 && (rtLastStreamStatus === "live" || rtLastStreamStatus === "polling")) {
+  } else if (pendingCount === 0 && (window.rtLastStreamStatus === "live" || window.rtLastStreamStatus === "polling")) {
     dot.classList.add("synced");
     label.textContent = `2 chiều ✓`;
     label.title = `Đồng bộ 2 chiều thời gian thực đang hoạt động (${cfg.projectId} / ${cfg.wardId})`;
@@ -785,6 +787,10 @@ function updateSyncIndicator() {
     label.textContent = `Đang sync (${pendingCount})`;
     label.title = `Còn ${pendingCount} hồ sơ chờ đẩy lên Firestore`;
   }
+  } catch (e) { console.warn("[updateSyncIndicator]", e); }
+}
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("DOMContentLoaded", () => { try { updateSyncIndicator(); } catch (_) {} });
 }
 
 /* ==========================================================================
