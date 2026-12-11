@@ -48,13 +48,66 @@ let rulePack = JSON.parse(localStorage.getItem(RULES_KEY) || "null") || JSON.par
 if (!Array.isArray(rulePack.labCatalog) || !rulePack.labCatalog.length) {
   rulePack.labCatalog = JSON.parse(JSON.stringify(DEFAULT_LAB_CATALOG));
 }
+function normalizeLabGroupName(rawGroup, code = "", name = "") {
+  const rawGrp = String(rawGroup || "").trim();
+  const grpLower = rawGrp.toLowerCase();
+  const codeUp = String(code || "").trim().toUpperCase();
+  const nameLower = String(name || "").trim().toLowerCase();
+
+  if (
+    grpLower === "huyết học" || grpLower === "công thức máu" ||
+    /^(WBC|NEU|NEU_PCT|LYM|LYM_PCT|MONO|EOS|BASO|IG|NRBC|RBC|HGB|HCT|MCV|MCH|MCHC|RDW|PLT|MPV|PDW)\b/.test(codeUp) ||
+    nameLower.includes("bạch cầu") || nameLower.includes("hemoglobin") || nameLower.includes("hematocrit") || nameLower.includes("tiểu cầu") || nameLower.includes("hồng cầu")
+  ) {
+    return "Công thức máu";
+  }
+  if (grpLower.includes("nước tiểu") || codeUp.startsWith("URINE_") || nameLower.includes("niệu")) {
+    return "Nước tiểu";
+  }
+  if (
+    grpLower.includes("gan") || grpLower.includes("mật") ||
+    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB", "NH3", "ALP", "TP_PROT"].includes(codeUp) ||
+    nameLower.includes("bilirubin") || nameLower.includes("albumin") || nameLower.includes("amoniac")
+  ) {
+    return "Chức năng gan - Mật";
+  }
+  if (
+    grpLower.includes("hồi sức") || grpLower.includes("khí máu") ||
+    ["PH", "PCO2", "PO2", "HCO3", "LACTATE", "BE", "SO2"].includes(codeUp)
+  ) {
+    return "Khí máu - Hồi sức";
+  }
+  if (
+    grpLower.includes("hình ảnh") || grpLower.includes("thăm dò") ||
+    ["ECG", "CXR", "ECHO", "US_ABD"].includes(codeUp) ||
+    nameLower.includes("siêu âm") || nameLower.includes("x-quang") || nameLower.includes("điện tâm đồ") || nameLower.includes("ct ")
+  ) {
+    return "Chẩn đoán hình ảnh & TDCN";
+  }
+  if (grpLower.includes("tim mạch") || ["TROP_I", "TROP_T", "BNP", "PRO_BNP", "CK_MB"].includes(codeUp)) {
+    return "Tim mạch";
+  }
+  if (
+    grpLower === "chuyển hóa" || grpLower.includes("tụy") || grpLower.includes("tiêu hóa") ||
+    grpLower.includes("sinh hóa") || grpLower.includes("điện giải")
+  ) {
+    return "Sinh hóa - Điện giải";
+  }
+  return rawGrp || "CLS khác";
+}
+
 function ensureAllLabsInCatalog() {
   rulePack.labCatalog = Array.isArray(rulePack.labCatalog) ? rulePack.labCatalog : [];
+  rulePack.labCatalog.forEach(c => {
+    if (c) c.group = normalizeLabGroupName(c.group, c.code, c.name);
+  });
   const existingCodes = new Set(rulePack.labCatalog.map(c => String(c.code || "").toUpperCase()));
   DEFAULT_LAB_CATALOG.forEach(def => {
     const codeUp = String(def.code || "").toUpperCase();
     if (codeUp && !existingCodes.has(codeUp)) {
-      rulePack.labCatalog.push(JSON.parse(JSON.stringify(def)));
+      const copy = JSON.parse(JSON.stringify(def));
+      copy.group = normalizeLabGroupName(copy.group, copy.code, copy.name);
+      rulePack.labCatalog.push(copy);
       existingCodes.add(codeUp);
     }
   });
@@ -260,7 +313,7 @@ let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || createSeedDa
         code: codeUp,
         name: r.name || codeUp,
         unit: r.unit || "",
-        group: r.group || "Tùy chỉnh",
+        group: normalizeLabGroupName(r.group || "Tùy chỉnh", codeUp, r.name),
         isNumeric: isNum
       };
       if (r.low !== undefined && r.low !== null && r.low !== "") entry.low = Number(r.low);
@@ -706,10 +759,19 @@ function updateSyncIndicator() {
   if (!dot || !label) return;
   const cfg = getFirebaseConfig();
   const sess = getFirebaseAuthSession();
+  const isLoggedIn = Boolean(sess && sess.idToken);
   if (!navigator.onLine) {
     dot.classList.remove("synced");
     label.textContent = `Offline${pendingCount ? ` (${pendingCount})` : ""}`;
     label.title = "Mất kết nối mạng — dữ liệu đang lưu cục bộ";
+  } else if (!isLoggedIn) {
+    dot.classList.remove("synced");
+    label.textContent = "Chưa đăng nhập";
+    label.title = "Chưa đăng nhập Cloud — dữ liệu đang lưu cục bộ trên máy";
+  } else if (typeof rtLastStreamStatus !== "undefined" && rtLastStreamStatus === "error") {
+    dot.classList.remove("synced");
+    label.textContent = "Lỗi sync";
+    label.title = "Đồng bộ Cloud gặp lỗi — bấm để kiểm tra hoặc đồng bộ lại";
   } else if (pendingCount === 0 && (rtLastStreamStatus === "live" || rtLastStreamStatus === "polling")) {
     dot.classList.add("synced");
     label.textContent = `2 chiều ✓`;
@@ -721,7 +783,7 @@ function updateSyncIndicator() {
   } else {
     dot.classList.remove("synced");
     label.textContent = `Đang sync (${pendingCount})`;
-    label.title = sess ? `Còn ${pendingCount} hồ sơ chờ đẩy lên Firestore` : `Còn ${pendingCount} hồ sơ — hãy đăng nhập Firebase để đồng bộ`;
+    label.title = `Còn ${pendingCount} hồ sơ chờ đẩy lên Firestore`;
   }
 }
 

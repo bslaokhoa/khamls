@@ -304,12 +304,37 @@ async function handleGoogleCredentialResponse(response) {
   }
 }
 
+function mapFirebaseAuthErrorMessage(rawMsg) {
+  const code = String(rawMsg || "").toUpperCase();
+  if (code.includes("INVALID_LOGIN_CREDENTIALS") || code.includes("INVALID_PASSWORD") || code.includes("EMAIL_NOT_FOUND")) {
+    return "Sai email hoặc mật khẩu. Vui lòng kiểm tra lại.";
+  }
+  if (code.includes("INVALID_EMAIL")) return "Email không đúng định dạng.";
+  if (code.includes("USER_DISABLED")) return "Tài khoản này đã bị vô hiệu hóa.";
+  if (code.includes("TOO_MANY_ATTEMPTS")) return "Thử đăng nhập quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.";
+  if (code.includes("NETWORK") || code.includes("FAILED TO FETCH")) return "Lỗi kết nối mạng. Vui lòng kiểm tra Wi-Fi/4G.";
+  return rawMsg || "Đăng nhập thất bại. Vui lòng thử lại.";
+}
+
 async function loginWithEmailPassword(email, password) {
   clearAuthError();
+  const cleanEmail = String(email || "").trim();
+  const cleanPass = String(password || "");
+  if (!cleanEmail || !cleanPass) {
+    showAuthError("Vui lòng nhập đầy đủ email và mật khẩu.");
+    return;
+  }
   const apiKey = getActiveApiKey();
   if (!apiKey) {
     showAuthError("Thiếu cấu hình Firebase API Key.");
     return;
+  }
+
+  const submitBtn = document.querySelector("#emailLoginForm button[type='submit']");
+  const origBtnText = submitBtn ? submitBtn.textContent : "";
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Đang đăng nhập...";
   }
 
   try {
@@ -317,17 +342,19 @@ async function loginWithEmailPassword(email, password) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: email.trim(),
-        password,
+        email: cleanEmail,
+        password: cleanPass,
         returnSecureToken: true
       })
     });
 
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error?.message || "Sai email hoặc mật khẩu.");
+      throw new Error(mapFirebaseAuthErrorMessage(data.error?.message));
     }
 
+    syncAllInFlight = false;
+    syncAllQueued = false;
     handleSwitchAccountCleanup(data.localId);
 
     saveAuthSession({
@@ -335,16 +362,25 @@ async function loginWithEmailPassword(email, password) {
       refreshToken: data.refreshToken,
       localId: data.localId,
       email: data.email,
-      displayName: data.email.split("@")[0],
+      displayName: (data.email || cleanEmail).split("@")[0],
       provider: "password",
       apiKey,
       expiresAt: Date.now() + (Number(data.expiresIn || 3600) * 1000)
     });
 
+    if (typeof rtLastStreamStatus !== "undefined") {
+      rtLastStreamStatus = "polling";
+    }
+    updateAuthUI();
     closeAuthModal();
     await syncAllNow({ silent: false });
   } catch (err) {
-    showAuthError(err.message);
+    showAuthError(mapFirebaseAuthErrorMessage(err?.message));
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = origBtnText || "Đăng nhập bằng Email";
+    }
   }
 }
 
@@ -371,6 +407,16 @@ function handleSwitchAccountCleanup(newUid) {
 }
 
 function logoutFirebase() {
+  syncAllInFlight = false;
+  syncAllQueued = false;
+  if (typeof rtLastStreamStatus !== "undefined") {
+    rtLastStreamStatus = "idle";
+  }
+  try {
+    if (window.firebase && typeof window.firebase.auth === "function") {
+      window.firebase.auth().signOut().catch(() => {});
+    }
+  } catch (_) {}
   localStorage.removeItem(PATIENTS_LOCAL_KEY);
   if (typeof DELETED_PATIENTS_KEY !== "undefined") {
     localStorage.removeItem(DELETED_PATIENTS_KEY);
@@ -384,10 +430,15 @@ function logoutFirebase() {
   if (typeof uiState !== "undefined") {
     uiState.selectedPatientId = null;
   }
+  const passInput = document.getElementById("fbLoginPassword") || document.getElementById("authPassInput");
+  if (passInput) passInput.value = "";
+  clearAuthError();
   saveAuthSession(null);
   if (typeof renderWardList === "function") renderWardList();
   if (typeof renderPatientWorkspace === "function") renderPatientWorkspace();
-  setSyncStatus("Đã đăng xuất (Chế độ Offline cục bộ)", "neutral");
+  initGoogleSignInButton();
+  setSyncStatus("Đã đăng xuất (Chế độ cục bộ)", "neutral");
+  showToast("Đã đăng xuất tài khoản Cloud");
 }
 
 // ----------------------------------------------------------------------------
@@ -646,6 +697,13 @@ let syncAllQueued = false;
 async function syncAllNow(options = {}) {
   let idToken = await ensureValidIdToken();
   if (!idToken) {
+    if (getAuthSession()) {
+      saveAuthSession(null);
+    }
+    if (typeof rtLastStreamStatus !== "undefined") {
+      rtLastStreamStatus = "idle";
+    }
+    if (typeof updateSyncIndicator === "function") updateSyncIndicator();
     setSyncStatus("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "error");
     if (!options.silent) {
       showAuthError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
@@ -894,6 +952,12 @@ function updateAuthUI() {
     if (isLoggedIn && loggedInInfo) {
       loggedInInfo.textContent = title;
     }
+  }
+
+  if (!isLoggedIn) {
+    setSyncStatus(navigator.onLine ? "Chưa đăng nhập (Chế độ cục bộ)" : "Offline (Mất kết nối mạng)", "neutral");
+  } else if (!navigator.onLine) {
+    setSyncStatus("Offline (Mất kết nối mạng)", "neutral");
   }
 
   if (typeof updateSyncIndicator === "function") {
@@ -1919,23 +1983,29 @@ function getNormalizedLabGroup(item) {
   if (isCbcLabItem(item, meta)) return "Công thức máu";
 
   const rawGrp = String((meta && meta.group) || item.group || "").trim();
+  if (typeof normalizeLabGroupName === "function") {
+    return normalizeLabGroupName(rawGrp, item.code, item.name);
+  }
   const grpLower = rawGrp.toLowerCase();
   const name = String(item.name || "").toLowerCase();
   const code = String(item.code || "").toUpperCase();
 
+  if (grpLower === "huyết học" || grpLower === "công thức máu") {
+    return "Công thức máu";
+  }
   if (name.includes("niệu") || grpLower.includes("nước tiểu") || code.startsWith("URINE_")) {
     return "Nước tiểu";
   }
   if (
     grpLower.includes("gan") || grpLower.includes("mật") ||
-    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB", "NH3"].includes(code) ||
+    ["AST", "ALT", "GGT", "BIL_T", "BIL_D", "BIL_I", "ALB", "NH3", "ALP", "TP_PROT"].includes(code) ||
     name.includes("bilirubin") || name.includes("albumin") || name.includes("amoniac")
   ) {
     return "Chức năng gan - Mật";
   }
   if (
     grpLower.includes("hồi sức") || grpLower.includes("khí máu") ||
-    ["PH", "PCO2", "PO2", "HCO3", "LACTATE"].includes(code)
+    ["PH", "PCO2", "PO2", "HCO3", "LACTATE", "BE", "SO2"].includes(code)
   ) {
     return "Khí máu - Hồi sức";
   }
@@ -1945,6 +2015,15 @@ function getNormalizedLabGroup(item) {
     name.includes("siêu âm") || name.includes("x-quang") || name.includes("điện tâm đồ") || name.includes("ct ")
   ) {
     return "Chẩn đoán hình ảnh & TDCN";
+  }
+  if (grpLower.includes("tim mạch") || ["TROP_I", "TROP_T", "BNP", "PRO_BNP", "CK_MB"].includes(code)) {
+    return "Tim mạch";
+  }
+  if (
+    grpLower === "chuyển hóa" || grpLower.includes("tụy") || grpLower.includes("tiêu hóa") ||
+    grpLower.includes("sinh hóa") || grpLower.includes("điện giải")
+  ) {
+    return "Sinh hóa - Điện giải";
   }
   if (rawGrp) return rawGrp;
   return "CLS khác";

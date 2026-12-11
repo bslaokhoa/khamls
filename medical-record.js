@@ -2597,37 +2597,37 @@ function renderInlineLabMatrixTable(pt) {
 
   box.innerHTML = `
     <div class="table-scroll" style="max-height:360px;">
-      <table class="data-table" style="font-size:12.5px;">
+      <table class="cls-compact-matrix">
         <thead>
           <tr>
-            <th style="position:sticky; left:0; background:#f1f5f9; z-index:2; min-width:130px;">Chỉ số (ĐV)</th>
-            <th style="min-width:72px;">BT</th>
+            <th class="cls-name-col">Chỉ số<div class="cls-matrix-unit">(Đơn vị)</div></th>
+            <th class="cls-bt-col">BT</th>
             ${slots.map(s => {
               const parts = s.split(" ");
               const dShort = parts[0] ? (typeof formatDateDDMM === "function" ? formatDateDDMM(parts[0]) : parts[0].slice(5)) : "-";
               const tShort = parts[1] && parts[1] !== "00:00" ? parts[1] : "";
-              return `<th style="white-space:nowrap; text-align:center;">${escapeHtml(dShort)}${tShort ? `<br/><span class="muted" style="font-weight:400; font-size:10.5px;">${escapeHtml(tShort)}</span>` : ""}</th>`;
+              return `<th class="cls-date-col"><span class="cls-date-line">${escapeHtml(dShort)}</span>${tShort ? `<span class="cls-time-line">${escapeHtml(tShort)}</span>` : ""}</th>`;
             }).join("")}
           </tr>
         </thead>
         <tbody>
           ${relevantRows.map(row => `
             <tr>
-              <td style="position:sticky; left:0; background:#fff; z-index:1; cursor:pointer;" onclick="openSingleLabTrendModal('${escapeHtml(row.code)}')" title="Chạm để xem biểu đồ diễn tiến">
-                <strong style="color:#0b2545;">${escapeHtml(row.name)}</strong>
-                ${row.unit && row.unit !== "mô tả" ? `<span class="muted" style="font-size:11px;"> (${escapeHtml(row.unit)})</span>` : ""}
+              <td class="cls-name-col" style="cursor:pointer;" onclick="openSingleLabTrendModal('${escapeHtml(row.code)}')" title="Chạm để xem biểu đồ diễn tiến">
+                <div class="cls-matrix-name">${escapeHtml(row.name)}</div>
+                ${row.unit && row.unit !== "mô tả" ? `<div class="cls-matrix-unit">(${escapeHtml(row.unit)})</div>` : ""}
               </td>
-              <td class="muted" style="white-space:nowrap; font-size:11.5px;">${escapeHtml(row.refStr || "-")}</td>
+              <td class="cls-bt-col muted">${escapeHtml(row.refStr || "-")}</td>
               ${slots.map(s => {
                 const it = row.cellMap[s];
-                if (!it) return `<td class="muted" style="text-align:center;">-</td>`;
+                if (!it) return `<td class="cls-date-col muted">-</td>`;
                 const abn = isLabAbnormal(it);
                 const dir = (typeof getLabDirectionTag === "function") ? getLabDirectionTag(it).dir : (abn ? "!" : "");
-                return `<td style="text-align:center; white-space:nowrap; cursor:pointer; ${abn ? "color:#b91c1c; font-weight:700; background:#fef2f2;" : ""}"
+                return `<td class="cls-date-col" style="cursor:pointer; ${abn ? "color:#b91c1c; font-weight:700; background:#fef2f2;" : ""}"
                   ondblclick="event.stopPropagation(); openEditLabModal('${escapeHtml(it.id || "")}')"
                   onclick="openSingleLabTrendModal('${escapeHtml(row.code)}')"
                   title="Chạm xem biểu đồ • Chạm đúp sửa/xóa">
-                  ${escapeHtml(it.value)}${abn && dir ? ` <span style="font-size:10.5px;">${escapeHtml(dir)}</span>` : ""}
+                  ${escapeHtml(it.value)}${abn && dir ? `<span style="font-size:10px; margin-left:1px;">${escapeHtml(dir)}</span>` : ""}
                 </td>`;
               }).join("")}
             </tr>
@@ -2641,10 +2641,17 @@ function renderInlineLabMatrixTable(pt) {
 
 function buildGroupedLabPickerModalHtml(opts) {
   const { title, subtitle, allItems, availSet, selectedSet, chkClass, listId, searchId, saveFn, clearFn } = opts;
+  const getGrp = (c) => (
+    typeof getNormalizedLabGroup === "function"
+      ? getNormalizedLabGroup(c)
+      : (typeof normalizeLabGroupName === "function"
+          ? normalizeLabGroupName(c.group, c.code, c.name)
+          : (String(c.group || "CLS khác").trim() || "CLS khác"))
+  );
   const sortedItems = [...allItems].sort((a, b) =>
     String(a.name || a.code || "").localeCompare(String(b.name || b.code || ""), "vi", { sensitivity: "base" })
   );
-  const groups = Array.from(new Set(sortedItems.map(c => String(c.group || "Khác").trim() || "Khác")))
+  const groups = Array.from(new Set(sortedItems.map(c => getGrp(c))))
     .sort((a, b) => a.localeCompare(b, "vi", { sensitivity: "base" }));
 
   return `
@@ -2653,24 +2660,24 @@ function buildGroupedLabPickerModalHtml(opts) {
       <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
     </div>
     <div class="muted" style="margin-bottom:8px;">${subtitle}</div>
-    <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;" id="${listId}_groupBar">
-      <button type="button" class="chip active" data-grp="ALL" onclick="filterPickerByGroup('${listId}', '${searchId}', 'ALL', this)">Tất cả (${sortedItems.length})</button>
+    <div class="lab-picker-group-grid" id="${listId}_groupBar">
+      <button type="button" class="chip lab-picker-group-btn active" data-grp="ALL" onclick="filterPickerByGroup('${listId}', '${searchId}', 'ALL', this)">Tất cả (${sortedItems.length})</button>
       ${groups.map(g => {
-        const cnt = sortedItems.filter(c => (String(c.group || "Khác").trim() || "Khác") === g).length;
-        return `<button type="button" class="chip" data-grp="${escapeHtml(g)}" onclick="filterPickerByGroup('${listId}', '${searchId}', this.dataset.grp, this)">${escapeHtml(g)} (${cnt})</button>`;
+        const cnt = sortedItems.filter(c => getGrp(c) === g).length;
+        return `<button type="button" class="chip lab-picker-group-btn" data-grp="${escapeHtml(g)}" onclick="filterPickerByGroup('${listId}', '${searchId}', this.dataset.grp, this)">${escapeHtml(g)} (${cnt})</button>`;
       }).join("")}
     </div>
     <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
       <input type="text" id="${searchId}" placeholder="Tìm tên hoặc mã xét nghiệm..." oninput="applyPickerModalFilters('${listId}', '${searchId}')" style="flex:1;" />
       <button type="button" class="btn-xs btn-danger" onclick="${clearFn}()">Bỏ chọn hết</button>
     </div>
-    <div id="${listId}" data-active-group="ALL" style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:6px;">
+    <div id="${listId}" class="lab-picker-item-grid" data-active-group="ALL">
       ${sortedItems.map(c => {
-        const g = String(c.group || "Khác").trim() || "Khác";
+        const g = getGrp(c);
         return `
           <label class="check-item-row" data-group="${escapeHtml(g)}" data-search="${escapeHtml((c.name + ' ' + c.code + ' ' + g).toLowerCase())}" style="margin:0; padding:6px 8px; font-size:13px;">
             <input type="checkbox" class="${chkClass}" value="${escapeHtml(c.code)}" ${selectedSet.has(c.code) ? "checked" : ""} />
-            <span style="flex:1;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
+            <span style="flex:1; word-break:break-word;">${escapeHtml(c.name)} ${availSet.has(c.code) ? '<span class="badge badge-ok" style="font-size:10px;">✓</span>' : ""}</span>
           </label>
         `;
       }).join("")}

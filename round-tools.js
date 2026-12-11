@@ -165,6 +165,15 @@ function renderChecklistToolsListOnly(pt) {
       abnText: "SOFA ≥ 2",
       okText: "SOFA < 2",
       onClick: "openSofaModal()"
+    },
+    {
+      toolId: "gi_ascites_analysis_calc",
+      title: "Phân tích Dịch màng bụng (SAAG • SBP • Runyon)",
+      tag: "Gan mật",
+      keywords: "dịch màng bụng dịch báng cổ trướng saag sbp pmn runyon thủng tạng rỗng albumin protein ldh amylase",
+      abnText: "Cần chú ý / SBP / Runyon+",
+      okText: "Đã đánh giá",
+      onClick: "openAscitesAnalysisModal()"
     }
   ];
 
@@ -173,7 +182,8 @@ function renderChecklistToolsListOnly(pt) {
     { title: "Điện giải & Thẩm thấu (Na+ hiệu chỉnh, Ca2+ hiệu chỉnh, Anion Gap, Osm)", tag: "Điện giải", keywords: "natri na+ glucose canxi ca2+ albumin anion gap áp lực thẩm thấu máu osmolality", panel: "elec" },
     { title: "Bù Natri (Adrogue–Madias) & Thiếu hụt nước tự do", tag: "Điện giải", keywords: "adrogue madias bù natri hạ natri tăng natri nước tự do free water deficit", panel: "sodium_rx" },
     { title: "QTc (Bazett / Fridericia / Framingham) & Huyết áp trung bình (MAP)", tag: "Tim mạch", keywords: "qtc bazett fridericia ecg điện tâm đồ map huyết áp trung bình hatb", panel: "qtc_map" },
-    { title: "BMI, Cân nặng lý tưởng (IBW Devine) & Cân nặng hiệu chỉnh (AdjBW)", tag: "Dinh dưỡng", keywords: "bmi ibw adjbw cân nặng lý tưởng hiệu chỉnh béo phì vt", panel: "body" }
+    { title: "BMI, Cân nặng lý tưởng (IBW Devine) & Cân nặng hiệu chỉnh (AdjBW)", tag: "Dinh dưỡng", keywords: "bmi ibw adjbw cân nặng lý tưởng hiệu chỉnh béo phì vt", panel: "body" },
+    { title: "Phân tích Dịch màng bụng (SAAG • SBP • Runyon)", tag: "Gan mật", keywords: "dịch màng bụng dịch báng cổ trướng saag sbp pmn runyon thủng tạng rỗng albumin protein ldh amylase", panel: "ascites" }
   ];
 
   const scaleRowsHtml = interactiveScales
@@ -943,7 +953,8 @@ function renderRenalAndGraceSubTab(pt) {
     { id: "elec", label: "Điện giải & Osm" },
     { id: "sodium_rx", label: "Bù Na+ / Nước" },
     { id: "qtc_map", label: "QTc & MAP" },
-    { id: "body", label: "BMI / IBW / AdjBW" }
+    { id: "body", label: "BMI / IBW / AdjBW" },
+    { id: "ascites", label: "Dịch màng bụng" }
   ];
 
   const isPatientBound = !!(pt && !uiState.isStandaloneToolsMode);
@@ -996,6 +1007,7 @@ function renderRenalAndGraceSubTab(pt) {
       `).join("")}
     </div>
 
+    ${activePanel === "ascites" ? buildAscitesAnalysisBodyHtml(pt, !isPatientBound, false) : ""}
     ${activePanel === "renal" ? `
       <div class="card" style="margin-bottom:0; background:var(--surface-2);">
         <div class="card-title">
@@ -1225,6 +1237,7 @@ function renderRenalAndGraceSubTab(pt) {
   else if (activePanel === "sodium_rx") recalcSodiumRxPanel();
   else if (activePanel === "qtc_map") recalcQtcAndMap();
   else if (activePanel === "body") recalcBodyMetrics();
+  else if (activePanel === "ascites") recalcAscitesAnalysis();
 
   enhanceAllInputsWithClearAndSuggest(box);
 }
@@ -2166,6 +2179,550 @@ function saveMeldNaToPatient() {
 }
 
 /* ---------------- SOFA SCORE (SEPSIS-3) MODAL ---------------- */
+
+/* ==========================================================================
+   PHÂN TÍCH DỊCH MÀNG BỤNG (SAAG • SBP • RUNYON) — CHO PHÉP HIỆU CHỈNH NGƯỠNG
+   ========================================================================== */
+const ASCITES_THRESHOLDS_KEY = "khamls_ascites_thresholds_v1";
+const DEFAULT_ASCITES_THRESHOLDS = {
+  saagHighGl: 11,
+  proteinHighGl: 25,
+  pmnSbpCutoff: 250,
+  rbcCorrectionFactor: 250,
+  runyonProteinGl: 10,
+  runyonGlucoseMgDl: 50,
+  runyonLdhFallbackUl: 225,
+  amylaseHighUl: 1000
+};
+
+function getAscitesThresholds() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ASCITES_THRESHOLDS_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      return {
+        saagHighGl: Number(saved.saagHighGl) > 0 ? Number(saved.saagHighGl) : DEFAULT_ASCITES_THRESHOLDS.saagHighGl,
+        proteinHighGl: Number(saved.proteinHighGl) > 0 ? Number(saved.proteinHighGl) : DEFAULT_ASCITES_THRESHOLDS.proteinHighGl,
+        pmnSbpCutoff: Number(saved.pmnSbpCutoff) > 0 ? Number(saved.pmnSbpCutoff) : DEFAULT_ASCITES_THRESHOLDS.pmnSbpCutoff,
+        rbcCorrectionFactor: Number(saved.rbcCorrectionFactor) > 0 ? Number(saved.rbcCorrectionFactor) : DEFAULT_ASCITES_THRESHOLDS.rbcCorrectionFactor,
+        runyonProteinGl: Number(saved.runyonProteinGl) > 0 ? Number(saved.runyonProteinGl) : DEFAULT_ASCITES_THRESHOLDS.runyonProteinGl,
+        runyonGlucoseMgDl: Number(saved.runyonGlucoseMgDl) > 0 ? Number(saved.runyonGlucoseMgDl) : DEFAULT_ASCITES_THRESHOLDS.runyonGlucoseMgDl,
+        runyonLdhFallbackUl: Number(saved.runyonLdhFallbackUl) > 0 ? Number(saved.runyonLdhFallbackUl) : DEFAULT_ASCITES_THRESHOLDS.runyonLdhFallbackUl,
+        amylaseHighUl: Number(saved.amylaseHighUl) > 0 ? Number(saved.amylaseHighUl) : DEFAULT_ASCITES_THRESHOLDS.amylaseHighUl
+      };
+    }
+  } catch (_) {}
+  return { ...DEFAULT_ASCITES_THRESHOLDS };
+}
+
+function saveAscitesThresholds() {
+  const cfg = {
+    saagHighGl: numValOrNaN("ascCfgSaag") || DEFAULT_ASCITES_THRESHOLDS.saagHighGl,
+    proteinHighGl: numValOrNaN("ascCfgProt") || DEFAULT_ASCITES_THRESHOLDS.proteinHighGl,
+    pmnSbpCutoff: numValOrNaN("ascCfgPmn") || DEFAULT_ASCITES_THRESHOLDS.pmnSbpCutoff,
+    rbcCorrectionFactor: numValOrNaN("ascCfgRbcFactor") || DEFAULT_ASCITES_THRESHOLDS.rbcCorrectionFactor,
+    runyonProteinGl: numValOrNaN("ascCfgRunyonProt") || DEFAULT_ASCITES_THRESHOLDS.runyonProteinGl,
+    runyonGlucoseMgDl: numValOrNaN("ascCfgRunyonGlu") || DEFAULT_ASCITES_THRESHOLDS.runyonGlucoseMgDl,
+    runyonLdhFallbackUl: numValOrNaN("ascCfgRunyonLdh") || DEFAULT_ASCITES_THRESHOLDS.runyonLdhFallbackUl,
+    amylaseHighUl: numValOrNaN("ascCfgAmylase") || DEFAULT_ASCITES_THRESHOLDS.amylaseHighUl
+  };
+  localStorage.setItem(ASCITES_THRESHOLDS_KEY, JSON.stringify(cfg));
+  recalcAscitesAnalysis();
+  if (typeof showToast === "function") showToast("Đã lưu ngưỡng hiệu chỉnh Dịch màng bụng");
+}
+
+function resetAscitesThresholds() {
+  localStorage.removeItem(ASCITES_THRESHOLDS_KEY);
+  const d = DEFAULT_ASCITES_THRESHOLDS;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal("ascCfgSaag", d.saagHighGl);
+  setVal("ascCfgProt", d.proteinHighGl);
+  setVal("ascCfgPmn", d.pmnSbpCutoff);
+  setVal("ascCfgRbcFactor", d.rbcCorrectionFactor);
+  setVal("ascCfgRunyonProt", d.runyonProteinGl);
+  setVal("ascCfgRunyonGlu", d.runyonGlucoseMgDl);
+  setVal("ascCfgRunyonLdh", d.runyonLdhFallbackUl);
+  setVal("ascCfgAmylase", d.amylaseHighUl);
+  recalcAscitesAnalysis();
+  if (typeof showToast === "function") showToast("Đã khôi phục ngưỡng chuẩn mặc định");
+}
+
+function toggleAscitesThresholdEditor() {
+  const box = document.getElementById("ascitesThresholdBox");
+  if (!box) return;
+  box.style.display = box.style.display === "none" ? "block" : "none";
+}
+
+function findLatestMatchingLab(pt, isAscites, matchFn) {
+  if (!pt || !Array.isArray(pt.lab_results)) return null;
+  const sorted = [...pt.lab_results].sort((a, b) =>
+    `${b.date || ""} ${b.time || "00:00"}`.localeCompare(`${a.date || ""} ${a.time || "00:00"}`)
+  );
+  for (const r of sorted) {
+    const grp = String(r.group || "").toLowerCase();
+    const name = String(r.name || "").toLowerCase();
+    const code = String(r.code || "").toLowerCase();
+    const looksAscites = grp.includes("dịch màng bụng") || grp.includes("dịch báng") || name.includes("dịch màng bụng") || name.includes("dịch báng") || name.includes("ascit") || code.startsWith("asc_") || code.startsWith("dmb_");
+    if (isAscites && !looksAscites) continue;
+    if (!isAscites && (looksAscites || grp.includes("nước tiểu") || grp.includes("dịch não tủy") || grp.includes("dịch màng phổi"))) continue;
+    const num = parseFloat(String(r.value || "").replace(",", "."));
+    if (isNaN(num)) continue;
+    if (matchFn({ r, grp, name, code, num })) {
+      return { value: num, unit: String(r.unit || "").toLowerCase() };
+    }
+  }
+  return null;
+}
+
+function autoDetectAscitesLabs(pt) {
+  if (!pt) return {};
+  const albSerum = findLatestMatchingLab(pt, false, ({ code, name }) => code === "alb" || name.includes("albumin"));
+  const ldhSerum = findLatestMatchingLab(pt, false, ({ code, name }) => code === "ldh" || name.includes("ldh"));
+  const albAsc = findLatestMatchingLab(pt, true, ({ name, code }) => name.includes("albumin") || code.includes("alb"));
+  const protAsc = findLatestMatchingLab(pt, true, ({ name, code }) => name.includes("protein") || code.includes("prot"));
+  const wbcAsc = findLatestMatchingLab(pt, true, ({ name, code }) => (name.includes("bạch cầu") || code.includes("wbc")) && !name.includes("đa nhân") && !name.includes("mono") && !name.includes("lympho"));
+  const pmnPctAsc = findLatestMatchingLab(pt, true, ({ r, name, code }) => (name.includes("đa nhân") || name.includes("trung tính") || code.includes("pmn") || code.includes("neu")) && (String(r.unit || "").includes("%") || code.includes("pct")));
+  const pmnAbsAsc = findLatestMatchingLab(pt, true, ({ r, name, code }) => (name.includes("đa nhân") || name.includes("trung tính") || code.includes("pmn") || code.includes("neu")) && !String(r.unit || "").includes("%") && !code.includes("pct"));
+  const rbcAsc = findLatestMatchingLab(pt, true, ({ name, code }) => name.includes("hồng cầu") || code.includes("rbc"));
+  const gluAsc = findLatestMatchingLab(pt, true, ({ name, code }) => name.includes("glucose") || code.includes("glu"));
+  const ldhAsc = findLatestMatchingLab(pt, true, ({ name, code }) => name.includes("ldh") || code.includes("ldh"));
+  const amyAsc = findLatestMatchingLab(pt, true, ({ name, code }) => name.includes("amylase") || code.includes("amy"));
+  return { albSerum, ldhSerum, albAsc, protAsc, wbcAsc, pmnPctAsc, pmnAbsAsc, rbcAsc, gluAsc, ldhAsc, amyAsc };
+}
+
+function buildAscitesAnalysisBodyHtml(pt, isScratchpad, isModal) {
+  const d = autoDetectAscitesLabs(pt);
+  const cfg = getAscitesThresholds();
+
+  const valOf = (obj) => obj && !isNaN(obj.value) ? obj.value : "";
+  const isGdl = (obj) => obj && obj.unit.includes("g/dl");
+  const isMmol = (obj) => obj && obj.unit.includes("mmol");
+  const isCellGl = (obj) => obj && (obj.unit.includes("g/l") || obj.unit.includes("10^3") || obj.unit.includes("k/"));
+  const isCellTl = (obj) => obj && (obj.unit.includes("t/l") || obj.unit.includes("10^6") || obj.unit.includes("m/"));
+
+  return `
+    <div class="card" style="margin-bottom:0; background:var(--surface-2);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <div>
+          <strong style="font-size:15px; color:#0b2545;">Phân tích Dịch màng bụng (SAAG • SBP • Runyon)</strong>
+          <div class="muted" style="font-size:12px;">${pt ? "Tự động lấy từ CLS gần nhất của bệnh nhân — có thể sửa trực tiếp mọi ô." : "Chế độ tính nháp — nhập thông số trực tiếp."}</div>
+        </div>
+        <button type="button" class="btn-xs" onclick="toggleAscitesThresholdEditor()">⚙ Hiệu chỉnh ngưỡng</button>
+      </div>
+
+      <div id="ascitesThresholdBox" style="display:none; background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:13px; color:#0b2545;">⚙ Hiệu chỉnh ngưỡng chẩn đoán &amp; hệ số</strong>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-xs btn-primary" onclick="saveAscitesThresholds()">Lưu ngưỡng</button>
+            <button type="button" class="btn-xs" onclick="resetAscitesThresholds()">Mặc định</button>
+          </div>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div>
+            <label style="font-size:11.5px;">Ngưỡng SAAG tăng áp cửa (g/L)</label>
+            <input type="number" step="0.1" id="ascCfgSaag" value="${cfg.saagHighGl}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">Ngưỡng Protein dịch phân tầng (g/L)</label>
+            <input type="number" step="0.1" id="ascCfgProt" value="${cfg.proteinHighGl}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">Ngưỡng PMN chẩn đoán SBP (/mm³)</label>
+            <input type="number" step="1" id="ascCfgPmn" value="${cfg.pmnSbpCutoff}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">Hệ số hiệu chỉnh RBC (trừ 1 PMN / X RBC)</label>
+            <input type="number" step="1" id="ascCfgRbcFactor" value="${cfg.rbcCorrectionFactor}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">Runyon: Protein dịch &gt; (g/L)</label>
+            <input type="number" step="0.1" id="ascCfgRunyonProt" value="${cfg.runyonProteinGl}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">Runyon: Glucose dịch &lt; (mg/dL)</label>
+            <input type="number" step="1" id="ascCfgRunyonGlu" value="${cfg.runyonGlucoseMgDl}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">LDH máu mặc định nếu thiếu (U/L)</label>
+            <input type="number" step="1" id="ascCfgRunyonLdh" value="${cfg.runyonLdhFallbackUl}" oninput="recalcAscitesAnalysis()" />
+          </div>
+          <div>
+            <label style="font-size:11.5px;">Amylase dịch gợi ý tụy &gt; (U/L)</label>
+            <input type="number" step="1" id="ascCfgAmylase" value="${cfg.amylaseHighUl}" oninput="recalcAscitesAnalysis()" />
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:12.5px; font-weight:700; color:#0b2545; margin-bottom:6px;">1. SAAG &amp; Sinh hóa dịch</div>
+      <div class="grid-2">
+        <div>
+          <label>Albumin máu</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="0.1" id="ascAlbSerum" value="${valOf(d.albSerum)}" placeholder="VD: 28" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascAlbSerumUnit" style="width:82px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="gl" ${!isGdl(d.albSerum) ? "selected" : ""}>g/L</option>
+              <option value="gdl" ${isGdl(d.albSerum) ? "selected" : ""}>g/dL</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Albumin dịch màng bụng</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="0.1" id="ascAlbFluid" value="${valOf(d.albAsc)}" placeholder="VD: 12" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascAlbFluidUnit" style="width:82px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="gl" ${!isGdl(d.albAsc) ? "selected" : ""}>g/L</option>
+              <option value="gdl" ${isGdl(d.albAsc) ? "selected" : ""}>g/dL</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Protein dịch màng bụng</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="0.1" id="ascProtFluid" value="${valOf(d.protAsc)}" placeholder="VD: 18" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascProtFluidUnit" style="width:82px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="gl" ${!isGdl(d.protAsc) ? "selected" : ""}>g/L</option>
+              <option value="gdl" ${isGdl(d.protAsc) ? "selected" : ""}>g/dL</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Glucose dịch màng bụng</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="0.1" id="ascGluFluid" value="${valOf(d.gluAsc)}" placeholder="VD: 5.5" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascGluFluidUnit" style="width:94px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="mmol" ${isMmol(d.gluAsc) || !d.gluAsc ? "selected" : ""}>mmol/L</option>
+              <option value="mg" ${d.gluAsc && !isMmol(d.gluAsc) ? "selected" : ""}>mg/dL</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>LDH dịch màng bụng (U/L)</label>
+          <input type="number" step="1" id="ascLdhFluid" value="${valOf(d.ldhAsc)}" placeholder="VD: 120" oninput="recalcAscitesAnalysis()" />
+        </div>
+        <div>
+          <label>LDH máu (U/L, để so Runyon)</label>
+          <input type="number" step="1" id="ascLdhSerum" value="${valOf(d.ldhSerum)}" placeholder="Mặc định ${cfg.runyonLdhFallbackUl}" oninput="recalcAscitesAnalysis()" />
+        </div>
+      </div>
+
+      <div style="font-size:12.5px; font-weight:700; color:#0b2545; margin:12px 0 6px;">2. Tế bào dịch &amp; Tầm soát SBP</div>
+      <div class="grid-2">
+        <div>
+          <label>PMN (Bạch cầu đa nhân) trực tiếp</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="1" id="ascPmnAbs" value="${valOf(d.pmnAbsAsc)}" placeholder="Nếu có sẵn số tuyệt đối" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascPmnAbsUnit" style="width:92px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="mm3" ${!isCellGl(d.pmnAbsAsc) ? "selected" : ""}>tb/mm³</option>
+              <option value="gl" ${isCellGl(d.pmnAbsAsc) ? "selected" : ""}>G/L (×10³)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>Amylase dịch (U/L, tùy chọn)</label>
+          <input type="number" step="1" id="ascAmylaseFluid" value="${valOf(d.amyAsc)}" placeholder="VD: 45" oninput="recalcAscitesAnalysis()" />
+        </div>
+        <div>
+          <label>Hoặc Tổng Bạch cầu dịch (WBC)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="1" id="ascWbcFluid" value="${valOf(d.wbcAsc)}" placeholder="VD: 600" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascWbcFluidUnit" style="width:92px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="mm3" ${!isCellGl(d.wbcAsc) ? "selected" : ""}>tb/mm³</option>
+              <option value="gl" ${isCellGl(d.wbcAsc) ? "selected" : ""}>G/L (×10³)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label>% Đa nhân trung tính (PMN %)</label>
+          <input type="number" step="0.1" min="0" max="100" id="ascPmnPct" value="${valOf(d.pmnPctAsc)}" placeholder="VD: 65" oninput="recalcAscitesAnalysis()" />
+        </div>
+        <div>
+          <label>Hồng cầu dịch (RBC, nếu chọc chạm máu)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="number" step="1" id="ascRbcFluid" value="${valOf(d.rbcAsc)}" placeholder="VD: 25000" style="flex:1;" oninput="recalcAscitesAnalysis()" />
+            <select id="ascRbcFluidUnit" style="width:92px; flex-shrink:0;" onchange="recalcAscitesAnalysis()">
+              <option value="mm3" ${!isCellGl(d.rbcAsc) && !isCellTl(d.rbcAsc) ? "selected" : ""}>tb/mm³</option>
+              <option value="gl" ${isCellGl(d.rbcAsc) ? "selected" : ""}>G/L (×10³)</option>
+              <option value="tl" ${isCellTl(d.rbcAsc) ? "selected" : ""}>T/L (×10⁶)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <label class="check-item-row" style="margin:0; width:100%;">
+            <input type="checkbox" id="ascApplyRbcCorr" checked onchange="recalcAscitesAnalysis()" />
+            <span style="font-size:12px;">Hiệu chỉnh PMN khi có hồng cầu</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="ascitesCalcOutput" class="calc-result-box" style="margin-top:12px;"></div>
+
+      ${!isModal ? `
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm" onclick="copyAscitesSummary()">📋 Copy tóm tắt</button>
+          ${pt && !isScratchpad ? `<button type="button" class="btn-primary btn-sm" onclick="saveAscitesToPatient()">Lưu đánh giá vào hồ sơ</button>` : ""}
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
+function openAscitesAnalysisModal() {
+  const isScratchpad = !!uiState.isStandaloneToolsMode;
+  const pt = isScratchpad ? null : getCurrentPatient();
+  const modal = document.getElementById("modalContent");
+  if (!modal) return;
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Phân tích Dịch màng bụng</strong>
+        <div class="muted">${isScratchpad ? "Chế độ tính nháp" : "SAAG • Tầm soát SBP • Tiêu chuẩn Runyon"}</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    ${buildAscitesAnalysisBodyHtml(pt, isScratchpad, true)}
+    <div class="modal-footer-actions">
+      <button type="button" class="btn-sm" onclick="copyAscitesSummary()">📋 Copy tóm tắt</button>
+      ${isScratchpad
+        ? `<button type="button" class="btn-primary" style="flex:1;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>`
+        : (pt ? `<button type="button" class="btn-primary" style="flex:1;" onclick="saveAscitesToPatient()">Lưu đánh giá vào hồ sơ</button>` : "")}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  recalcAscitesAnalysis();
+  enhanceAllInputsWithClearAndSuggest(modal);
+}
+
+function computeAscitesAnalysis() {
+  const cfg = {
+    saagHighGl: numValOrNaN("ascCfgSaag") || getAscitesThresholds().saagHighGl,
+    proteinHighGl: numValOrNaN("ascCfgProt") || getAscitesThresholds().proteinHighGl,
+    pmnSbpCutoff: numValOrNaN("ascCfgPmn") || getAscitesThresholds().pmnSbpCutoff,
+    rbcCorrectionFactor: numValOrNaN("ascCfgRbcFactor") || getAscitesThresholds().rbcCorrectionFactor,
+    runyonProteinGl: numValOrNaN("ascCfgRunyonProt") || getAscitesThresholds().runyonProteinGl,
+    runyonGlucoseMgDl: numValOrNaN("ascCfgRunyonGlu") || getAscitesThresholds().runyonGlucoseMgDl,
+    runyonLdhFallbackUl: numValOrNaN("ascCfgRunyonLdh") || getAscitesThresholds().runyonLdhFallbackUl,
+    amylaseHighUl: numValOrNaN("ascCfgAmylase") || getAscitesThresholds().amylaseHighUl
+  };
+
+  const toGl = (val, unitId) => {
+    if (isNaN(val)) return NaN;
+    const u = document.getElementById(unitId)?.value || "gl";
+    return u === "gdl" ? val * 10 : val;
+  };
+  const toCellsMm3 = (val, unitId) => {
+    if (isNaN(val)) return NaN;
+    const u = document.getElementById(unitId)?.value || "mm3";
+    if (u === "gl") return val * 1000;
+    if (u === "tl") return val * 1000000;
+    return val;
+  };
+
+  const albSerumGl = toGl(numValOrNaN("ascAlbSerum"), "ascAlbSerumUnit");
+  const albFluidGl = toGl(numValOrNaN("ascAlbFluid"), "ascAlbFluidUnit");
+  const protFluidGl = toGl(numValOrNaN("ascProtFluid"), "ascProtFluidUnit");
+
+  const gluRaw = numValOrNaN("ascGluFluid");
+  const gluUnit = document.getElementById("ascGluFluidUnit")?.value || "mmol";
+  const gluMgDl = isNaN(gluRaw) ? NaN : (gluUnit === "mmol" ? gluRaw * 18.016 : gluRaw);
+
+  const ldhFluid = numValOrNaN("ascLdhFluid");
+  const ldhSerum = numValOrNaN("ascLdhSerum");
+  const ldhRef = !isNaN(ldhSerum) && ldhSerum > 0 ? ldhSerum : cfg.runyonLdhFallbackUl;
+  const ldhUsedFallback = isNaN(ldhSerum) || ldhSerum <= 0;
+
+  const pmnAbsMm3 = toCellsMm3(numValOrNaN("ascPmnAbs"), "ascPmnAbsUnit");
+  const wbcMm3 = toCellsMm3(numValOrNaN("ascWbcFluid"), "ascWbcFluidUnit");
+  const pmnPct = numValOrNaN("ascPmnPct");
+  const rbcMm3 = toCellsMm3(numValOrNaN("ascRbcFluid"), "ascRbcFluidUnit");
+  const applyRbcCorr = !!document.getElementById("ascApplyRbcCorr")?.checked;
+  const amyFluid = numValOrNaN("ascAmylaseFluid");
+
+  const hasSaag = !isNaN(albSerumGl) && !isNaN(albFluidGl);
+  const saagGl = hasSaag ? (albSerumGl - albFluidGl) : NaN;
+  const saagHigh = hasSaag && saagGl >= cfg.saagHighGl;
+
+  let pmnRawMm3 = NaN;
+  let pmnSource = "";
+  if (!isNaN(pmnAbsMm3) && pmnAbsMm3 >= 0) {
+    pmnRawMm3 = pmnAbsMm3;
+    pmnSource = "trực tiếp";
+  } else if (!isNaN(wbcMm3) && wbcMm3 >= 0 && !isNaN(pmnPct) && pmnPct >= 0) {
+    pmnRawMm3 = (wbcMm3 * pmnPct) / 100;
+    pmnSource = `từ WBC × ${pmnPct}%`;
+  }
+  const hasPmn = !isNaN(pmnRawMm3);
+  const rbcDeduction = (hasPmn && applyRbcCorr && !isNaN(rbcMm3) && rbcMm3 > 0)
+    ? (rbcMm3 / cfg.rbcCorrectionFactor)
+    : 0;
+  const pmnEffective = hasPmn ? Math.max(0, pmnRawMm3 - rbcDeduction) : NaN;
+  const sbpPositive = hasPmn && pmnEffective >= cfg.pmnSbpCutoff;
+
+  const runyonChecks = [];
+  if (!isNaN(protFluidGl)) {
+    runyonChecks.push({ label: `Protein dịch > ${cfg.runyonProteinGl} g/L (${protFluidGl.toFixed(1)} g/L)`, met: protFluidGl > cfg.runyonProteinGl });
+  }
+  if (!isNaN(gluMgDl)) {
+    runyonChecks.push({ label: `Glucose dịch < ${cfg.runyonGlucoseMgDl} mg/dL (${gluMgDl.toFixed(0)} mg/dL)`, met: gluMgDl < cfg.runyonGlucoseMgDl });
+  }
+  if (!isNaN(ldhFluid)) {
+    runyonChecks.push({ label: `LDH dịch > ${ldhUsedFallback ? `ngưỡng ${ldhRef} U/L` : `LDH máu (${ldhRef} U/L)`} (dịch: ${ldhFluid.toFixed(0)} U/L)`, met: ldhFluid > ldhRef });
+  }
+  const runyonMet = runyonChecks.filter(c => c.met).length;
+  const runyonPositive = runyonChecks.length > 0 && runyonMet >= 2;
+  const pancreaticHint = !isNaN(amyFluid) && amyFluid > cfg.amylaseHighUl;
+
+  const ready = hasSaag || hasPmn || runyonChecks.length > 0 || !isNaN(protFluidGl) || pancreaticHint;
+  const isAbnormal = sbpPositive || runyonPositive || pancreaticHint || (hasSaag && !saagHigh);
+
+  return {
+    ready, cfg, isAbnormal,
+    hasSaag, saagGl, saagHigh, protFluidGl,
+    hasPmn, pmnRawMm3, pmnSource, rbcMm3, rbcDeduction, pmnEffective, sbpPositive,
+    runyonChecks, runyonMet, runyonPositive,
+    amyFluid, pancreaticHint
+  };
+}
+
+function recalcAscitesAnalysis() {
+  const out = document.getElementById("ascitesCalcOutput");
+  if (!out) return;
+  const r = computeAscitesAnalysis();
+  if (!r.ready) {
+    out.innerHTML = `<div class="muted">Nhập ít nhất một nhóm thông số (Albumin máu/dịch, Bạch cầu/PMN hoặc Protein/Glucose/LDH dịch) để phân tích.</div>`;
+    return;
+  }
+
+  const parts = [];
+  if (r.hasSaag) {
+    const saagGdl = r.saagGl / 10;
+    let causeNote = "";
+    if (r.saagHigh) {
+      if (!isNaN(r.protFluidGl)) {
+        causeNote = r.protFluidGl < r.cfg.proteinHighGl
+          ? `Protein dịch ${r.protFluidGl.toFixed(1)} g/L (&lt; ${r.cfg.proteinHighGl} g/L) → Gợi ý <b>Xơ gan</b>, viêm gan rượu, suy gan cấp.`
+          : `Protein dịch ${r.protFluidGl.toFixed(1)} g/L (≥ ${r.cfg.proteinHighGl} g/L) → Gợi ý <b>Suy tim / Viêm màng ngoài tim co thắt</b>, Budd-Chiari sớm.`;
+      } else {
+        causeNote = `Nhập thêm Protein dịch để phân biệt Xơ gan (&lt; ${r.cfg.proteinHighGl} g/L) vs Suy tim (≥ ${r.cfg.proteinHighGl} g/L).`;
+      }
+    } else {
+      causeNote = `Gợi ý nguyên nhân không do tăng áp cửa: <b>Ung thư màng bụng, Lao màng bụng, Viêm tụy, Hội chứng thận hư, Lupus</b>.`;
+    }
+    parts.push(`
+      <div style="margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="color:#0b2545;">SAAG: ${r.saagGl.toFixed(1)} g/L (${saagGdl.toFixed(2)} g/dL)</strong>
+          <span class="badge ${r.saagHigh ? "badge-info" : "badge-warn"}">${r.saagHigh ? `≥ ${r.cfg.saagHighGl} g/L (Tăng áp cửa)` : `&lt; ${r.cfg.saagHighGl} g/L (Không tăng áp cửa)`}</span>
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:2px;">${causeNote}</div>
+      </div>
+    `);
+  }
+
+  if (r.hasPmn) {
+    const pmnRound = Math.round(r.pmnEffective);
+    parts.push(`
+      <div style="margin-bottom:8px; padding-top:8px; border-top:1px dashed var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="color:${r.sbpPositive ? "#b91c1c" : "#0b2545"};">PMN hiệu chỉnh: ${pmnRound} /mm³</strong>
+          <span class="badge ${r.sbpPositive ? "badge-danger" : "badge-ok"}">${r.sbpPositive ? `≥ ${r.cfg.pmnSbpCutoff}/mm³ • Đủ tiêu chuẩn SBP` : `&lt; ${r.cfg.pmnSbpCutoff}/mm³ • Chưa đủ chuẩn SBP`}</span>
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:2px;">
+          PMN gốc (${r.pmnSource}): ${Math.round(r.pmnRawMm3)} /mm³${r.rbcDeduction > 0 ? ` • Trừ ${Math.round(r.rbcDeduction)} do RBC ${Math.round(r.rbcMm3).toLocaleString("vi-VN")} /mm³ (hệ số 1/${r.cfg.rbcCorrectionFactor})` : ""}.
+          ${r.sbpPositive ? `<br/><span style="color:#b91c1c; font-weight:600;">Khuyến cáo: Khởi trị kháng sinh phổ rộng ngay + cân nhắc Albumin theo phác đồ SBP.</span>` : ""}
+        </div>
+      </div>
+    `);
+  }
+
+  if (r.runyonChecks.length > 0) {
+    parts.push(`
+      <div style="margin-bottom:4px; padding-top:8px; border-top:1px dashed var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="color:${r.runyonPositive ? "#b91c1c" : "#0b2545"};">Tiêu chuẩn Runyon: ${r.runyonMet}/${r.runyonChecks.length} tiêu chuẩn</strong>
+          <span class="badge ${r.runyonPositive ? "badge-danger" : "badge-ok"}">${r.runyonPositive ? "Runyon (+) • Nghi viêm phúc mạc thứ phát" : "Chưa gợi ý thủng tạng rỗng"}</span>
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:3px;">
+          ${r.runyonChecks.map(c => `${c.met ? "☑" : "☐"} ${c.label}`).join("<br/>")}
+          ${r.runyonPositive ? `<br/><span style="color:#b91c1c; font-weight:600;">Cảnh báo: Đạt ≥ 2 tiêu chuẩn Runyon — cân nhắc CT bụng &amp; hội chẩn ngoại khoa loại trừ thủng tạng rỗng.</span>` : ""}
+        </div>
+      </div>
+    `);
+  }
+
+  if (r.pancreaticHint) {
+    parts.push(`
+      <div style="margin-top:6px; padding:6px 8px; border-radius:8px; background:#fffbeb; border:1px solid #f59e0b; font-size:12px; color:#92400e;">
+        ⚠ Amylase dịch ${r.amyFluid.toFixed(0)} U/L (&gt; ${r.cfg.amylaseHighUl} U/L) → Gợi ý cổ trướng do tụy / rò dịch tụy.
+      </div>
+    `);
+  }
+
+  out.innerHTML = parts.join("");
+}
+
+function buildAscitesTextSummary(r) {
+  const segs = [];
+  if (r.hasSaag) {
+    segs.push(`SAAG ${r.saagGl.toFixed(1)} g/L (${r.saagHigh ? "tăng áp cửa" : "không tăng áp cửa"}${!isNaN(r.protFluidGl) ? `, Protein dịch ${r.protFluidGl.toFixed(1)} g/L` : ""})`);
+  }
+  if (r.hasPmn) {
+    segs.push(`PMN ${Math.round(r.pmnEffective)}/mm³ (${r.sbpPositive ? "SBP+" : "SBP-"})`);
+  }
+  if (r.runyonChecks.length > 0) {
+    segs.push(`Runyon ${r.runyonMet}/${r.runyonChecks.length}${r.runyonPositive ? " (nghi VPM thứ phát)" : ""}`);
+  }
+  if (r.pancreaticHint) {
+    segs.push(`Amylase dịch ${r.amyFluid.toFixed(0)} U/L (gợi ý tụy)`);
+  }
+  return segs.join(" • ");
+}
+
+function copyAscitesSummary() {
+  const r = computeAscitesAnalysis();
+  if (!r.ready) return alert("Chưa có dữ liệu dịch màng bụng để sao chép.");
+  const txt = "Dịch màng bụng: " + buildAscitesTextSummary(r);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => {
+      if (typeof showToast === "function") showToast("Đã sao chép tóm tắt Dịch màng bụng");
+    }).catch(() => alert(txt));
+  } else {
+    alert(txt);
+  }
+}
+
+function saveAscitesToPatient() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const r = computeAscitesAnalysis();
+  if (!r.ready) return alert("Vui lòng nhập ít nhất một nhóm thông số dịch màng bụng.");
+
+  const summary = buildAscitesTextSummary(r);
+  const now = new Date();
+  const ts = getLocalDateTimeStr(now);
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "gi_ascites_analysis_calc");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "gi_ascites_analysis_calc",
+    toolName: "Phân tích Dịch màng bụng",
+    score: r.hasPmn ? Math.round(r.pmnEffective) : (r.hasSaag ? Number(r.saagGl.toFixed(1)) : r.runyonMet),
+    maxScore: 0,
+    scoreText: r.hasSaag ? `SAAG ${r.saagGl.toFixed(1)} g/L` : (r.hasPmn ? `PMN ${Math.round(r.pmnEffective)}/mm³` : `Runyon ${r.runyonMet}/${r.runyonChecks.length}`),
+    isAbnormal: r.isAbnormal,
+    riskText: summary,
+    items: [
+      ...(r.hasSaag ? [{ label: `SAAG ${r.saagGl.toFixed(1)} g/L (${r.saagHigh ? "Tăng áp cửa" : "Không tăng áp cửa"})`, points: 0 }] : []),
+      ...(r.hasPmn ? [{ label: `PMN hiệu chỉnh ${Math.round(r.pmnEffective)}/mm³ (${r.sbpPositive ? "Đủ chuẩn SBP" : "Chưa đủ chuẩn SBP"})`, points: 0 }] : []),
+      ...(r.runyonChecks.length > 0 ? [{ label: `Tiêu chuẩn Runyon ${r.runyonMet}/${r.runyonChecks.length}`, points: 0 }] : [])
+    ],
+    timestamp: ts
+  });
+  saveDatabase();
+  closeModal();
+  renderAll();
+}
+
 function openSofaModal() {
   const isScratchpad = !!uiState.isStandaloneToolsMode;
   const pt = isScratchpad ? null : getCurrentPatient();
