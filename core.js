@@ -54,15 +54,29 @@ function normalizeLabGroupName(rawGroup, code = "", name = "") {
   const codeUp = String(code || "").trim().toUpperCase();
   const nameLower = String(name || "").trim().toLowerCase();
 
+  // 1. Dịch & Nước tiểu luôn ưu tiên trước để không bị lẫn vào Công thức máu
+  if (grpLower.includes("dịch màng bụng") || grpLower.includes("dịch báng") || nameLower.includes("dịch màng bụng") || nameLower.includes("dịch báng") || nameLower.includes("ascit") || codeUp.startsWith("ASC_") || codeUp.startsWith("DMB_")) {
+    return "Dịch màng bụng";
+  }
+  if (grpLower.includes("dịch màng phổi") || nameLower.includes("dịch màng phổi") || nameLower.includes("pleural") || codeUp.startsWith("DMP_") || codeUp.startsWith("PLEUR_")) {
+    return "Dịch màng phổi";
+  }
+  if (grpLower.includes("dịch não tủy") || nameLower.includes("dịch não tủy") || nameLower.includes("csf") || codeUp.startsWith("DNT_") || codeUp.startsWith("CSF_")) {
+    return "Dịch não tủy";
+  }
+  if (grpLower.includes("nước tiểu") || codeUp.startsWith("URINE_") || nameLower.includes("niệu") || nameLower.includes("nước tiểu")) {
+    return "Nước tiểu";
+  }
+  if (grpLower.includes("dịch ") || grpLower.startsWith("dịch") || nameLower.includes("dịch khớp") || nameLower.includes("dịch dẫn lưu") || nameLower.includes("dịch chọc dò") || codeUp.startsWith("DICH_")) {
+    return rawGrp || "Dịch sinh học";
+  }
+
   if (
     grpLower === "huyết học" || grpLower === "công thức máu" ||
     /^(WBC|NEU|NEU_PCT|LYM|LYM_PCT|MONO|EOS|BASO|IG|NRBC|RBC|HGB|HCT|MCV|MCH|MCHC|RDW|PLT|MPV|PDW)\b/.test(codeUp) ||
     nameLower.includes("bạch cầu") || nameLower.includes("hemoglobin") || nameLower.includes("hematocrit") || nameLower.includes("tiểu cầu") || nameLower.includes("hồng cầu")
   ) {
     return "Công thức máu";
-  }
-  if (grpLower.includes("nước tiểu") || codeUp.startsWith("URINE_") || nameLower.includes("niệu")) {
-    return "Nước tiểu";
   }
   if (
     grpLower.includes("gan") || grpLower.includes("mật") ||
@@ -312,7 +326,7 @@ function syncPatientLabsIntoCatalog(targetPatient = null) {
       const normGroup = normalizeLabGroupName(r.group || "CLS khác", codeUp, r.name);
       if (byCode.has(codeUp)) {
         const cur = byCode.get(codeUp);
-        if (cur && (!cur.group || cur.group === "Tùy chỉnh" || cur.group === "Khác" || cur.group === "CLS khác") && normGroup !== "CLS khác") {
+        if (cur && ((!cur.group || cur.group === "Tùy chỉnh" || cur.group === "Khác" || cur.group === "CLS khác") || (normGroup.startsWith("Dịch") || normGroup === "Nước tiểu")) && normGroup !== "CLS khác" && cur.group !== normGroup) {
           cur.group = normGroup;
           changed = true;
         }

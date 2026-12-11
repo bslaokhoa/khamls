@@ -2008,8 +2008,13 @@ const CBC_CODES_ORDER = [...CBC_WBC_CODES, ...CBC_RBC_CODES, ...CBC_PLT_CODES];
 function isCbcLabItem(item, meta) {
   const code = String(item?.code || "").toUpperCase();
   const name = String(item?.name || "").toLowerCase();
-  const grp = String(meta?.group || item?.group || "").toLowerCase();
-  if (name.includes("niệu") || grp.includes("nước tiểu")) return false;
+  const grp = String(item?.group || meta?.group || "").toLowerCase();
+  if (
+    name.includes("niệu") || name.includes("nước tiểu") || grp.includes("nước tiểu") || code.startsWith("URINE_") ||
+    grp.includes("dịch") || name.includes("dịch màng") || name.includes("dịch báng") || name.includes("dịch não tủy") || name.includes("dịch khớp") ||
+    name.includes("ascit") || name.includes("pleural") || name.includes("csf") ||
+    /^(ASC_|DMB_|DMP_|DNT_|CSF_|PLEUR_|DICH_)/.test(code)
+  ) return false;
   if (grp.includes("huyết học") || grp.includes("công thức máu") || grp === "ctm") return true;
   if (CBC_CODES_ORDER.includes(code)) return true;
   return /^(wbc|neu|lym|mono|eos|baso|ig|nrbc|rbc|hgb|hct|mcv|mch|mchc|rdw|plt|mpv|pdw)\b/i.test(code) ||
@@ -2020,9 +2025,16 @@ function getNormalizedLabGroup(item) {
   const meta = (typeof rulePack !== "undefined" && rulePack.labCatalog)
     ? rulePack.labCatalog.find(c => c.code === item.code)
     : null;
-  if (isCbcLabItem(item, meta)) return "Công thức máu";
+  const rawGrp = String(item.group || (meta && meta.group) || "").trim();
+  const grpLow = rawGrp.toLowerCase();
+  const nameLow = String(item.name || "").toLowerCase();
+  const codeUp = String(item.code || "").toUpperCase();
+  const isFluidOrUrine = grpLow.includes("dịch") || grpLow.includes("nước tiểu") ||
+    nameLow.includes("dịch màng") || nameLow.includes("dịch báng") || nameLow.includes("dịch não tủy") || nameLow.includes("nước tiểu") || nameLow.includes("niệu") ||
+    /^(ASC_|DMB_|DMP_|DNT_|CSF_|PLEUR_|DICH_|URINE_)/.test(codeUp);
 
-  const rawGrp = String((meta && meta.group) || item.group || "").trim();
+  if (!isFluidOrUrine && isCbcLabItem(item, meta)) return "Công thức máu";
+
   if (typeof normalizeLabGroupName === "function") {
     return normalizeLabGroupName(rawGrp, item.code, item.name);
   }
@@ -2289,19 +2301,21 @@ function renderLabsByDateList(pt, selectedDate = "all") {
           <button type="button"
             class="lab-group-btn ${isOpen ? "active" : ""}"
             onclick="toggleLabGroupPanel('${escapeHtml(grp).replace(/'/g, "\'")}')">
-            <span>${escapeHtml(grp)}</span>
-            <span class="lab-group-cnt">${items.length}</span>
-            ${abnCount > 0 ? `<span class="lab-group-abn">${abnCount} !</span>` : ""}
+            <span class="lab-group-title">${escapeHtml(grp)}</span>
+            <span class="lab-group-meta">
+              <span class="lab-group-cnt">${items.length}</span>
+              ${abnCount > 0 ? `<span class="lab-group-abn">${abnCount}!</span>` : ""}
+            </span>
           </button>
         `;
       }).join("")}
-      ${groupKeys.length > 1 ? `
-        <div style="margin-left:auto; display:flex; gap:5px;">
-          <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(true, '${escapeHtml(JSON.stringify(groupKeys)).replace(/'/g, "\'")}')">Mở tất cả</button>
-          <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(false, '[]')">Thu gọn</button>
-        </div>
-      ` : ""}
     </div>
+    ${groupKeys.length > 1 ? `
+      <div style="display:flex; justify-content:flex-end; gap:6px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
+        <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(true, '${escapeHtml(JSON.stringify(groupKeys)).replace(/'/g, "\'")}')">Mở tất cả</button>
+        <button type="button" class="btn-xs" onclick="setAllLabGroupsExpanded(false, '[]')">Thu gọn</button>
+      </div>
+    ` : ""}
   `;
 
   const panelsHtml = groupKeys.map(grp => {

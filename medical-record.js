@@ -227,7 +227,6 @@ function renderOverviewSection(pt) {
       </div>
     `;
   } else {
-    const moreCount = abnormalLabs.length - topAbnormalLabs.length;
     const headerTitle = pinnedLabs.length > 0 && topAbnormalLabs.length > 0
       ? `📌 CLS theo dõi (${pinnedLabs.length}) &amp; ⚠ Bất thường (${topAbnormalLabs.length})`
       : (pinnedLabs.length > 0
@@ -242,7 +241,6 @@ function renderOverviewSection(pt) {
         </span>
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           <button type="button" class="btn-xs" onclick="openOverviewLabPickerModal()">⚙ Chọn chỉ số${selectedOvCodes.size ? ` (${selectedOvCodes.size})` : ""}</button>
-          ${moreCount > 0 ? `<button type="button" class="btn-xs" onclick="switchDetailSection('labs')">+${moreCount} khác</button>` : ""}
           <button class="btn-sm" onclick="switchDetailSection('labs')">Mở tab CLS</button>
         </div>
       </div>
@@ -2719,12 +2717,25 @@ function clearOverviewLabPickerChecks() {
   document.querySelectorAll(".ov-lab-pick-chk").forEach(chk => { chk.checked = false; });
 }
 
+function filterPickerCatalogForCbc(items) {
+  const keepCbc = new Set(["WBC", "HGB", "PLT"]);
+  return (items || []).filter(c => {
+    const grp = typeof getNormalizedLabGroup === "function"
+      ? getNormalizedLabGroup(c)
+      : (typeof normalizeLabGroupName === "function" ? normalizeLabGroupName(c.group, c.code, c.name) : String(c.group || ""));
+    if (grp === "Công thức máu") {
+      return keepCbc.has(String(c.code || "").toUpperCase());
+    }
+    return true;
+  });
+}
+
 function openClsChartPickerModal() {
   const pt = getCurrentPatient();
   if (typeof ensureAllLabsInCatalog === "function") ensureAllLabsInCatalog();
   if (typeof syncPatientLabsIntoCatalog === "function") syncPatientLabsIntoCatalog(pt);
   const availSet = new Set((pt?.lab_results || []).map(r => r.code));
-  const catalog = rulePack.labCatalog || [];
+  const catalog = filterPickerCatalogForCbc(rulePack.labCatalog || []);
   const selected = uiState.selectedBatchLabCodes instanceof Set ? uiState.selectedBatchLabCodes : new Set();
 
   const modal = document.getElementById("modalContent");
@@ -2764,7 +2775,7 @@ function openOverviewLabPickerModal() {
     const it = (pt?.lab_results || []).find(r => r.code === code);
     return { code, name: it?.name || code, group: it?.group || "Khác" };
   });
-  const allItems = [...catalog, ...extraCodes];
+  const allItems = filterPickerCatalogForCbc([...catalog, ...extraCodes]);
   const selected = uiState.selectedOverviewLabCodes instanceof Set ? uiState.selectedOverviewLabCodes : new Set();
 
   const modal = document.getElementById("modalContent");
