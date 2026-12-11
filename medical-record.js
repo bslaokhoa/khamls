@@ -2560,7 +2560,7 @@ function renderInlineLabMatrixTable(pt) {
   if (!box || !pt) return;
   const selectedCodes = Array.from(uiState.selectedBatchLabCodes || []);
   if (!selectedCodes.length) {
-    box.innerHTML = `<div class="muted" style="padding:6px 0;">Chưa chọn chỉ số nào. Bấm <b>⚙ Chọn chỉ số</b> hoặc <b>📋 Danh mục</b> để chọn.</div>`;
+    box.innerHTML = `<div class="muted" style="padding:6px 0;">Chưa chọn chỉ số nào. Bấm <b>📋 Danh mục</b> để chọn chỉ số theo dõi.</div>`;
     return;
   }
 
@@ -2721,6 +2721,8 @@ function clearOverviewLabPickerChecks() {
 
 function openClsChartPickerModal() {
   const pt = getCurrentPatient();
+  if (typeof ensureAllLabsInCatalog === "function") ensureAllLabsInCatalog();
+  if (typeof syncPatientLabsIntoCatalog === "function") syncPatientLabsIntoCatalog(pt);
   const availSet = new Set((pt?.lab_results || []).map(r => r.code));
   const catalog = rulePack.labCatalog || [];
   const selected = uiState.selectedBatchLabCodes instanceof Set ? uiState.selectedBatchLabCodes : new Set();
@@ -2754,6 +2756,8 @@ function saveClsChartPickerModal() {
 
 function openOverviewLabPickerModal() {
   const pt = getCurrentPatient();
+  if (typeof ensureAllLabsInCatalog === "function") ensureAllLabsInCatalog();
+  if (typeof syncPatientLabsIntoCatalog === "function") syncPatientLabsIntoCatalog(pt);
   const availSet = new Set((pt?.lab_results || []).map(r => r.code));
   const catalog = rulePack.labCatalog || [];
   const extraCodes = Array.from(availSet).filter(code => !catalog.some(c => c.code === code)).map(code => {

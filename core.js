@@ -300,12 +300,24 @@ function normalizeToolsPack() {
 normalizeToolsPack();
 
 let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || createSeedDatabase();
-(function syncPatientLabsIntoCatalog() {
-  const existingCodes = new Set((rulePack.labCatalog || []).map(c => String(c.code || "").toUpperCase()));
-  (db.patients || []).forEach(p => {
-    (p.lab_results || []).forEach(r => {
+function syncPatientLabsIntoCatalog(targetPatient = null) {
+  rulePack.labCatalog = Array.isArray(rulePack.labCatalog) ? rulePack.labCatalog : [];
+  const byCode = new Map(rulePack.labCatalog.map(c => [String(c.code || "").toUpperCase(), c]));
+  const list = targetPatient ? [targetPatient] : (db.patients || []);
+  let changed = false;
+  list.forEach(p => {
+    (p?.lab_results || []).forEach(r => {
       const codeUp = String(r.code || "").trim().toUpperCase();
-      if (!codeUp || existingCodes.has(codeUp)) return;
+      if (!codeUp) return;
+      const normGroup = normalizeLabGroupName(r.group || "CLS khác", codeUp, r.name);
+      if (byCode.has(codeUp)) {
+        const cur = byCode.get(codeUp);
+        if (cur && (!cur.group || cur.group === "Tùy chỉnh" || cur.group === "Khác" || cur.group === "CLS khác") && normGroup !== "CLS khác") {
+          cur.group = normGroup;
+          changed = true;
+        }
+        return;
+      }
       const num = parseFloat(String(r.value || "").replace(",", "."));
       const isNum = r.unit !== "mô tả" && !isNaN(num);
       const extra = (typeof EXTRA_LAB_RANGES !== "undefined" && isNum) ? EXTRA_LAB_RANGES[codeUp] : null;
@@ -313,7 +325,7 @@ let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || createSeedDa
         code: codeUp,
         name: r.name || codeUp,
         unit: r.unit || "",
-        group: normalizeLabGroupName(r.group || "Tùy chỉnh", codeUp, r.name),
+        group: normGroup,
         isNumeric: isNum
       };
       if (r.low !== undefined && r.low !== null && r.low !== "") entry.low = Number(r.low);
@@ -322,10 +334,13 @@ let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || createSeedDa
       else if (extra) entry.high = extra[1];
       if (r.ref) entry.ref = r.ref;
       rulePack.labCatalog.push(entry);
-      existingCodes.add(codeUp);
+      byCode.set(codeUp, entry);
+      changed = true;
     });
   });
-})();
+  return changed;
+}
+syncPatientLabsIntoCatalog();
 
 const CLS_CHART_PREF_KEY = "khamls_cls_chart_codes_v1";
 const OVERVIEW_LAB_PREF_KEY = "khamls_overview_lab_codes_v1";

@@ -694,6 +694,8 @@ async function syncSharedMeta(wardId, idToken) {
           localStorage.setItem(META_LOCAL_KEY, JSON.stringify(parsed));
           if (typeof rulePack !== "undefined" && rulePack) {
             Object.assign(rulePack, parsed);
+            if (typeof ensureAllLabsInCatalog === "function") ensureAllLabsInCatalog();
+            if (typeof syncPatientLabsIntoCatalog === "function") syncPatientLabsIntoCatalog();
             localStorage.setItem(rulesKey, JSON.stringify(rulePack));
           } else {
             localStorage.setItem(rulesKey, JSON.stringify(parsed));
@@ -867,6 +869,8 @@ async function syncAllNow(options = {}) {
 
     // 5. Kho meta: Admin đẩy lên Cloud; User thường chỉ dùng localStorage của riêng mình
     await syncSharedMeta(wardId, idToken);
+    if (typeof ensureAllLabsInCatalog === "function") ensureAllLabsInCatalog();
+    if (typeof syncPatientLabsIntoCatalog === "function") syncPatientLabsIntoCatalog();
 
     window.rtLastStreamStatus = "polling";
 

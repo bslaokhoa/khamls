@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Khám Lâm Sàng Bs Phước — Version 10.5</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=30.8" />
+  <link rel="stylesheet" href="style.css?v=30.9" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -368,12 +368,8 @@
           <div class="card">
             <div class="card-title" style="flex-wrap:wrap; gap:6px;">
               <span>Bảng diễn tiến CLS theo chỉ số</span>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="btn-sm" id="btnToggleLabPool" onclick="toggleLabMultiSelectPool()">⚙ Chọn chỉ số ▾</button>
-                <button type="button" class="btn-sm" onclick="openClsChartPickerModal()">📋 Danh mục</button>
-              </div>
+              <button type="button" class="btn-sm" onclick="openClsChartPickerModal()">📋 Danh mục</button>
             </div>
-            <div id="labMultiSelectPool" style="display:none; flex-wrap:wrap; gap:6px; margin-top:8px; padding:8px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;"></div>
             <div id="labInlineMatrixTableContainer" style="margin-top:8px;"></div>
           </div>
 
@@ -748,12 +744,12 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="data.js?v=30.8"></script>
-  <script src="core.js?v=30.8"></script>
-  <script src="medical-record.js?v=30.8"></script>
-  <script src="round-tools.js?v=30.8"></script>
-  <script src="rx-auditor.js?v=30.8"></script>
-  <script src="sync-init.js?v=30.8"></script>
+  <script src="data.js?v=30.9"></script>
+  <script src="core.js?v=30.9"></script>
+  <script src="medical-record.js?v=30.9"></script>
+  <script src="round-tools.js?v=30.9"></script>
+  <script src="rx-auditor.js?v=30.9"></script>
+  <script src="sync-init.js?v=30.9"></script>
   <script>
     function applyWardPaneCollapsedState(collapsed) {
       var val = collapsed ? "1" : "0";
