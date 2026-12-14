@@ -144,12 +144,9 @@
       display: flex;
       align-items: center;
     }
-    .clearable-field-wrap > input,
-    .clearable-field-wrap > textarea {
+    .clearable-field-wrap:focus-within > input,
+    .clearable-field-wrap:focus-within > textarea {
       padding-right: 34px !important;
-    }
-    .clearable-field-wrap.has-inline-save > input {
-      padding-right: 84px !important;
     }
     .field-inline-controls {
       position: absolute;
@@ -177,10 +174,13 @@
       font-size: 12px !important;
       font-weight: 700 !important;
       line-height: 1;
-      display: inline-flex;
+      display: none;
       align-items: center;
       justify-content: center;
       cursor: pointer;
+    }
+    .clearable-field-wrap:focus-within .field-clear-btn {
+      display: inline-flex;
     }
     .field-clear-btn:hover {
       background: #fee2e2 !important;

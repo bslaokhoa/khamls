@@ -121,7 +121,7 @@
 
           <div class="card">
             <div class="card-title">
-              <span>Sinh hiệu &amp; Cân bằng dịch <span class="muted" style="font-weight:400;">(Nhấn giữ từng ô để xem biểu đồ)</span></span>
+              <span>Sinh hiệu &amp; Cân bằng dịch</span>
               <button class="btn-sm btn-primary" onclick="openVitalsModal()">+ Cập nhật</button>
             </div>
             <div id="overviewVitalsGrid" class="vitals-grid"></div>
@@ -175,7 +175,7 @@
                 <span>1. Lý do vào viện &amp; Bệnh sử</span>
               </div>
 
-              <label>Lý do vào viện (chạm để chọn gợi ý hoặc nhập tự do và ấn <b>Enter</b> để lưu)</label>
+              <label>Lý do vào viện</label>
               <div class="ac-wrap" style="margin-bottom:10px;">
                 <input type="text" id="txtCustomChiefComplaint" data-sug-ctx="cc" placeholder="Chạm để chọn gợi ý hoặc gõ trực tiếp lý do vào viện..."
                   onfocus="openFocusAc('txtCustomChiefComplaint', 'cc')"
@@ -259,7 +259,7 @@
             <!-- 3. Sinh hoạt -->
             <div class="card" data-mr-sec="functional">
               <div class="card-title">
-                <span>3. Sinh hoạt (Chạm ô nhập để chọn gợi ý nhanh)</span>
+                <span>3. Sinh hoạt</span>
               </div>
               <div id="functionalItemsContainer"></div>
             </div>
@@ -334,7 +334,7 @@
                 <span>6. Chẩn đoán lúc nhập viện <span class="muted" style="font-weight:400;">(Ấn giữ &amp; kéo để đổi thứ tự)</span></span>
               </div>
 
-              <label>Nhập chẩn đoán (chạm để chọn gợi ý hoặc nhập tự do — ấn <b>Enter</b> để lưu vào Kho &amp; bệnh án):</label>
+              <label>Nhập chẩn đoán:</label>
               <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
                 <div class="ac-wrap" style="flex:1;">
                   <input type="text" id="intakeSingleDxInput" data-sug-ctx="dx_intake" placeholder="Chạm để chọn chẩn đoán gợi ý (VD: CKD, Suy tim cấp, ĐTĐ típ 2)..."
@@ -387,7 +387,7 @@
                 placeholder="Tìm nhanh tên xét nghiệm, nhóm (sinh hóa, huyết học, khí máu...), trị số hoặc 'bất thường'..."
                 oninput="uiState.labSearchQuery = this.value; renderLabsByDateList(getCurrentPatient(), document.getElementById('labDateFilterSelect')?.value || 'all');" />
             </div>
-            <div class="muted" style="margin-bottom:8px;">Chạm hoặc nhấn giữ vào từng chỉ số để xem biểu đồ diễn tiến. Chạm 2 lần (double tap/click) để sửa hoặc xóa.</div>
+            <div class="muted" style="margin-bottom:8px;">Chạm vào từng chỉ số để xem biểu đồ diễn tiến. Chạm 2 lần để sửa hoặc xóa.</div>
             <div id="labsByDateContainer"></div>
           </div>
         </section>
@@ -398,7 +398,7 @@
         <section id="sec-orders" class="detail-section" style="display:none;">
           <div class="card">
             <div class="card-title">
-              <span>Đơn thuốc <span class="muted" style="font-weight:400;">(Ấn giữ thuốc để Sửa / Ngừng)</span></span>
+              <span>Đơn thuốc</span>
               <div style="display:flex; gap:6px; flex-wrap:wrap;">
                 <button type="button" class="btn-sm" onclick="openImportRxJsonModal()">⬆ Nạp JSON đơn</button>
                 <button type="button" class="btn-sm btn-primary" onclick="openPrescriptionAuditModal()">🩺 Duyệt đơn</button>
@@ -412,7 +412,7 @@
                 <div>
                   <label>1. Tên thuốc</label>
                   <div class="ac-wrap">
-                    <input type="text" id="rxDrugName" data-sug-ctx="rx_drug" enterkeyhint="next"
+                    <input type="text" id="rxDrugName" data-sug-ctx="rx_drug" enterkeyhint="done"
                       placeholder="Chạm để chọn hoặc nhập tên thuốc..."
                       onfocus="openFocusAc('rxDrugName', 'rx_drug')"
                       oninput="openFocusAc('rxDrugName', 'rx_drug')"
@@ -422,7 +422,7 @@
                 <div>
                   <label>2. Cách dùng (PO, IV...)</label>
                   <div class="ac-wrap">
-                    <input type="text" id="rxRoute" data-sug-ctx="rx_route" enterkeyhint="next" value="PO"
+                    <input type="text" id="rxRoute" data-sug-ctx="rx_route" enterkeyhint="done" value="PO"
                       placeholder="PO, IV, TTM, SC, IM, KD..."
                       onfocus="openFocusAc('rxRoute', 'rx_route')"
                       oninput="openFocusAc('rxRoute', 'rx_route')"
@@ -430,7 +430,7 @@
                   </div>
                 </div>
                 <div>
-                  <label>3. Liều dùng (Enter để lưu)</label>
+                  <label>3. Liều dùng</label>
                   <div class="ac-wrap">
                     <input type="text" id="rxDoseInput" data-sug-ctx="rx_dose" enterkeyhint="done"
                       placeholder="VD: 1 viên x 2 lần/ngày..."
@@ -470,11 +470,20 @@
              SECTION 6: WARD ROUND
              =============================================================== -->
         <section id="sec-round" class="detail-section" style="display:none;">
-          <div class="card" id="roundEntryFormCard">
+          <div class="card" id="roundListCard">
+            <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>Danh sách phiếu đi buồng</span>
+              <button type="button" class="btn-sm btn-primary" onclick="openNewRoundForm()">+ Tạo mới</button>
+            </div>
+            <div id="roundHistoryList"></div>
+          </div>
+
+          <div class="card" id="roundEntryFormCard" style="display:none;">
             <div class="card-title" style="flex-wrap:wrap; gap:8px;">
               <span>Đi buồng &amp; Theo dõi diễn tiến</span>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span class="badge badge-primary" id="roundDateLabel"></span>
+                <button type="button" class="btn-xs" onclick="closeRoundEntryForm()">← Quay lại</button>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:8px 10px; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;">
@@ -494,7 +503,7 @@
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; flex-wrap:wrap;">
-              <h4 style="margin:0;">A. Đánh giá các vấn đề của bệnh nhân <span class="muted" style="font-weight:400;">(Ấn giữ để sửa/xóa)</span></h4>
+              <h4 style="margin:0;">A. Đánh giá các vấn đề của bệnh nhân</h4>
             </div>
             <div id="roundProblemsContainer"></div>
             <div style="margin-top:8px;">
@@ -506,7 +515,7 @@
 
             <div class="round-sym-subbox" style="margin-bottom:10px;">
               <div class="prob-top" style="margin-bottom:6px;">
-                <strong style="font-size:13.5px; color:#0b2545;">Diễn tiến triệu chứng <span class="muted" style="font-weight:400;">(Ấn giữ triệu chứng để sửa/xóa • Enter hoặc Thêm để thêm)</span></strong>
+                <strong style="font-size:13.5px; color:#0b2545;">Diễn tiến triệu chứng</strong>
               </div>
               <div id="rndAdmissionSymptomsList" class="round-sym-chip-list"></div>
               <div id="rndNewSymptomsList" class="round-sym-chip-list" style="margin-bottom:8px;"></div>
@@ -571,12 +580,12 @@
             </div>
 
             <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
-              <strong style="font-size:13.5px; display:block; margin-bottom:8px;">Khám thực thể từng cơ quan hôm nay (chạm ô để chọn gợi ý nhanh)</strong>
+              <strong style="font-size:13.5px; display:block; margin-bottom:8px;">Khám thực thể từng cơ quan hôm nay</strong>
               <div id="roundOrganExamContainer"></div>
             </div>
 
             <div class="divider"></div>
-            <h4 style="margin:0 0 6px;">C. Chẩn đoán hiện tại <span class="muted" style="font-weight:400;">(Chạm ô nhập để hiện gợi ý &amp; trường thông số chi tiết)</span></h4>
+            <h4 style="margin:0 0 6px;">C. Chẩn đoán hiện tại</h4>
             <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
               <div class="ac-wrap" style="flex:1;">
                 <input type="text" id="roundSingleDxInput" data-sug-ctx="dx_round" placeholder="Chạm để chọn chẩn đoán gợi ý hoặc nhập trực tiếp..."
@@ -590,23 +599,13 @@
             <div id="roundDiagnosesContainer"></div>
 
             <div class="divider"></div>
-            <h4 style="margin:0 0 6px;">D. Kết quả CLS mới trả về &amp; Đề nghị CLS tiếp theo</h4>
-            <div class="grid-2">
-              <div>
-                <label>Nhập kết quả CLS mới trả về (dùng công cụ chuẩn như tab Cận lâm sàng)</label>
-                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                  <button type="button" class="btn-primary" style="flex:1;" onclick="openAddLabEntryModal()">+ Thêm kết quả CLS</button>
-                  <button type="button" class="btn-sm" onclick="openAddCustomLabCatalogModal()">+ Loại XN mới</button>
-                </div>
-                <div id="roundTodayLabsPreview" style="margin-top:8px;"></div>
-              </div>
-              <div>
-                <label>Đề nghị CLS tiếp theo (chạm ô để chọn gợi ý CLS)</label>
-                <div class="ac-wrap">
-                  <input type="text" id="rndNextLabsCustom" data-sug-ctx="rnd_next_labs" placeholder="Chạm để chọn đề nghị CLS hoặc nhập tự do..."
-                    onfocus="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
-                    oninput="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')" />
-                </div>
+            <h4 style="margin:0 0 6px;">D. Đề nghị CLS tiếp theo</h4>
+            <div>
+              <label>Đề nghị CLS tiếp theo</label>
+              <div class="ac-wrap">
+                <input type="text" id="rndNextLabsCustom" data-sug-ctx="rnd_next_labs" placeholder="Nhập hoặc chọn đề nghị CLS..."
+                  onfocus="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
+                  oninput="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')" />
               </div>
             </div>
 
@@ -623,10 +622,6 @@
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-title">Lịch sử đi buồng</div>
-            <div id="roundHistoryList"></div>
-          </div>
         </section>
 
         <!-- ===============================================================

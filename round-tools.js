@@ -833,7 +833,7 @@ function openToolEditorModal(existingTool) {
     ` : `
       <div style="margin-top:12px;">
         <div class="prob-top" style="margin-bottom:6px;">
-          <label style="margin:0;">Danh sách tiêu chí / câu hỏi (chỉnh sửa trực tiếp hoặc thêm dòng)</label>
+          <label style="margin:0;">Danh sách tiêu chí / câu hỏi</label>
           <button type="button" class="btn-xs btn-primary" onclick="addToolEditorCriterionRow()">+ Thêm dòng</button>
         </div>
         <div id="tiCriteriaRows">
@@ -3749,6 +3749,11 @@ function renderRoundSection(pt) {
     ? uiState.editingRoundIdx
     : null;
   if (editingIdx === null) uiState.editingRoundIdx = null;
+  const isFormOpen = Boolean(uiState.roundFormOpen || editingIdx !== null);
+  const roundListCard = document.getElementById("roundListCard");
+  const roundEntryFormCard = document.getElementById("roundEntryFormCard");
+  if (roundListCard) roundListCard.style.display = isFormOpen ? "none" : "block";
+  if (roundEntryFormCard) roundEntryFormCard.style.display = isFormOpen ? "block" : "none";
   const editBanner = document.getElementById("roundEditingBanner");
   const editBannerTime = document.getElementById("roundEditingBannerTime");
   const btnSaveMain = document.getElementById("btnSaveWardRoundMain");
@@ -3765,9 +3770,10 @@ function renderRoundSection(pt) {
     const tPart = (parts[1] || getLocalTimeStr()).slice(0, 5);
     if (roundDateInp) roundDateInp.value = dPart;
     if (roundTimeInp) roundTimeInp.value = tPart;
-    document.getElementById("roundDateLabel").textContent = `Đang sửa phiếu: ${dPart} ${tPart}`;
+    const dispD = typeof formatDateDDMM === "function" ? formatDateDDMM(dPart, true) : dPart;
+    document.getElementById("roundDateLabel").textContent = `Đang sửa phiếu: ${dispD} ${tPart}`;
     if (editBanner) editBanner.style.display = "flex";
-    if (editBannerTime) editBannerTime.textContent = `${dPart} ${tPart}`;
+    if (editBannerTime) editBannerTime.textContent = `${dispD} ${tPart}`;
     if (btnSaveMain) btnSaveMain.textContent = "Cập nhật phiếu đi buồng đang sửa";
     if (btnDelBottom) btnDelBottom.style.display = "inline-flex";
     if (btnCancelBottom) btnCancelBottom.style.display = "inline-flex";
@@ -3809,7 +3815,7 @@ function renderRoundSection(pt) {
         <div class="round-list-compact-row round-hist-press-item ${isExpanded ? "is-expanded" : ""}" data-round-idx="${rIdx}" onclick="toggleRoundHistoryExpand(${rIdx})" ondblclick="event.stopPropagation(); loadRoundIntoEntryForm(${rIdx})" style="${isBeingEdited ? "outline:2px solid #d97706; background:#fffbeb;" : ""}" title="Chạm để xem chi tiết • Double click hoặc ấn giữ để đưa phiếu lên form sửa">
           <div class="prob-top">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <strong>Phiếu đi buồng: ${r.timestamp}</strong>
+              <strong>Phiếu đi buồng: ${typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(r.timestamp) : r.timestamp}</strong>
               ${isBeingEdited ? '<span class="badge badge-warn">Đang sửa</span>' : ''}
             </div>
             <div style="display:flex; align-items:center; gap:6px;" onclick="event.stopPropagation();">
@@ -3840,6 +3846,27 @@ function renderRoundSection(pt) {
       });
     });
   }
+}
+
+function openNewRoundForm() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  uiState.editingRoundIdx = null;
+  uiState.roundFormOpen = true;
+  const dEl = document.getElementById("roundEntryDateInput");
+  const tEl = document.getElementById("roundEntryTimeInput");
+  if (dEl) delete dEl.dataset.userEdited;
+  if (tEl) delete tEl.dataset.userEdited;
+  renderRoundSection(pt);
+  if (typeof enhanceAllInputsWithClearAndSuggest === "function") enhanceAllInputsWithClearAndSuggest();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function closeRoundEntryForm() {
+  const pt = getCurrentPatient();
+  uiState.editingRoundIdx = null;
+  uiState.roundFormOpen = false;
+  if (pt) renderRoundSection(pt);
 }
 
 function saveRoundSymptomInlineDetail(type, idx, rawDetail, notify = false) {
@@ -4079,6 +4106,8 @@ function saveWardRound() {
     rs.organDetails = { ...(latestR.organNotesSnapshot || nextOrganNotes) };
 
     if (document.getElementById("rndNextLabsCustom")) document.getElementById("rndNextLabsCustom").value = "";
+    uiState.roundFormOpen = false;
+    uiState.editingRoundIdx = null;
     saveDb(pt.id);
     renderWardList();
     renderRoundSection(pt);
@@ -6004,7 +6033,7 @@ function saveVitalsEntry(editIdx = null) {
 function deleteVitalsEntry(editIdx) {
   const pt = getCurrentPatient();
   if (!pt || !pt.vitals_history || !pt.vitals_history[editIdx]) return;
-  askConfirm("Xóa mốc sinh hiệu", `Xóa dữ liệu sinh hiệu lúc ${pt.vitals_history[editIdx].timestamp || "-"}?`, () => {
+  askConfirm("Xóa mốc sinh hiệu", `Xóa dữ liệu sinh hiệu lúc ${typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(pt.vitals_history[editIdx].timestamp) : (pt.vitals_history[editIdx].timestamp || "-")}?`, () => {
     pushUndoSnapshot();
     pt.vitals_history.splice(editIdx, 1);
     saveDb(pt.id);
@@ -6213,7 +6242,7 @@ function deleteAllPatientsWithConfirm() {
   }
   askConfirm(
     "Xóa toàn bộ hồ sơ bệnh nhân",
-    `Cảnh báo: Thao tác này sẽ xóa toàn bộ ${db.patients.length} hồ sơ bệnh nhân hiện có (có thể bấm ↶ Undo để khôi phục ngay sau đó). Tiếp tục?`,
+    `Cảnh báo: Thao tác này sẽ xóa toàn bộ ${db.patients.length} hồ sơ bệnh nhân hiện có. Tiếp tục?`,
     () => {
       pushUndoSnapshot();
       (db.patients || []).forEach(p => {

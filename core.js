@@ -490,11 +490,20 @@ function getLocalDateTimeStr(d = new Date()) {
   return `${getLocalDateStr(d)} ${getLocalTimeStr(d)}`;
 }
 
-function formatDateDDMM(isoDateStr, includeYear = false) {
+function formatDateDDMM(isoDateStr, includeYear = true) {
   const s = String(isoDateStr || "").trim();
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return s || "-";
   return includeYear ? `${m[3]}/${m[2]}/${m[1]}` : `${m[3]}/${m[2]}`;
+}
+
+function formatDateTimeDDMMYYYY(tsStr) {
+  const s = String(tsStr || "").trim();
+  if (!s) return "-";
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{2}:\d{2}(?::\d{2})?))?/);
+  if (!m) return s;
+  const d = `${m[3]}/${m[2]}/${m[1]}`;
+  return m[4] ? `${d} ${m[4]}` : d;
 }
 
 function loadClsChartCodes() {
@@ -951,7 +960,7 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
     const isTextarea = el.tagName.toLowerCase() === "textarea";
     const inIntakeSec = !!el.closest("#sec-intake");
     const inRoundSec = !!el.closest("#sec-round");
-    const showInlineSaveBtn = !!sugCtx;
+    const showInlineSaveBtn = false;
 
     if (isTextarea && el.dataset.doubleSpaceNewlineBound !== "1") {
       el.dataset.doubleSpaceNewlineBound = "1";
@@ -1078,6 +1087,7 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
             commitIntakeOrganQuickEntry(el.id.replace("organQuick_", ""));
           } else if (el.id && el.id.startsWith("organNote_")) {
             saveSingleIntakeOrganNote(el.id.replace("organNote_", ""));
+            hideMobileKeyboard(el);
           } else if (el.id && el.id.startsWith("func")) {
             const inferredCtx = sugCtx || ({
               funcAppetiteInput: "func_appetite",
@@ -1108,9 +1118,9 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
       });
     }
 
-    if (!inIntakeSec && !inRoundSec && el.dataset.enterBlurBound !== "1") {
-      const blurIds = new Set(["searchInput", "labSearchInput", "toolSearchInput", "repoSearchInput", "rxDrugName", "rxRoute", "rxDoseInput"]);
-      if (blurIds.has(el.id)) {
+    if (!inIntakeSec && !inRoundSec && !isTextarea && el.dataset.enterBlurBound !== "1") {
+      const hasInlineKeydown = el.hasAttribute("onkeydown");
+      if (!hasInlineKeydown) {
         el.dataset.enterBlurBound = "1";
         el.addEventListener("keydown", (ev) => {
           if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
@@ -1503,7 +1513,7 @@ function openFocusAc(inputId, contextType) {
 
   menu.innerHTML = `
     <div class="ac-header">
-      <span>Gợi ý nhanh (kéo để xem thêm, chạm chọn)</span>
+      <span>Gợi ý nhanh</span>
       <span style="cursor:pointer; padding:0 4px;" onpointerdown="event.preventDefault(); closeAllFocusAc();">✕</span>
     </div>
     <div class="ac-scroll-list">
@@ -2268,8 +2278,8 @@ function openVitalTrendModal(vitalKey) {
     const ext = info.extract(v);
     const parts = (v.timestamp || "").split(" ");
     return {
-      fullTime: v.timestamp || "-",
-      shortDate: parts[0] ? parts[0].slice(5) : "-",
+      fullTime: formatDateTimeDDMMYYYY(v.timestamp),
+      shortDate: parts[0] ? formatDateDDMM(parts[0], true) : "-",
       time: parts[1] || "",
       val: ext.val,
       rawVal: ext.rawVal
@@ -2453,7 +2463,7 @@ function autoSaveCurrentActiveSection() {
       if (hasIntakeInputs) {
         saveAllIntakeExamSilently(null, "");
       }
-    } else if (uiState.activeSection === "round" && typeof saveRoundInlineFieldOnEnter === "function") {
+    } else if (uiState.activeSection === "round" && (uiState.roundFormOpen || typeof uiState.editingRoundIdx === "number") && typeof saveRoundInlineFieldOnEnter === "function") {
       saveRoundInlineFieldOnEnter(null, "", true);
     }
   } catch (e) {
@@ -2468,6 +2478,7 @@ function selectPatient(id) {
   }
   uiState.selectedPatientId = id;
   uiState.editingRoundIdx = null;
+  uiState.roundFormOpen = false;
   uiState.medicalRecordEditSection = null;
   document.getElementById("appShell").classList.add("detail-open");
   renderWardList();
@@ -2482,6 +2493,10 @@ function switchDetailSection(sec) {
   closeAllFocusAc();
   if (sec !== uiState.activeSection) {
     autoSaveCurrentActiveSection();
+    if (sec === "round") {
+      uiState.roundFormOpen = false;
+      uiState.editingRoundIdx = null;
+    }
   }
   uiState.activeSection = sec;
   document.querySelectorAll(".desktop-subnav button, .mobile-bottom-nav button").forEach(b => {

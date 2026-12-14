@@ -99,7 +99,7 @@ function renderOverviewSection(pt) {
       { key: "io", label: "Dịch Vào/Ra", val: `${v.fluidIn || 0}/${v.fluidOut || 0}`, unit: `(${netIo >= 0 ? "+" : ""}${netIo}ml)`, abn: false }
     ];
     vGrid.innerHTML = `
-      <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${v.timestamp || "-"}</b> <span style="opacity:0.8;">(Chạm để xem biểu đồ • Ấn giữ để sửa)</span></div>
+      <div class="muted" style="grid-column:1/-1; font-size:12px;">Ghi nhận lúc: <b>${typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(v.timestamp) : (v.timestamp || "-")}</b></div>
       ${items.map(it => `
         <div class="vital-box ${it.abn ? "abnormal" : ""}" data-vital-key="${it.key}" style="cursor:pointer; user-select:none;" title="Chạm để xem biểu đồ • Ấn giữ để sửa sinh hiệu">
           <div class="vital-label"><span>${it.label}</span><span style="font-size:10px; opacity:0.7;">📊</span></div>
@@ -269,7 +269,7 @@ function renderOverviewSection(pt) {
           <div>
             <strong>${a.toolName}</strong> <span class="badge badge-danger">Bất thường</span>
             <div style="margin-top:3px;">${a.summary}</div>
-            <div class="muted" style="font-size:11.5px; margin-top:2px;">Thời điểm: ${a.timestamp}</div>
+            <div class="muted" style="font-size:11.5px; margin-top:2px;">Thời điểm: ${typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(a.timestamp) : a.timestamp}</div>
           </div>
           <button class="btn-xs" onclick="detachAssessmentFromOverview('${a.id}')">Gỡ</button>
         </div>
@@ -543,7 +543,7 @@ function saveFunctionalBaseline() {
 function buildCoherentMedicalRecordText(pt) {
   const lines = [];
   lines.push(`BỆNH ÁN LÚC NHẬP VIỆN — ${pt.display_name} (${pt.age} tuổi, ${pt.sex})`);
-  lines.push(`Mã HS: ${pt.code || pt.id} | Buồng/Giường: ${pt.room_bed || "-"} | Ngày vào viện: ${pt.admission_date || "-"}`);
+  lines.push(`Mã HS: ${pt.code || pt.id} | Buồng/Giường: ${pt.room_bed || "-"} | Ngày vào viện: ${typeof formatDateDDMM === "function" ? formatDateDDMM(pt.admission_date, true) : (pt.admission_date || "-")}`);
   const ccLabels = (rulePack.chiefComplaints || []).filter(c => (pt.chief_complaints || []).includes(c.code)).map(c => c.label);
   if (pt.custom_chief_complaint) ccLabels.push(pt.custom_chief_complaint);
   lines.push(`I. LÝ DO VÀO VIỆN: ${ccLabels.join("; ") || "Chưa ghi nhận"}`);
@@ -611,7 +611,7 @@ function renderMedicalRecordViewMode(pt) {
       <div class="mr-view-header">
         <div style="flex:1; min-width:0;">
           <div style="font-size:16px; font-weight:800; color:#0b2545;">BỆNH ÁN LÚC NHẬP VIỆN — ${escapeHtml(pt.display_name)} (${pt.age}T • ${pt.sex})</div>
-          <div class="muted">Mã HS: <b>${escapeHtml(pt.code || pt.id)}</b> • Buồng/Giường: <b>${escapeHtml(pt.room_bed || "-")}</b> • Ngày vào viện: <b>${escapeHtml(pt.admission_date || "-")}</b></div>
+          <div class="muted">Mã HS: <b>${escapeHtml(pt.code || pt.id)}</b> • Buồng/Giường: <b>${escapeHtml(pt.room_bed || "-")}</b> • Ngày vào viện: <b>${escapeHtml(typeof formatDateDDMM === "function" ? formatDateDDMM(pt.admission_date, true) : (pt.admission_date || "-"))}</b></div>
         </div>
         <button type="button" class="btn-xs" onclick="openEditPatientInfoModal()" title="Sửa thông tin bệnh nhân">Sửa TT</button>
       </div>
@@ -1360,7 +1360,7 @@ function openLabActionSheet(labId) {
       <div style="margin-top:4px; font-size:15px;">
         Kết quả: <strong>${escapeHtml(item.value)}</strong> ${item.unit && item.unit !== "mô tả" ? escapeHtml(item.unit) : ""}
       </div>
-      <div class="muted" style="margin-top:3px;">Ngày: ${escapeHtml(item.date || "-")}${item.time ? ` • ${escapeHtml(item.time)}` : ""}</div>
+      <div class="muted" style="margin-top:3px;">Ngày: ${escapeHtml(typeof formatDateDDMM === "function" ? formatDateDDMM(item.date, true) : (item.date || "-"))}${item.time ? ` • ${escapeHtml(item.time)}` : ""}</div>
     </div>
     <div style="display:flex; flex-direction:column; gap:8px;">
       <button type="button" class="btn-primary" style="width:100%;" onclick="closeModal(); openEditLabModal('${labId}');">Sửa kết quả CLS</button>
@@ -1425,7 +1425,7 @@ function openAddLabEntryModal() {
         <div id="labTimeWrapper" style="display:none;">
           <input type="time" id="labEntryTime" />
         </div>
-        <div id="labTimeHint" class="muted" style="padding-top:8px;">Mặc định lưu theo ngày (tích ô trên nếu cần ghi giờ).</div>
+        <div id="labTimeHint" class="muted" style="padding-top:8px;">Mặc định lưu theo ngày.</div>
       </div>
     </div>
     <div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -1673,7 +1673,7 @@ function previewImportLabsJson() {
           <input type="checkbox" class="import-lab-chk" data-idx="${idx}" ${it.isDup ? "" : "checked"} onchange="updateImportLabsCount()" style="width:auto; min-height:auto;" />
           <span style="flex:1;"><b>${escapeHtml(it.name)}</b> (${escapeHtml(it.code)})</span>
           <span><b>${escapeHtml(it.value)}</b> ${escapeHtml(it.unit)}</span>
-          <span class="muted" style="font-size:12px;">${escapeHtml(it.date)} ${escapeHtml(it.time)}${it.isDup ? " • trùng" : ""}</span>
+          <span class="muted" style="font-size:12px;">${escapeHtml(typeof formatDateDDMM === "function" ? formatDateDDMM(it.date, true) : it.date)} ${escapeHtml(it.time)}${it.isDup ? " • trùng" : ""}</span>
         </label>
       `).join("")}
     </div>
@@ -1802,7 +1802,7 @@ function deleteLabEntry(labId) {
   const pt = getCurrentPatient();
   const item = (pt.lab_results || []).find(r => r.id === labId);
   if (!item) return;
-  askConfirm("Xóa kết quả CLS", `Xóa kết quả "${item.name}: ${item.value} ${item.unit}" (${item.date})?`, () => {
+  askConfirm("Xóa kết quả CLS", `Xóa kết quả "${item.name}: ${item.value} ${item.unit}" (${typeof formatDateDDMM === "function" ? formatDateDDMM(item.date, true) : item.date})?`, () => {
     pushUndoSnapshot();
     pt.lab_results = (pt.lab_results || []).filter(r => r.id !== labId);
     saveDb(pt.id);
@@ -1940,20 +1940,13 @@ function handleOrderInputKeydown(e, field) {
   const drugVal = (document.getElementById("rxDrugName")?.value || "").trim();
   const doseVal = (document.getElementById("rxDoseInput")?.value || "").trim();
 
-  if (field === "dose" || (drugVal && doseVal)) {
+  if (drugVal && doseVal) {
     addMedicationOrder();
     return;
   }
 
-  if (field === "drug") {
-    const routeEl = document.getElementById("rxRoute");
-    if (routeEl) {
-      routeEl.focus();
-      routeEl.select();
-    }
-  } else if (field === "route") {
-    const doseEl = document.getElementById("rxDoseInput");
-    if (doseEl) doseEl.focus();
+  if (typeof hideMobileKeyboard === "function") {
+    hideMobileKeyboard(e.target);
   }
 }
 
@@ -2207,7 +2200,7 @@ function openSavedPrescriptionsModal() {
           <div class="saved-rx-card">
             <div class="prob-top" style="margin-bottom:6px;">
               <div>
-                <strong>Ngày ${rx.date}</strong> <span class="muted">(${rx.time || ""})</span>
+                <strong>Ngày ${typeof formatDateDDMM === "function" ? formatDateDDMM(rx.date, true) : rx.date}</strong> <span class="muted">(${rx.time || ""})</span>
                 <span class="badge badge-ok">${rx.items.length} thuốc</span>
               </div>
               <div style="display:flex; gap:5px;">
@@ -2232,7 +2225,7 @@ function restoreSavedPrescription(idx) {
   const pt = getCurrentPatient();
   if (!pt || !pt.saved_prescriptions || !pt.saved_prescriptions[idx]) return;
   const rx = pt.saved_prescriptions[idx];
-  askConfirm("Nạp lại đơn thuốc đã lưu", `Nạp ${rx.items.length} thuốc từ đơn ngày ${rx.date} vào đơn hiện tại?`, () => {
+  askConfirm("Nạp lại đơn thuốc đã lưu", `Nạp ${rx.items.length} thuốc từ đơn ngày ${typeof formatDateDDMM === "function" ? formatDateDDMM(rx.date, true) : rx.date} vào đơn hiện tại?`, () => {
     pushUndoSnapshot();
     pt.orders = rx.items.map((it, i) => ({
       id: "ORD-" + Date.now() + "-" + i,
@@ -2252,7 +2245,7 @@ function deleteSavedPrescription(idx) {
   const pt = getCurrentPatient();
   if (!pt || !pt.saved_prescriptions || !pt.saved_prescriptions[idx]) return;
   const rx = pt.saved_prescriptions[idx];
-  askConfirm("Xóa đơn thuốc đã lưu", `Xóa bản lưu đơn thuốc ngày ${rx.date} (${rx.time || ""})?`, () => {
+  askConfirm("Xóa đơn thuốc đã lưu", `Xóa bản lưu đơn thuốc ngày ${typeof formatDateDDMM === "function" ? formatDateDDMM(rx.date, true) : rx.date} (${rx.time || ""})?`, () => {
     pushUndoSnapshot();
     pt.saved_prescriptions.splice(idx, 1);
     saveDb(pt.id);

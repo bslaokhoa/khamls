@@ -38,7 +38,7 @@ function getLatestLabValueByKeywords(pt, keywords) {
 function estimatePatientEgfrForAudit(pt) {
   const directEgfr = getLatestLabValueByKeywords(pt, ["egfr", "muc loc cau than", "gfr"]);
   if (directEgfr && directEgfr.num !== null) {
-    return { val: directEgfr.num, source: `CLS (${directEgfr.date || "mới nhất"})` };
+    return { val: directEgfr.num, source: `CLS (${directEgfr.date && typeof formatDateDDMM === "function" ? formatDateDDMM(directEgfr.date, true) : (directEgfr.date || "mới nhất")})` };
   }
   const creat = getLatestLabValueByKeywords(pt, ["creatinin", "creatinine", "cre"]);
   if (!creat || creat.num === null || !pt.age) return null;
@@ -54,7 +54,7 @@ function estimatePatientEgfrForAudit(pt) {
   if (isFemale) egfr *= 1.012;
   return {
     val: Math.round(egfr * 10) / 10,
-    source: `CKD-EPI 2021 từ Creatinin ${creat.raw} ${creat.unit} (${creat.date || "mới nhất"})`
+    source: `CKD-EPI 2021 từ Creatinin ${creat.raw} ${creat.unit} (${creat.date && typeof formatDateDDMM === "function" ? formatDateDDMM(creat.date, true) : (creat.date || "mới nhất")})`
   };
 }
 
@@ -357,7 +357,7 @@ function buildPrescriptionAuditPrompt(ctx) {
 
   const labParts = [];
   if (egfrInfo) labParts.push(`eGFR: ${egfrInfo.val} mL/phút/1.73m² (${egfrInfo.source})`);
-  if (kLab) labParts.push(`K+: ${kLab.raw} ${kLab.unit} (${kLab.date})`);
+  if (kLab) labParts.push(`K+: ${kLab.raw} ${kLab.unit} (${typeof formatDateDDMM === "function" ? formatDateDDMM(kLab.date, true) : kLab.date})`);
   if (astLab) labParts.push(`AST: ${astLab.raw} ${astLab.unit}`);
   if (altLab) labParts.push(`ALT: ${altLab.raw} ${altLab.unit}`);
   if (hba1cLab) labParts.push(`HbA1c: ${hba1cLab.raw} ${hba1cLab.unit}`);
@@ -414,7 +414,7 @@ function openPrescriptionAuditModal(savedIdx) {
 
   const selectedSaved = useSavedIdx !== null ? savedList[useSavedIdx] : null;
   const rxLabel = selectedSaved
-    ? `Đơn thuốc đã lưu ngày ${selectedSaved.date || "?"}${selectedSaved.time ? " (" + selectedSaved.time + ")" : ""}`
+    ? `Đơn thuốc đã lưu ngày ${selectedSaved.date && typeof formatDateDDMM === "function" ? formatDateDDMM(selectedSaved.date, true) : (selectedSaved.date || "?")}${selectedSaved.time ? " (" + selectedSaved.time + ")" : ""}`
     : "Đơn thuốc hiện tại";
   const targetOrders = selectedSaved ? (selectedSaved.items || []) : null;
 
@@ -436,7 +436,7 @@ function openPrescriptionAuditModal(savedIdx) {
         </option>
         ${savedList.map((rx, idx) => `
           <option value="${idx}" ${useSavedIdx === idx ? "selected" : ""}>
-            Đơn ngày ${escapeHtml(rx.date || "?")}${rx.time ? " (" + escapeHtml(rx.time) + ")" : ""} — ${(rx.items || []).length} thuốc
+            Đơn ngày ${escapeHtml(rx.date && typeof formatDateDDMM === "function" ? formatDateDDMM(rx.date, true) : (rx.date || "?"))}${rx.time ? " (" + escapeHtml(rx.time) + ")" : ""} — ${(rx.items || []).length} thuốc
           </option>
         `).join("")}
       </select>

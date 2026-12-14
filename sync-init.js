@@ -1568,6 +1568,7 @@ function loadRoundIntoEntryForm(idx) {
   const r = pt.rounds[idx];
   const rs = ensureRoundState(pt);
   uiState.editingRoundIdx = idx;
+  uiState.roundFormOpen = true;
   rs.admissionSymptoms = [...(r.admissionSymptomsSnapshot || r.symptomsSnapshot || [])];
   rs.newSymptoms = [...(r.newSymptomsSnapshot || [])];
   rs.functional = { ...(r.functionalSnapshot || rs.functional || {}) };
@@ -1579,12 +1580,13 @@ function loadRoundIntoEntryForm(idx) {
   renderRoundSection(pt);
   if (typeof enhanceAllInputsWithClearAndSuggest === "function") enhanceAllInputsWithClearAndSuggest();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  showToast(`Đang sửa phiếu đi buồng (${r.timestamp})`);
+  showToast(`Đang sửa phiếu đi buồng (${typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(r.timestamp) : r.timestamp})`);
 }
 
 function cancelEditingRoundMode() {
   const pt = typeof getCurrentPatient === "function" ? getCurrentPatient() : null;
   uiState.editingRoundIdx = null;
+  uiState.roundFormOpen = false;
   const dEl = document.getElementById("roundEntryDateInput");
   const tEl = document.getElementById("roundEntryTimeInput");
   if (dEl) delete dEl.dataset.userEdited;
@@ -1598,10 +1600,11 @@ function deleteCurrentlyEditingRound() {
   const idx = uiState.editingRoundIdx;
   if (!pt || typeof idx !== "number" || !pt.rounds || !pt.rounds[idx]) return;
   const r = pt.rounds[idx];
-  askConfirm("Xóa phiếu đi buồng", `Xóa vĩnh viễn phiếu đi buồng lúc ${r.timestamp}?`, () => {
+  askConfirm("Xóa phiếu đi buồng", `Xóa vĩnh viễn phiếu đi buồng lúc ${typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(r.timestamp) : r.timestamp}?`, () => {
     pushUndoSnapshot();
     pt.rounds.splice(idx, 1);
     uiState.editingRoundIdx = null;
+    uiState.roundFormOpen = false;
     saveDb(pt.id);
     renderRoundSection(pt);
     if (uiState.activeSection === "overview") renderOverviewSection(pt);
