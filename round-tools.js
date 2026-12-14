@@ -3762,6 +3762,8 @@ function renderRoundSection(pt) {
 
   const roundDateInp = document.getElementById("roundEntryDateInput");
   const roundTimeInp = document.getElementById("roundEntryTimeInput");
+  const roundTimeLbl = document.getElementById("roundEntryTimeLabel");
+  if (roundTimeLbl) roundTimeLbl.style.display = editingIdx !== null ? "inline" : "none";
 
   if (editingIdx !== null) {
     const er = pt.rounds[editingIdx];
@@ -3996,7 +3998,7 @@ function removeRoundDiagnosis(idx) {
   }, true);
 }
 
-function saveWardRound() {
+function saveWardRound(silent = false) {
   const pt = getCurrentPatient();
   if (!pt) return;
   const rs = ensureRoundState(pt);
@@ -4032,12 +4034,13 @@ function saveWardRound() {
 
   const isEditingExisting = (typeof uiState.editingRoundIdx === "number" && pt.rounds && pt.rounds[uiState.editingRoundIdx]);
   const targetRound = isEditingExisting ? pt.rounds[uiState.editingRoundIdx] : null;
+  const dispTs = typeof formatDateTimeDDMMYYYY === "function" ? formatDateTimeDDMMYYYY(ts) : ts;
   const confirmTitle = isEditingExisting ? "Cập nhật phiếu đi buồng" : "Lưu phiếu đi buồng";
   const confirmMsg = isEditingExisting
-    ? `Lưu chỉnh sửa cho phiếu đi buồng (${ts})?`
-    : `Lưu phiếu đi buồng (${ts}) và cập nhật diễn tiến lên Tổng quan?`;
+    ? `Lưu chỉnh sửa cho phiếu đi buồng (${dispTs})?`
+    : `Lưu phiếu đi buồng (${dispTs}) và cập nhật diễn tiến lên Tổng quan?`;
 
-  askConfirm(confirmTitle, confirmMsg, () => {
+  const commitSave = () => {
     pushUndoSnapshot();
 
     rs.functional = { appetiteText: appVal, stoolText: stlVal, urineText: uriVal, sleepText: slpVal };
@@ -4113,8 +4116,14 @@ function saveWardRound() {
     renderRoundSection(pt);
     enhanceAllInputsWithClearAndSuggest();
     if (uiState.activeSection === "overview") renderOverviewSection(pt);
-    showToast(isEditingExisting ? "Đã cập nhật phiếu đi buồng" : "Đã lưu phiếu đi buồng mới");
-  });
+    showToast(silent ? "Đã tự động lưu phiếu đi buồng" : (isEditingExisting ? "Đã cập nhật phiếu đi buồng" : "Đã lưu phiếu đi buồng mới"));
+  };
+
+  if (silent) {
+    commitSave();
+  } else {
+    askConfirm(confirmTitle, confirmMsg, commitSave);
+  }
 }/* ==========================================================================
    15. SECTION 7: KHO GỢI Ý (FULL CRUD FOR ALL SUGGESTION REPOSITORIES)
    ========================================================================== */

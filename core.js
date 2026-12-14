@@ -961,6 +961,9 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
     const inIntakeSec = !!el.closest("#sec-intake");
     const inRoundSec = !!el.closest("#sec-round");
     const showInlineSaveBtn = false;
+    if (!isTextarea && !el.hasAttribute("enterkeyhint")) {
+      el.setAttribute("enterkeyhint", "done");
+    }
 
     if (isTextarea && el.dataset.doubleSpaceNewlineBound !== "1") {
       el.dataset.doubleSpaceNewlineBound = "1";
@@ -1073,6 +1076,7 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
             return;
           }
           ev.preventDefault();
+          ev.stopPropagation();
           if (el.id && el.id.startsWith("histSchemaField_")) {
             confirmHistorySchemaEntry();
             return;
@@ -1109,6 +1113,7 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
         if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
           if (el.id === "rndAdmSymInput" || el.id === "rndAdmSymDetailInput" || el.id === "roundSingleDxInput") return;
           ev.preventDefault();
+          ev.stopPropagation();
           if (el.id && el.id.startsWith("roundDxField_")) {
             hideMobileKeyboard(el);
             return;
@@ -1125,6 +1130,7 @@ function enhanceAllInputsWithClearAndSuggest(root = document) {
         el.addEventListener("keydown", (ev) => {
           if ((ev.key === "Enter" || ev.keyCode === 13) && !ev.shiftKey) {
             ev.preventDefault();
+            ev.stopPropagation();
             hideMobileKeyboard(el);
           }
         });
@@ -1335,12 +1341,16 @@ function closeAllFocusAc() {
 
 function hideMobileKeyboard(el) {
   closeAllFocusAc();
-  if (el && typeof el.blur === "function") {
-    try { el.blur(); } catch (e) {}
-  }
-  if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") {
-    try { document.activeElement.blur(); } catch (e) {}
-  }
+  const blurActive = () => {
+    if (el && typeof el.blur === "function") {
+      try { el.blur(); } catch (e) {}
+    }
+    if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === "function") {
+      try { document.activeElement.blur(); } catch (e) {}
+    }
+  };
+  blurActive();
+  setTimeout(blurActive, 20);
 }
 
 document.addEventListener("pointerdown", (e) => {
@@ -2463,8 +2473,13 @@ function autoSaveCurrentActiveSection() {
       if (hasIntakeInputs) {
         saveAllIntakeExamSilently(null, "");
       }
-    } else if (uiState.activeSection === "round" && (uiState.roundFormOpen || typeof uiState.editingRoundIdx === "number") && typeof saveRoundInlineFieldOnEnter === "function") {
-      saveRoundInlineFieldOnEnter(null, "", true);
+    } else if (uiState.activeSection === "round" && (uiState.roundFormOpen || typeof uiState.editingRoundIdx === "number")) {
+      if (typeof saveRoundInlineFieldOnEnter === "function") {
+        saveRoundInlineFieldOnEnter(null, "", true);
+      }
+      if (typeof saveWardRound === "function") {
+        saveWardRound(true);
+      }
     }
   } catch (e) {
     console.warn("[autoSaveCurrentActiveSection]", e);

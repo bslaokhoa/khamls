@@ -1189,6 +1189,7 @@ function renderLabsSection(pt) {
       }).join("");
     }
   }
+  renderClsPendingUpdateBanner(pt);
   renderInlineLabMatrixTable(pt);
 
   const dates = Array.from(new Set((pt.lab_results || []).map(r => r.date).filter(Boolean))).sort().reverse();
@@ -1737,7 +1738,6 @@ function confirmImportLabsJson() {
     if (it.flag) labEntry.flag = it.flag;
     if (it.isAbnormal) labEntry.isAbnormal = true;
     pt.lab_results.unshift(labEntry);
-    if (uiState.selectedBatchLabCodes) uiState.selectedBatchLabCodes.add(it.code);
   });
 
   saveDb(pt.id, { syncSharedMeta: addedCatalog });
@@ -2550,6 +2550,64 @@ function toggleLabMultiSelectPool() {
   const isHidden = pool.style.display === "none" || getComputedStyle(pool).display === "none";
   pool.style.display = isHidden ? "flex" : "none";
   if (btn) btn.textContent = isHidden ? "⚙ Ẩn chọn chỉ số ▴" : "⚙ Chọn chỉ số ▾";
+}
+
+function renderClsPendingUpdateBanner(pt) {
+  const banner = document.getElementById("clsPendingUpdateBanner");
+  if (!banner || !pt) return;
+
+  const manualItems = (pt.lab_results || []).filter(r => /tự\s*cập\s*nhật/i.test(String(r.value || "")));
+
+  const rounds = Array.isArray(pt.rounds) ? pt.rounds : [];
+  const latestWithNext = rounds.find(r => Array.isArray(r.nextLabs) && r.nextLabs.length > 0);
+  let nextPending = [];
+  let roundDispDate = "";
+  if (latestWithNext) {
+    const roundDate = String(latestWithNext.timestamp || "").slice(0, 10);
+    roundDispDate = typeof formatDateDDMM === "function" ? formatDateDDMM(roundDate, true) : roundDate;
+    const recentLabs = (pt.lab_results || []).filter(l => !roundDate || String(l.date || "") >= roundDate);
+    nextPending = latestWithNext.nextLabs.filter(req => {
+      const tokens = String(req || "").toLowerCase().split(/[\s,;/()+]+/).filter(t => t.length >= 2);
+      if (!tokens.length) return true;
+      return !recentLabs.some(l => {
+        const hay = `${l.code || ""} ${l.name || ""}`.toLowerCase();
+        return tokens.some(tk => hay.includes(tk)) && !/tự\s*cập\s*nhật/i.test(String(l.value || ""));
+      });
+    });
+  }
+
+  if (!manualItems.length && !nextPending.length) {
+    banner.style.display = "none";
+    banner.innerHTML = "";
+    return;
+  }
+
+  const parts = [];
+  if (manualItems.length) {
+    const chips = manualItems.map(it => {
+      const d = it.date && typeof formatDateDDMM === "function" ? formatDateDDMM(it.date, true) : (it.date || "");
+      return `<button type="button" class="btn-xs btn-primary" style="margin:2px 4px 2px 0;" onclick="openEditLabModal('${escapeHtml(it.id)}')">${escapeHtml(it.name || it.code)}${d ? ` (${escapeHtml(d)})` : ""}</button>`;
+    }).join("");
+    parts.push(`
+      <div style="width:100%;">
+        <strong>⚠️ Có ${manualItems.length} CLS cần tự cập nhật kết quả:</strong>
+        <div style="display:flex; flex-wrap:wrap; margin-top:4px;">${chips}</div>
+      </div>
+    `);
+  }
+  if (nextPending.length) {
+    parts.push(`
+      <div style="width:100%; ${manualItems.length ? "margin-top:6px; padding-top:6px; border-top:1px dashed #f59e0b;" : ""}">
+        <strong>🔔 Đề nghị CLS cần cập nhật</strong>${roundDispDate ? ` <span class="muted">(ngày ${escapeHtml(roundDispDate)})</span>` : ""}:
+        <span>${nextPending.map(x => escapeHtml(x)).join(", ")}</span>
+      </div>
+    `);
+  }
+
+  banner.style.display = "flex";
+  banner.style.flexDirection = "column";
+  banner.style.alignItems = "flex-start";
+  banner.innerHTML = parts.join("");
 }
 
 function renderInlineLabMatrixTable(pt) {
