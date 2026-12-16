@@ -174,6 +174,15 @@ function renderChecklistToolsListOnly(pt) {
       abnText: "Cần chú ý / SBP / Runyon+",
       okText: "Đã đánh giá",
       onClick: "openAscitesAnalysisModal()"
+    },
+    {
+      toolId: "pain_wong_baker_faces",
+      title: "Thang điểm Đau Gương mặt (Wong-Baker FACES / NRS 0–10)",
+      tag: "Đánh giá Đau",
+      keywords: "đau pain wong baker faces gương mặt nhăn nhó vas nrs mức độ đau giảm đau",
+      abnText: "Đau TB / Nặng (≥ 4đ)",
+      okText: "Không / Đau nhẹ (< 4đ)",
+      onClick: "openPainFacesModal()"
     }
   ];
 
@@ -2081,6 +2090,189 @@ function recalcBodyMetrics() {
 }
 
 /* ---------------- GRACE ACS MODAL ---------------- */
+
+const WONG_BAKER_FACES = [
+  {
+    score: 0,
+    title: "Không đau",
+    desc: "Thoải mái, không đau chút nào",
+    color: "#16a34a",
+    bg: "#f0fdf4",
+    svg: `<svg viewBox="0 0 80 80" width="64" height="64"><circle cx="40" cy="40" r="34" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/><circle cx="28" cy="33" r="4" fill="#14532d"/><circle cx="52" cy="33" r="4" fill="#14532d"/><path d="M 24 47 Q 40 60 56 47" fill="none" stroke="#14532d" stroke-width="3.5" stroke-linecap="round"/></svg>`
+  },
+  {
+    score: 2,
+    title: "Đau rất nhẹ",
+    desc: "Hơi khó chịu / đau thoáng qua",
+    color: "#65a30d",
+    bg: "#f7fee7",
+    svg: `<svg viewBox="0 0 80 80" width="64" height="64"><circle cx="40" cy="40" r="34" fill="#ecfccb" stroke="#65a30d" stroke-width="3"/><circle cx="28" cy="33" r="4" fill="#365314"/><circle cx="52" cy="33" r="4" fill="#365314"/><path d="M 27 50 Q 40 53 53 50" fill="none" stroke="#365314" stroke-width="3.5" stroke-linecap="round"/></svg>`
+  },
+  {
+    score: 4,
+    title: "Đau nhẹ – vừa",
+    desc: "Đau rõ hơn, hơi nhăn mặt",
+    color: "#ca8a04",
+    bg: "#fefce8",
+    svg: `<svg viewBox="0 0 80 80" width="64" height="64"><circle cx="40" cy="40" r="34" fill="#fef9c3" stroke="#ca8a04" stroke-width="3"/><path d="M 22 25 L 33 28" stroke="#713f12" stroke-width="2.5" stroke-linecap="round"/><path d="M 58 25 L 47 28" stroke="#713f12" stroke-width="2.5" stroke-linecap="round"/><circle cx="28" cy="34" r="4" fill="#713f12"/><circle cx="52" cy="34" r="4" fill="#713f12"/><line x1="27" y1="52" x2="53" y2="52" stroke="#713f12" stroke-width="3.5" stroke-linecap="round"/></svg>`
+  },
+  {
+    score: 6,
+    title: "Đau vừa – nhiều",
+    desc: "Nhăn mặt rõ, ảnh hưởng sinh hoạt",
+    color: "#ea580c",
+    bg: "#fff7ed",
+    svg: `<svg viewBox="0 0 80 80" width="64" height="64"><circle cx="40" cy="40" r="34" fill="#ffedd5" stroke="#ea580c" stroke-width="3"/><path d="M 21 26 L 34 30" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/><path d="M 59 26 L 46 30" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="36" r="4" fill="#7c2d12"/><circle cx="52" cy="36" r="4" fill="#7c2d12"/><path d="M 26 55 Q 40 46 54 55" fill="none" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/></svg>`
+  },
+  {
+    score: 8,
+    title: "Đau rất nhiều",
+    desc: "Nhăn nhó dữ dội, khó chịu nặng",
+    color: "#dc2626",
+    bg: "#fef2f2",
+    svg: `<svg viewBox="0 0 80 80" width="64" height="64"><circle cx="40" cy="40" r="34" fill="#fee2e2" stroke="#dc2626" stroke-width="3"/><path d="M 20 24 L 35 31" stroke="#7f1d1d" stroke-width="3.2" stroke-linecap="round"/><path d="M 60 24 L 45 31" stroke="#7f1d1d" stroke-width="3.2" stroke-linecap="round"/><path d="M 23 36 L 33 34" stroke="#7f1d1d" stroke-width="3.2" stroke-linecap="round"/><path d="M 57 36 L 47 34" stroke="#7f1d1d" stroke-width="3.2" stroke-linecap="round"/><path d="M 25 56 Q 40 43 55 56" fill="none" stroke="#7f1d1d" stroke-width="3.8" stroke-linecap="round"/></svg>`
+  },
+  {
+    score: 10,
+    title: "Đau dữ dội nhất",
+    desc: "Đau không thể chịu nổi, khóc/vật vã",
+    color: "#991b1b",
+    bg: "#fef2f2",
+    svg: `<svg viewBox="0 0 80 80" width="64" height="64"><circle cx="40" cy="40" r="34" fill="#fecaca" stroke="#991b1b" stroke-width="3.2"/><path d="M 20 23 L 35 31" stroke="#450a0a" stroke-width="3.5" stroke-linecap="round"/><path d="M 60 23 L 45 31" stroke="#450a0a" stroke-width="3.5" stroke-linecap="round"/><path d="M 23 35 L 33 38 L 23 41" fill="none" stroke="#450a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M 57 35 L 47 38 L 57 41" fill="none" stroke="#450a0a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="46" r="2.5" fill="#2563eb"/><circle cx="56" cy="46" r="2.5" fill="#2563eb"/><path d="M 25 58 Q 40 42 55 58 Z" fill="#7f1d1d" stroke="#450a0a" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+  }
+];
+
+function openPainFacesModal() {
+  const pt = uiState.isStandaloneToolsMode ? null : getCurrentPatient();
+  const prevAsm = pt ? getLatestAssessmentForTool(pt, "pain_wong_baker_faces") : null;
+  const initScore = prevAsm && prevAsm.score !== undefined ? Number(prevAsm.score) : 0;
+  const initNote = prevAsm?.painLocation || "";
+
+  const modal = document.getElementById("modalContent");
+  modal.style.maxWidth = "680px";
+  modal.innerHTML = `
+    <div class="modal-header">
+      <div>
+        <strong>Thang điểm Đau Gương mặt (Wong-Baker FACES / NRS 0–10)</strong>
+        <div class="muted">Đưa màn hình cho bệnh nhân chọn gương mặt phù hợp nhất với mức độ đau hiện tại</div>
+      </div>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+
+    <div id="painFacesGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px; margin-bottom:12px;">
+      ${WONG_BAKER_FACES.map(f => `
+        <button type="button" class="pain-face-card" data-score="${f.score}" onclick="selectPainFaceScore(${f.score})"
+          style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; padding:10px 8px; border-radius:12px; border:2px solid var(--border); background:${f.bg}; cursor:pointer; transition:transform .12s, box-shadow .12s;">
+          ${f.svg}
+          <div style="font-size:16px; font-weight:800; color:${f.color};">${f.score} điểm</div>
+          <div style="font-size:13px; font-weight:700; color:#0f172a;">${f.title}</div>
+          <div style="font-size:11.5px; color:#475569; line-height:1.3;">${f.desc}</div>
+        </button>
+      `).join("")}
+    </div>
+
+    <div style="background:var(--surface-2); padding:10px 12px; border-radius:10px; border:1px solid var(--border); margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <label style="margin:0;">Thước số chi tiết NRS (0–10):</label>
+        <strong id="painScoreValLabel" style="font-size:16px; color:#0b2545;">${initScore} / 10</strong>
+      </div>
+      <input type="range" id="painNrsSlider" min="0" max="10" step="1" value="${initScore}" oninput="selectPainFaceScore(Number(this.value))" style="width:100%;" />
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:#64748b; margin-top:2px;">
+        <span>0 (Không đau)</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10 (Dữ dội nhất)</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <label>Vị trí &amp; tính chất đau (tùy chọn)</label>
+      <input type="text" id="painLocationInput" value="${escapeHtmlBasic(initNote)}" placeholder="VD: Đau thượng vị âm ỉ, đau ngực trái lan vai..." />
+    </div>
+
+    <div id="painEvalPreviewBox" class="calc-result-box"></div>
+
+    ${pt ? `
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button type="button" class="btn-primary" style="flex:1;" onclick="savePainFacesAssessment()">Lưu kết quả vào hồ sơ</button>
+      </div>
+    ` : `
+      <div style="margin-top:12px;">
+        <button type="button" class="btn-primary" style="width:100%;" onclick="openStandaloneToolsModal()">← Quay lại Bộ công cụ nháp</button>
+      </div>
+    `}
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+  selectPainFaceScore(initScore);
+}
+
+function getPainSeverityMeta(score) {
+  if (score <= 0) return { label: "Không đau (0/10)", isAbnormal: false, advice: "Chưa cần can thiệp giảm đau." };
+  if (score <= 3) return { label: `Đau nhẹ (${score}/10)`, isAbnormal: false, advice: "Theo dõi, biện pháp không dùng thuốc hoặc giảm đau bậc 1 (Paracetamol) nếu cần." };
+  if (score <= 6) return { label: `Đau trung bình (${score}/10)`, isAbnormal: true, advice: "Cần xử trí giảm đau (bậc 1–2 theo WHO, tìm & điều trị nguyên nhân) và đánh giá lại sau can thiệp." };
+  return { label: `Đau nặng / dữ dội (${score}/10)`, isAbnormal: true, advice: "Ưu tiên giảm đau tích cực (cân nhắc opioid bậc 2–3 nếu phù hợp lâm sàng) & đánh giá cấp cứu nguyên nhân." };
+}
+
+function selectPainFaceScore(score) {
+  const s = Math.max(0, Math.min(10, Number(score || 0)));
+  const slider = document.getElementById("painNrsSlider");
+  if (slider) slider.value = s;
+  const lbl = document.getElementById("painScoreValLabel");
+  if (lbl) lbl.textContent = `${s} / 10`;
+
+  const nearestFace = Math.round(s / 2) * 2;
+  document.querySelectorAll("#painFacesGrid .pain-face-card").forEach(card => {
+    const cs = Number(card.dataset.score);
+    if (cs === nearestFace) {
+      card.style.borderColor = "#0284c7";
+      card.style.boxShadow = "0 0 0 3px rgba(2,132,199,0.22)";
+      card.style.transform = "scale(1.02)";
+    } else {
+      card.style.borderColor = "var(--border)";
+      card.style.boxShadow = "none";
+      card.style.transform = "none";
+    }
+  });
+
+  const meta = getPainSeverityMeta(s);
+  const box = document.getElementById("painEvalPreviewBox");
+  if (box) {
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong>${meta.label}</strong>
+        <span class="badge ${meta.isAbnormal ? "badge-danger" : "badge-ok"}">${meta.isAbnormal ? "Cần xử trí giảm đau" : "Mức nhẹ / ổn"}</span>
+      </div>
+      <div style="margin-top:6px;">${meta.advice}</div>
+    `;
+  }
+}
+
+function savePainFacesAssessment() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  const score = Number(document.getElementById("painNrsSlider")?.value ?? 0);
+  const loc = (document.getElementById("painLocationInput")?.value || "").trim();
+  const meta = getPainSeverityMeta(score);
+  const ts = getLocalDateTimeStr();
+
+  pushUndoSnapshot();
+  pt.assessments = (pt.assessments || []).filter(a => a.toolId !== "pain_wong_baker_faces");
+  pt.assessments.unshift({
+    id: "ASM-" + Date.now(),
+    toolId: "pain_wong_baker_faces",
+    toolName: "Thang điểm Đau Gương mặt (Wong-Baker FACES / NRS)",
+    score,
+    maxScore: 10,
+    scoreText: `${score}/10đ`,
+    painLocation: loc,
+    isAbnormal: meta.isAbnormal,
+    summary: `${meta.label}${loc ? ` (${loc})` : ""} — ${meta.advice}`,
+    timestamp: ts
+  });
+  saveDb(pt.id);
+  closeModal();
+  renderToolsSection(pt);
+  if (uiState.activeSection === "overview") renderOverviewSection(pt);
+  showToast("Đã lưu đánh giá mức độ đau vào hồ sơ");
+}
+
 function openGraceEvaluatorModal() {
   const isScratchpad = !!uiState.isStandaloneToolsMode;
   const pt = isScratchpad ? null : getCurrentPatient();

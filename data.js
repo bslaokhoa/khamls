@@ -557,42 +557,42 @@ const DEFAULT_CLINICAL_TOOLS = [
     stageOptions: [
       {
         code: "BCLC 0",
-        label: "BCLC 0 — Rất sớm (Very early stage)",
-        criteria: "1 khối u đơn độc ≤ 2 cm, không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn (Child-Pugh A); ECOG PS 0.",
+        label: "BCLC 0 — Rất sớm (Trung vị sống còn kỳ vọng > 5 năm)",
+        criteria: "1 khối u đơn độc ≤ 2 cm, không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn (Child-Pugh A); ECOG PS 0. Tiên lượng sống trung vị: > 5 năm.",
         management: "Ưu tiên Cắt gan (nếu đủ điều kiện) hoặc Đốt sóng cao tần/vi sóng (RFA/MWA); cân nhắc ghép gan nếu nguy cơ tái phát cao.",
         isAbnormal: true
       },
       {
         code: "BCLC A",
-        label: "BCLC A — Giai đoạn sớm (Early stage)",
-        criteria: "1 khối u > 2 cm hoặc ≤ 3 khối u mỗi u ≤ 3 cm, không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 0.",
+        label: "BCLC A — Giai đoạn sớm (Trung vị sống còn kỳ vọng > 5 năm)",
+        criteria: "1 khối u > 2 cm hoặc ≤ 3 khối u mỗi u ≤ 3 cm, không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 0. Tiên lượng sống trung vị: > 5 năm.",
         management: "Cắt gan (u đơn độc, không tăng áp lực tĩnh mạch cửa nặng), Ghép gan (tiêu chuẩn Milan nếu không cắt được) hoặc RFA/MWA.",
         isAbnormal: true
       },
       {
         code: "BCLC B",
-        label: "BCLC B — Giai đoạn trung gian (Intermediate stage)",
-        criteria: "Nhiều khối u (> 3 u hoặc ngoài tiêu chuẩn A), không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 0.",
+        label: "BCLC B — Giai đoạn trung gian (Trung vị sống còn kỳ vọng ~ 2.5 năm)",
+        criteria: "Nhiều khối u (> 3 u hoặc ngoài tiêu chuẩn A), không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 0. Tiên lượng sống trung vị: ~ 2.5 năm (~30 tháng).",
         management: "Ghép gan (nếu đạt tiêu chuẩn mở rộng), Nút mạch hóa chất (TACE) nếu u khu trú/tiếp cận được, hoặc Liệu pháp toàn thân nếu lan tỏa/kháng TACE.",
         isAbnormal: true
       },
       {
         code: "BCLC C",
-        label: "BCLC C — Giai đoạn tiến triển (Advanced stage)",
-        criteria: "Có xâm lấn tĩnh mạch cửa (macrovascular invasion) và/hoặc di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 1–2.",
+        label: "BCLC C — Giai đoạn tiến triển (Trung vị sống còn kỳ vọng ~ 2 năm)",
+        criteria: "Có xâm lấn tĩnh mạch cửa (macrovascular invasion) và/hoặc di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 1–2. Tiên lượng sống trung vị: ~ 2 năm (với miễn dịch/toàn thân hiện đại).",
         management: "Liệu pháp toàn thân bước 1 (Atezolizumab + Bevacizumab hoặc Durvalumab + Tremelimumab; thay thế: Sorafenib / Lenvatinib).",
         isAbnormal: true
       },
       {
         code: "BCLC D",
-        label: "BCLC D — Giai đoạn cuối (Terminal stage)",
-        criteria: "Suy gan mất bù nặng (Child-Pugh C không đủ điều kiện ghép gan) và/hoặc thể trạng ECOG PS 3–4 (bất kể kích thước/số lượng u).",
+        label: "BCLC D — Giai đoạn cuối (Trung vị sống còn kỳ vọng ~ 3 tháng)",
+        criteria: "Suy gan mất bù nặng (Child-Pugh C không đủ điều kiện ghép gan) và/hoặc thể trạng ECOG PS 3–4 (bất kể kích thước/số lượng u). Tiên lượng sống trung vị: ~ 3 tháng.",
         management: "Chăm sóc giảm nhẹ, kiểm soát triệu chứng & nâng đỡ toàn diện (Best Supportive Care).",
         isAbnormal: true
       }
     ],
     thresholdHigh: 1,
-    highText: "Đã phân giai đoạn HCC theo BCLC 2022 → Lựa chọn chiến lược điều trị đa mô thức phù hợp.",
+    highText: "Đã phân giai đoạn HCC theo BCLC 2022 → Lựa chọn chiến lược điều trị đa mô thức & tiên lượng sống phù hợp.",
     lowText: "Chưa chọn giai đoạn BCLC."
   },
   {
@@ -1168,6 +1168,158 @@ const DEFAULT_CLINICAL_TOOLS = [
     checklistItems: [],
     highText: "MNA-SF < 12 điểm (8–11đ: Nguy cơ suy dinh dưỡng; 0–7đ: Suy dinh dưỡng) → Cần hội chẩn dinh dưỡng, bổ sung đạm/năng lượng & theo dõi cân nặng.",
     lowText: "MNA-SF 12–14 điểm: Tình trạng dinh dưỡng bình thường."
+  },
+  {
+    id: "onco_ecog_ps",
+    name: "Thang điểm Thể trạng ECOG Performance Status (0–5)",
+    diseaseTag: "Ung bướu / Nội khoa / Đánh giá thể trạng",
+    priorityRank: 36,
+    type: "stage_classification",
+    stageOptions: [
+      { code: "ECOG 0", label: "ECOG 0 — Hoạt động bình thường hoàn toàn", criteria: "Có khả năng thực hiện mọi hoạt động như trước khi mắc bệnh mà không có bất kỳ hạn chế nào.", management: "Đủ thể trạng cho mọi phác đồ điều trị chuẩn (phẫu thuật / hóa trị / miễn dịch).", isAbnormal: false },
+      { code: "ECOG 1", label: "ECOG 1 — Hạn chế hoạt động nặng", criteria: "Không làm được việc thể lực nặng, nhưng đi lại được và làm được các công việc nhẹ nhàng hoặc ít vận động (việc nhà nhẹ, văn phòng).", management: "Đủ thể trạng cho đa số phác đồ điều trị tích cực.", isAbnormal: false },
+      { code: "ECOG 2", label: "ECOG 2 — Đi lại & tự chăm sóc được (> 50% thời gian thức)", criteria: "Đi lại được và tự chăm sóc bản thân hoàn toàn, nhưng không thể làm việc; phải rời giường trên 50% thời gian thức.", management: "Cân nhắc giảm nhẹ cường độ điều trị / đánh giá lợi ích–nguy cơ kỹ trước hóa trị.", isAbnormal: true },
+      { code: "ECOG 3", label: "ECOG 3 — Tự chăm sóc hạn chế (> 50% thời gian nằm/ngồi)", criteria: "Chỉ tự chăm sóc bản thân ở mức hạn chế; nằm giường hoặc ngồi ghế trên 50% thời gian thức.", management: "Thường không dung nạp hóa trị độc tế bào chuẩn; ưu tiên điều trị triệu chứng / chăm sóc giảm nhẹ.", isAbnormal: true },
+      { code: "ECOG 4", label: "ECOG 4 — Mất khả năng hoàn toàn (100% nằm giường/ghế)", criteria: "Mất hoàn toàn khả năng tự chăm sóc bản thân; nằm liệt giường hoặc ngồi ghế 100% thời gian.", management: "Chăm sóc giảm nhẹ toàn diện (Best Supportive Care).", isAbnormal: true },
+      { code: "ECOG 5", label: "ECOG 5 — Tử vong", criteria: "Bệnh nhân đã tử vong.", management: "Hoàn tất hồ sơ.", isAbnormal: true }
+    ],
+    thresholdHigh: 1,
+    highText: "ECOG PS ≥ 2: Suy giảm thể trạng rõ → Cần cân nhắc kỹ khả năng dung nạp điều trị đặc hiệu & phối hợp chăm sóc nâng đỡ.",
+    lowText: "ECOG PS 0–1: Thể trạng bảo tồn tốt."
+  },
+  {
+    id: "resp_mmrc_dyspnea",
+    name: "Thang điểm Khó thở mMRC (0–4) (GOLD COPD)",
+    diseaseTag: "Hô hấp / COPD / Khó thở",
+    priorityRank: 37,
+    type: "stage_classification",
+    stageOptions: [
+      { code: "mMRC 0", label: "Độ 0 — Chỉ khó thở khi gắng sức mạnh", criteria: "Tôi chỉ bị khó thở khi hoạt động thể lực gắng sức mạnh.", management: "Ít triệu chứng (mMRC 0–1 → GOLD nhóm A nếu ít đợt cấp).", isAbnormal: false },
+      { code: "mMRC 1", label: "Độ 1 — Khó thở khi đi nhanh hoặc lên dốc nhẹ", criteria: "Tôi bị khó thở khi đi nhanh trên đường bằng hoặc khi đi bộ lên dốc thoai thoải.", management: "Ít triệu chứng (mMRC 0–1 → GOLD nhóm A nếu ít đợt cấp).", isAbnormal: false },
+      { code: "mMRC 2", label: "Độ 2 — Đi chậm hơn người cùng tuổi / phải dừng để thở", criteria: "Tôi đi bộ chậm hơn người cùng tuổi trên đường bằng vì khó thở, hoặc phải dừng lại để thở khi đi với tốc độ bình thường.", management: "Nhiều triệu chứng (mMRC ≥ 2 → GOLD nhóm B hoặc E); cần thuốc giãn phế quản tác dụng kéo dài (LABA + LAMA).", isAbnormal: true },
+      { code: "mMRC 3", label: "Độ 3 — Dừng lại để thở sau ~100m hoặc vài phút", criteria: "Tôi phải dừng lại để thở sau khi đi bộ khoảng 100 mét hoặc sau vài phút đi trên đường bằng.", management: "Nhiều triệu chứng (mMRC ≥ 2); tối ưu LABA + LAMA & phục hồi chức năng hô hấp.", isAbnormal: true },
+      { code: "mMRC 4", label: "Độ 4 — Khó thở không ra khỏi nhà / khi mặc quần áo", criteria: "Tôi quá khó thở không thể ra khỏi nhà, hoặc bị khó thở ngay cả khi mặc hay cởi quần áo.", management: "Khó thở rất nặng; đánh giá oxy liệu pháp dài hạn (LTOT), NIV & chăm sóc toàn diện.", isAbnormal: true }
+    ],
+    thresholdHigh: 1,
+    highText: "mMRC ≥ 2: Khó thở nhiều ảnh hưởng sinh hoạt → Xếp nhóm nhiều triệu chứng theo GOLD COPD.",
+    lowText: "mMRC 0–1: Mức độ khó thở nhẹ."
+  },
+  {
+    id: "resp_cat_score",
+    name: "Bộ câu hỏi CAT — Đánh giá Triệu chứng COPD (0–40đ)",
+    diseaseTag: "Hô hấp / COPD",
+    priorityRank: 38,
+    type: "domain_select",
+    maxScore: 40,
+    thresholdHigh: 10,
+    domains: [
+      { key: "cough", label: "1. Ho", options: [{ points: 0, label: "Không bao giờ ho" }, { points: 1, label: "Hiếm khi ho" }, { points: 2, label: "Thỉnh thoảng ho" }, { points: 3, label: "Ho khá thường xuyên" }, { points: 4, label: "Ho nhiều" }, { points: 5, label: "Ho suốt ngày" }] },
+      { key: "phlegm", label: "2. Khạc đàm / Đờm", options: [{ points: 0, label: "Không có chút đàm nào" }, { points: 1, label: "Rất ít đàm" }, { points: 2, label: "Ít đàm" }, { points: 3, label: "Khá nhiều đàm" }, { points: 4, label: "Nhiều đàm" }, { points: 5, label: "Lồng ngực đầy đàm" }] },
+      { key: "tightness", label: "3. Cảm giác nặng ngực", options: [{ points: 0, label: "Không nặng ngực" }, { points: 1, label: "Rất nhẹ" }, { points: 2, label: "Nhẹ" }, { points: 3, label: "Trung bình" }, { points: 4, label: "Nặng" }, { points: 5, label: "Rất nặng ngực" }] },
+      { key: "hill", label: "4. Khó thở khi đi lên dốc hoặc 1 tầng cầu thang", options: [{ points: 0, label: "Không khó thở" }, { points: 1, label: "Rất nhẹ" }, { points: 2, label: "Nhẹ" }, { points: 3, label: "Trung bình" }, { points: 4, label: "Nặng" }, { points: 5, label: "Rất khó thở" }] },
+      { key: "activity", label: "5. Hạn chế sinh hoạt ở nhà", options: [{ points: 0, label: "Không hạn chế" }, { points: 1, label: "Hạn chế rất ít" }, { points: 2, label: "Hạn chế nhẹ" }, { points: 3, label: "Hạn chế vừa" }, { points: 4, label: "Hạn chế nhiều" }, { points: 5, label: "Rất hạn chế" }] },
+      { key: "confidence", label: "6. Tự tin khi rời khỏi nhà dù có bệnh phổi", options: [{ points: 0, label: "Hoàn toàn tự tin" }, { points: 1, label: "Khá tự tin" }, { points: 2, label: "Tự tin vừa" }, { points: 3, label: "Ít tự tin" }, { points: 4, label: "Rất thiếu tự tin" }, { points: 5, label: "Hoàn toàn không tự tin" }] },
+      { key: "sleep", label: "7. Giấc ngủ", options: [{ points: 0, label: "Ngủ ngon" }, { points: 1, label: "Ít ảnh hưởng" }, { points: 2, label: "Ngủ hơi chập chờn" }, { points: 3, label: "Khó ngủ vừa" }, { points: 4, label: "Mất ngủ nhiều" }, { points: 5, label: "Không ngủ ngon được vì bệnh phổi" }] },
+      { key: "energy", label: "8. Năng lượng / Sức lực", options: [{ points: 0, label: "Tràn đầy năng lượng" }, { points: 1, label: "Khá khỏe" }, { points: 2, label: "Hơi mệt" }, { points: 3, label: "Mệt vừa" }, { points: 4, label: "Rất mệt" }, { points: 5, label: "Không còn chút năng lượng nào" }] }
+    ],
+    checklistItems: [],
+    highText: "CAT ≥ 10 điểm (10–20đ: ảnh hưởng TB; 21–30đ: nặng; > 30đ: rất nặng) → Đạt ngưỡng nhiều triệu chứng theo GOLD (nhóm B hoặc E); thay đổi ≥ 2đ có ý nghĩa lâm sàng.",
+    lowText: "CAT < 10 điểm: Ảnh hưởng triệu chứng COPD mức độ nhẹ."
+  },
+  {
+    id: "cv_ccs_angina",
+    name: "Phân độ Cơn đau thắt ngực CCS (I–IV)",
+    diseaseTag: "Tim mạch / Bệnh mạch vành",
+    priorityRank: 39,
+    type: "stage_classification",
+    stageOptions: [
+      { code: "CCS I", label: "CCS Độ I — Chỉ đau khi gắng sức mạnh", criteria: "Hoạt động thể lực thông thường (đi bộ, leo cầu thang) không gây đau thắt ngực; chỉ đau khi gắng sức mạnh, nhanh hoặc kéo dài.", management: "Điều trị nội khoa tối ưu (OMT) & kiểm soát yếu tố nguy cơ.", isAbnormal: false },
+      { code: "CCS II", label: "CCS Độ II — Hạn chế nhẹ hoạt động thông thường", criteria: "Đau thắt ngực khi đi bộ/leo cầu thang nhanh, đi lên dốc, đi bộ sau bữa ăn, trời lạnh/gió, căng thẳng cảm xúc hoặc vài giờ đầu sau thức dậy.", management: "Điều trị nội khoa tối ưu chống đau thắt ngực (chẹn beta / CCB / nitrate tác dụng dài).", isAbnormal: true },
+      { code: "CCS III", label: "CCS Độ III — Hạn chế nhiều hoạt động thông thường", criteria: "Đau thắt ngực khi đi bộ 1–2 dãy nhà trên đường bằng (~100–200m) hoặc leo 1 tầng cầu thang ở tốc độ bình thường.", management: "Tối ưu thuốc chống thiếu máu cơ tim & đánh giá chỉ định chụp mạch vành / tái tưới máu.", isAbnormal: true },
+      { code: "CCS IV", label: "CCS Độ IV — Đau khi gắng sức rất nhẹ hoặc khi nghỉ", criteria: "Không thể thực hiện bất kỳ hoạt động thể lực nào mà không gây khó chịu; cơn đau thắt ngực có thể xảy ra ngay cả khi nghỉ ngơi.", management: "Cảnh giác Đau thắt ngực không ổn định / Hội chứng vành cấp → Làm ECG, Troponin & xử trí cấp cứu tim mạch.", isAbnormal: true }
+    ],
+    thresholdHigh: 1,
+    highText: "CCS II–IV: Đau thắt ngực ảnh hưởng sinh hoạt (CCS IV cần loại trừ Hội chứng vành cấp ngay).",
+    lowText: "CCS I — Không hạn chế hoạt động thể lực thông thường."
+  },
+  {
+    id: "onco_pps_scale",
+    name: "Thang điểm Chức năng Giảm nhẹ PPSv2 (0–100%) — Tiên lượng sống Ung thư",
+    diseaseTag: "Ung bướu / Chăm sóc giảm nhẹ / Tiên lượng sống",
+    priorityRank: 40,
+    type: "stage_classification",
+    stageOptions: [
+      { code: "PPS 100%", label: "PPS 100% — Đi lại & sinh hoạt bình thường, không dấu bệnh", criteria: "Đi lại hoàn toàn; hoạt động/làm việc bình thường, không bằng chứng bệnh; tự chăm sóc & ăn uống bình thường; tri giác tỉnh táo.", management: "Tiên lượng sống thường nhiều tháng đến > 1 năm.", isAbnormal: false },
+      { code: "PPS 90%", label: "PPS 90% — Đi lại bình thường, có bằng chứng bệnh", criteria: "Đi lại hoàn toàn; làm việc bình thường, có một ít bằng chứng bệnh; tự chăm sóc & ăn uống bình thường; tri giác tỉnh táo.", management: "Trung vị sống còn ~ > 7–9 tháng (theo cohort ngoại trú ung bướu).", isAbnormal: false },
+      { code: "PPS 80%", label: "PPS 80% — Đi lại bình thường, hoạt động cần gắng sức", criteria: "Đi lại hoàn toàn; hoạt động bình thường nhưng cần cố gắng; có bằng chứng bệnh; tự chăm sóc & ăn uống bình thường/giảm nhẹ; tỉnh táo.", management: "Trung vị sống còn ~ 6–9+ tháng.", isAbnormal: false },
+      { code: "PPS 70%", label: "PPS 70% — Giảm đi lại, không làm được việc thường ngày", criteria: "Giảm khả năng đi lại; không làm được công việc thường ngày; bệnh tiến triển đáng kể; tự chăm sóc hoàn toàn; ăn bình thường/giảm; tỉnh táo.", management: "Trung vị sống còn ~ 3–9 tháng (95–441 ngày tùy quần thể).", isAbnormal: true },
+      { code: "PPS 60%", label: "PPS 60% — Cần trợ giúp thỉnh thoảng, không làm việc nhà", criteria: "Giảm đi lại; không làm được việc nhà/sở thích; tự chăm sóc cần giúp thỉnh thoảng; ăn bình thường/giảm; tỉnh táo hoặc lú lẫn nhẹ.", management: "Trung vị sống còn ~ 2–6 tháng (~104–139 ngày).", isAbnormal: true },
+      { code: "PPS 50%", label: "PPS 50% — Chủ yếu ngồi/nằm, cần trợ giúp đáng kể", criteria: "Chủ yếu ngồi hoặc nằm; không làm được bất kỳ công việc nào; bệnh lan rộng; cần trợ giúp đáng kể khi tự chăm sóc; tỉnh táo hoặc lú lẫn.", management: "Trung vị sống còn ~ 40–90 ngày (1.5–3 tháng) — Ngưỡng chuẩn cân nhắc Chăm sóc giảm nhẹ chuyên biệt / Hospice.", isAbnormal: true },
+      { code: "PPS 40%", label: "PPS 40% — Chủ yếu nằm giường, cần trợ giúp phần lớn", criteria: "Chủ yếu nằm giường; không làm được hầu hết hoạt động; cần trợ giúp phần lớn sinh hoạt cá nhân; ăn bình thường/giảm; tỉnh táo hoặc ngủ gà/lú lẫn.", management: "Trung vị sống còn ~ 21–50 ngày (~3–7 tuần).", isAbnormal: true },
+      { code: "PPS 30%", label: "PPS 30% — Nằm liệt giường hoàn toàn, chăm sóc toàn phần", criteria: "Nằm liệt giường hoàn toàn; không thực hiện được hoạt động nào; chăm sóc toàn phần; ăn bình thường/giảm; tỉnh táo hoặc ngủ gà/lú lẫn.", management: "Trung vị sống còn ~ 10–28 ngày (~2–4 tuần); kết hợp thêm PPI để tiên lượng chính xác hơn.", isAbnormal: true },
+      { code: "PPS 20%", label: "PPS 20% — Nằm liệt giường, chỉ uống từng ngụm nhỏ", criteria: "Nằm liệt giường hoàn toàn; chăm sóc toàn phần; ăn uống tối thiểu (chỉ nhấp từng ngụm); tỉnh táo hoặc ngủ gà/lú lẫn.", management: "Trung vị sống còn ~ 3–14 ngày (1–2 tuần) → Kích hoạt chăm sóc giai đoạn cuối đời & trao đổi gia đình.", isAbnormal: true },
+      { code: "PPS 10%", label: "PPS 10% — Nằm liệt giường, chỉ chăm sóc răng miệng", criteria: "Nằm liệt giường hoàn toàn; chăm sóc toàn phần; chỉ làm ẩm/chăm sóc răng miệng; ngủ gà hoặc hôn mê ± lú lẫn.", management: "Trung vị sống còn ~ 1–5 ngày → Ngưng thuốc không thiết yếu, kiểm soát triệu chứng tối đa (đau, khó thở, khò khè).", isAbnormal: true },
+      { code: "PPS 0%", label: "PPS 0% — Tử vong", criteria: "Bệnh nhân đã tử vong.", management: "Hoàn tất hồ sơ.", isAbnormal: true }
+    ],
+    thresholdHigh: 1,
+    highText: "PPS ≤ 70% (đặc biệt PPS ≤ 50%): Suy giảm chức năng đáng kể → Tham khảo trung vị sống còn theo từng mức PPS & lập kế hoạch chăm sóc giảm nhẹ.",
+    lowText: "PPS 80–100%: Thể trạng chức năng bảo tồn tốt."
+  },
+  {
+    id: "onco_ppi_score",
+    name: "Chỉ số Tiên lượng Sống PPI (Palliative Prognostic Index, Morita 0–15đ)",
+    diseaseTag: "Ung bướu / Chăm sóc giảm nhẹ / Tiên lượng sống",
+    priorityRank: 41,
+    type: "domain_select",
+    maxScore: 15,
+    thresholdHigh: 4.5,
+    domains: [
+      {
+        key: "pps",
+        label: "1. Thang điểm Chức năng Giảm nhẹ (PPS)",
+        options: [
+          { points: 0, label: "PPS 60–100% (còn đi lại/ngồi được, trợ giúp ít)" },
+          { points: 2.5, label: "PPS 30–50% (chủ yếu ngồi/nằm giường)" },
+          { points: 4, label: "PPS 10–20% (nằm liệt giường hoàn toàn, ăn tối thiểu)" }
+        ]
+      },
+      {
+        key: "intake",
+        label: "2. Lượng ăn uống qua đường miệng",
+        options: [
+          { points: 0, label: "Bình thường" },
+          { points: 1, label: "Giảm vừa (ăn được nhiều hơn vài miếng)" },
+          { points: 2.5, label: "Giảm nặng (chỉ ăn vài miếng hoặc ít hơn)" }
+        ]
+      },
+      {
+        key: "edema",
+        label: "3. Phù (Phù ngoại biên / phù toàn thân)",
+        options: [
+          { points: 0, label: "Không có" },
+          { points: 1, label: "Có phù" }
+        ]
+      },
+      {
+        key: "dyspnea",
+        label: "4. Khó thở khi nghỉ ngơi",
+        options: [
+          { points: 0, label: "Không có" },
+          { points: 3.5, label: "Có khó thở khi nghỉ ngơi" }
+        ]
+      },
+      {
+        key: "delirium",
+        label: "5. Sảng / Delirium (loại trừ nguyên nhân đơn thuần do 1 thuốc)",
+        options: [
+          { points: 0, label: "Không có" },
+          { points: 4, label: "Có sảng" }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "PPI > 4 điểm (4.5–6đ: Tiên lượng sống ~3–6 tuần, trung vị ~38 ngày; PPI > 6đ: Tiên lượng sống < 3 tuần với độ nhạy 80% & đặc hiệu 85%, trung vị ~16 ngày) → Họp gia đình, lập kế hoạch chăm sóc cuối đời & kiểm soát triệu chứng.",
+    lowText: "PPI ≤ 4 điểm: Tiên lượng sống > 6 tuần (trung vị ~79 ngày) → Tiếp tục chăm sóc giảm nhẹ & theo dõi định kỳ."
   }
 ];
 
