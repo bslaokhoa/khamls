@@ -54,6 +54,22 @@ function normalizeLabGroupName(rawGroup, code = "", name = "") {
   const codeUp = String(code || "").trim().toUpperCase();
   const nameLower = String(name || "").trim().toLowerCase();
 
+  // 0. Siêu âm & Chẩn đoán hình ảnh ưu tiên trước để không bị từ khóa cơ quan (niệu, gan, màng phổi...) bắt nhầm
+  if (
+    grpLower.includes("siêu âm") || nameLower.includes("siêu âm") ||
+    codeUp.startsWith("US_") || codeUp === "ECHO"
+  ) {
+    return "Siêu âm";
+  }
+  if (
+    grpLower.includes("hình ảnh") || grpLower.includes("thăm dò") || grpLower.includes("cđha") ||
+    ["ECG", "CXR", "CT_CHEST", "CT_ABD", "CT_BRAIN", "ENDO_GI"].includes(codeUp) ||
+    codeUp.startsWith("CT_") || codeUp.startsWith("MRI_") || codeUp.startsWith("ENDO_") ||
+    nameLower.includes("x-quang") || nameLower.includes("điện tâm đồ") || nameLower.includes("ct ") || nameLower.includes("ct-scan") || nameLower.includes("mri ") || nameLower.includes("nội soi")
+  ) {
+    return "Chẩn đoán hình ảnh & TDCN";
+  }
+
   // 1. Dịch & Nước tiểu luôn ưu tiên trước để không bị lẫn vào Công thức máu
   if (grpLower.includes("dịch màng bụng") || grpLower.includes("dịch báng") || nameLower.includes("dịch màng bụng") || nameLower.includes("dịch báng") || nameLower.includes("ascit") || codeUp.startsWith("ASC_") || codeUp.startsWith("DMB_")) {
     return "Dịch màng bụng";
@@ -90,13 +106,6 @@ function normalizeLabGroupName(rawGroup, code = "", name = "") {
     ["PH", "PCO2", "PO2", "HCO3", "LACTATE", "BE", "SO2"].includes(codeUp)
   ) {
     return "Khí máu - Hồi sức";
-  }
-  if (
-    grpLower.includes("hình ảnh") || grpLower.includes("thăm dò") ||
-    ["ECG", "CXR", "ECHO", "US_ABD"].includes(codeUp) ||
-    nameLower.includes("siêu âm") || nameLower.includes("x-quang") || nameLower.includes("điện tâm đồ") || nameLower.includes("ct ")
-  ) {
-    return "Chẩn đoán hình ảnh & TDCN";
   }
   if (grpLower.includes("tim mạch") || ["TROP_I", "TROP_T", "BNP", "PRO_BNP", "CK_MB", "NTPROBNP", "TROPONIN"].includes(codeUp)) {
     return "Tim mạch";
@@ -380,15 +389,27 @@ function normalizeToolsPack() {
       checklistItems: normalizeChecklistItems(t.checklistItems, base.checklistItems || t.fields || [])
     };
     if (t.id === "gi_child_pugh_score" && Array.isArray(base.childPughDomains)) {
-      merged.childPughDomains = JSON.parse(JSON.stringify(base.childPughDomains));
-      merged.maxScore = base.maxScore || 15;
-      merged.thresholdHigh = base.thresholdHigh || 7;
-      merged.highText = base.highText || merged.highText;
-      merged.lowText = base.lowText || merged.lowText;
+      merged.childPughDomains = (Array.isArray(t.childPughDomains) && t.childPughDomains.length)
+        ? t.childPughDomains
+        : JSON.parse(JSON.stringify(base.childPughDomains));
+      merged.maxScore = t.maxScore || base.maxScore || 15;
+      merged.thresholdHigh = t.thresholdHigh ?? base.thresholdHigh ?? 7;
+      merged.highText = t.highText || base.highText || merged.highText;
+      merged.lowText = t.lowText || base.lowText || merged.lowText;
+    }
+    if (Array.isArray(base.domains) && !(Array.isArray(t.domains) && t.domains.length)) {
+      merged.domains = JSON.parse(JSON.stringify(base.domains));
+    }
+    if (Array.isArray(base.stageOptions) && !(Array.isArray(t.stageOptions) && t.stageOptions.length)) {
+      merged.stageOptions = JSON.parse(JSON.stringify(base.stageOptions));
     }
     map.set(t.id, merged);
   });
-  rulePack.clinicalTools = Array.from(map.values());
+  rulePack.clinicalTools = Array.from(map.values()).sort((a, b) => {
+    const ra = Number(a.priorityRank ?? 9999);
+    const rb = Number(b.priorityRank ?? 9999);
+    return ra - rb;
+  });
 }
 normalizeToolsPack();
 

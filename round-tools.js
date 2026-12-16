@@ -294,6 +294,11 @@ function buildPatientClinicalFacts(pt) {
     alb = Math.round(alb * 10 * 10) / 10;
   }
   const inr = getLabNum("INR", "PT_INR");
+  const plt = getLabNum("PLT");
+  const trop = getLabNum("TROPONIN", "TROP_I", "TROP_T");
+  const wt = Number(pt.weight_kg || latestV.weight || 0);
+  const ht = Number(pt.height_cm || latestV.height || 0);
+  const bmi = (wt > 0 && ht > 0) ? (wt / Math.pow(ht / 100, 2)) : NaN;
 
   const dxTexts = [
     ...(pt.diagnoses || []).map(d => formatDiagnosisLineText(d)),
@@ -335,6 +340,11 @@ function buildPatientClinicalFacts(pt) {
   const hasPleuralEffusion = hasAny(["tràn dịch màng phổi", "hội chứng 3 giảm"]);
   const hasMelena = hasAny(["phân đen", "melena"]);
   const hasSyncope = hasAny(["ngất", "syncope"]);
+  const hasCancer = hasAny(["ung thư", "carcinoma", "hcc", "u ác", "ác tính", "k gan", "k phổi", "hóa trị", "xạ trị"]);
+  const hasInfection = hasAny(["nhiễm trùng", "nhiễm khuẩn", "viêm phổi", "sepsis", "nhiễm trùng tiểu", "viêm mô tế bào", "nhiễm khuẩn huyết"]);
+  const hasCOPD = hasAny(["copd", "bệnh phổi tắc nghẽn", "hen phế quản", "suy hô hấp"]);
+  const hasVTE = hasAny(["huyết khối tĩnh mạch", "dvt", "thuyên tắc phổi", "tắc mạch phổi"]);
+  const hasUlcer = hasAny(["loét dạ dày", "loét tá tràng", "loét dd-tt"]);
 
   const ordersText = (pt.orders || [])
     .filter(o => o.status !== "stopped")
@@ -345,11 +355,12 @@ function buildPatientClinicalFacts(pt) {
     ["aspirin", "clopidogrel", "ticagrelor", "nsaid", "ibuprofen", "meloxicam", "celecoxib", "diclofenac"].some(k => ordersText.includes(k));
 
   return {
-    age, sex, sbp, dbp, hr, rr, spo2,
-    cr, egfr, ure, hgb, bil, alb, inr,
+    age, sex, sbp, dbp, hr, rr, spo2, bmi,
+    cr, egfr, ure, hgb, plt, trop, bil, alb, inr,
     hasHTN, hasHF, hasDM, hasStroke, hasVascular,
     hasCKD, hasSevereRenal, hasCirrhosis, hasBleedHistory,
     hasDelirium, hasAscites, hasPleuralEffusion, hasMelena, hasSyncope,
+    hasCancer, hasInfection, hasCOPD, hasVTE, hasUlcer,
     hasAntiplateletOrNsaid, allText
   };
 }
@@ -425,6 +436,32 @@ function autoDetectToolCheckedIndices(pt, tool) {
     if (f.sbp > 0 && f.sbp <= 100) addMatch(2, `HATT ${f.sbp} mmHg (≤ 100)`);
   } else if (tool.id === "ger_jh_fall_risk_tug") {
     if (f.age >= 70) addMatch(1, `Tuổi ${f.age} (≥ 70T)`);
+  } else if (tool.id === "vte_padua_score") {
+    if (f.hasCancer) addMatch(0, "Ung thư đang hoạt động");
+    if (f.hasVTE) addMatch(1, "Tiền sử VTE");
+    if (f.age >= 70) addMatch(5, `Tuổi ${f.age} (≥ 70T)`);
+    if (f.hasHF || f.hasCOPD) addMatch(6, "Suy tim / suy hô hấp");
+    if (f.hasStroke) addMatch(7, "Đột quỵ / bệnh lý mạch vành cấp");
+    if (f.hasInfection) addMatch(8, "Nhiễm trùng cấp");
+    if (!isNaN(f.bmi) && f.bmi >= 30) addMatch(9, `BMI ${f.bmi.toFixed(1)} (≥ 30)`);
+  } else if (tool.id === "vte_improve_bleed_score") {
+    if (f.hasUlcer) addMatch(0, "Loét dạ dày–tá tràng");
+    if (f.hasBleedHistory || f.hasMelena) addMatch(1, "Tiền sử chảy máu gần đây");
+    if (!isNaN(f.plt) && f.plt < 50) addMatch(2, `Tiểu cầu ${f.plt} G/L (< 50)`);
+    if (f.age >= 85) addMatch(3, `Tuổi ${f.age} (≥ 85T)`);
+    else if (f.age >= 40) addMatch(10, `Tuổi ${f.age} (40–84T)`);
+    if (!isNaN(f.inr) && f.inr > 1.5) addMatch(4, `INR ${f.inr} (> 1.5)`);
+    if (!isNaN(f.egfr) && f.egfr < 30) addMatch(5, `eGFR ${f.egfr} (< 30)`);
+    else if (!isNaN(f.egfr) && f.egfr < 60) addMatch(12, `eGFR ${f.egfr} (30–59)`);
+    if (f.hasCancer) addMatch(9, "Ung thư đang hoạt động");
+    if (f.sex === "nam") addMatch(11, "Giới nam");
+  } else if (tool.id === "cv_spesi_score") {
+    if (f.age > 80) addMatch(0, `Tuổi ${f.age} (> 80T)`);
+    if (f.hasCancer) addMatch(1, "Tiền sử ung thư");
+    if (f.hasHF || f.hasCOPD) addMatch(2, "Bệnh tim phổi mạn");
+    if (f.hr >= 110) addMatch(3, `Mạch ${f.hr} l/ph (≥ 110)`);
+    if (f.sbp > 0 && f.sbp < 100) addMatch(4, `HATT ${f.sbp} mmHg (< 100)`);
+    if (f.spo2 > 0 && f.spo2 < 90) addMatch(5, `SpO₂ ${f.spo2}% (< 90%)`);
   } else {
     items.forEach((it, idx) => {
       const lbl = (it.label || "").toLowerCase();
@@ -473,6 +510,41 @@ function autoDetectChildPughChoices(pt) {
   return { choices, reasons };
 }
 
+function autoDetectDomainChoices(pt, tool) {
+  const f = buildPatientClinicalFacts(pt);
+  const choices = {};
+  const reasons = [];
+  if (!f || !tool || !Array.isArray(tool.domains)) return { choices, reasons };
+  tool.domains.forEach(dom => {
+    const opts = dom.options || [];
+    if (opts.length) choices[dom.key] = opts[0].points;
+  });
+  if (tool.id === "cv_heart_score") {
+    if (f.age >= 65) { choices.age = 2; reasons.push(`Tuổi ${f.age} (≥ 65T: 2đ)`); }
+    else if (f.age >= 45) { choices.age = 1; reasons.push(`Tuổi ${f.age} (45–64T: 1đ)`); }
+    else if (f.age > 0) { choices.age = 0; }
+    const rfCount = [f.hasHTN, f.hasDM, f.hasVascular].filter(Boolean).length;
+    if (f.hasVascular || f.hasStroke) { choices.risk = 2; reasons.push("Bệnh mạch máu xơ vữa (2đ)"); }
+    else if (rfCount >= 1) { choices.risk = 1; reasons.push("Có yếu tố nguy cơ tim mạch (1đ)"); }
+    if (!isNaN(f.trop)) {
+      if (f.trop > 42) { choices.troponin = 2; reasons.push(`Troponin ${f.trop} (> 3× ULN: 2đ)`); }
+      else if (f.trop > 14) { choices.troponin = 1; reasons.push(`Troponin ${f.trop} (1–3× ULN: 1đ)`); }
+    }
+  } else if (tool.id === "neuro_abcd2_score") {
+    if (f.age >= 60) { choices.age = 1; reasons.push(`Tuổi ${f.age} (≥ 60T: 1đ)`); }
+    if (f.sbp >= 140 || f.dbp >= 90) { choices.bp = 1; reasons.push(`HA ${f.sbp}/${f.dbp} (≥ 140/90: 1đ)`); }
+    if (f.hasDM) { choices.diabetes = 1; reasons.push("Đái tháo đường (1đ)"); }
+  } else if (tool.id === "ger_mna_sf") {
+    if (!isNaN(f.bmi)) {
+      if (f.bmi >= 23) { choices.bmi = 3; reasons.push(`BMI ${f.bmi.toFixed(1)} (≥ 23: 3đ)`); }
+      else if (f.bmi >= 21) { choices.bmi = 2; reasons.push(`BMI ${f.bmi.toFixed(1)} (21–23: 2đ)`); }
+      else if (f.bmi >= 19) { choices.bmi = 1; reasons.push(`BMI ${f.bmi.toFixed(1)} (19–21: 1đ)`); }
+      else { choices.bmi = 0; reasons.push(`BMI ${f.bmi.toFixed(1)} (< 19: 0đ)`); }
+    }
+  }
+  return { choices, reasons };
+}
+
 function getChildPughClassInfo(score) {
   if (score >= 10) {
     return {
@@ -505,6 +577,8 @@ function openToolEvaluatorModal(toolId) {
   if (!t) return;
 
   const isChildPugh = t.type === "cirrhosis_child_pugh" && Array.isArray(t.childPughDomains);
+  const isDomainSelect = t.type === "domain_select" && Array.isArray(t.domains);
+  const isStageClass = t.type === "stage_classification" && Array.isArray(t.stageOptions);
   const prevAsm = pt ? getLatestAssessmentForTool(pt, t.id) : null;
   let bodyHtml = "";
   let autoDetected = { indices: [], reasons: [] };
@@ -529,6 +603,52 @@ function openToolEvaluatorModal(toolId) {
                 `).join("")}
               </div>
             </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else if (isDomainSelect) {
+    const domAuto = pt ? autoDetectDomainChoices(pt, t) : { choices: {}, reasons: [] };
+    autoDetected = domAuto;
+    const savedChoices = (prevAsm && prevAsm.domainChoices) ? prevAsm.domainChoices : {};
+    bodyHtml = `
+      <div id="toolEvalDomainsBox" style="display:flex; flex-direction:column; gap:10px;">
+        ${t.domains.map(dom => {
+          const fallbackPts = dom.options?.[0]?.points ?? 0;
+          const activePts = savedChoices[dom.key] !== undefined
+            ? Number(savedChoices[dom.key])
+            : (domAuto.choices[dom.key] !== undefined ? Number(domAuto.choices[dom.key]) : Number(fallbackPts));
+          return `
+            <div class="prob-item" style="background:#fff; margin:0; padding:10px;">
+              <div style="font-weight:700; color:#0b2545; margin-bottom:6px;">${escapeHtmlBasic(dom.label)}</div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${(dom.options || []).map(opt => `
+                  <label style="display:flex; align-items:flex-start; gap:8px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; cursor:pointer; background:var(--surface-2); font-size:13px; margin:0;">
+                    <input type="radio" name="dom_${escapeHtmlBasic(dom.key)}" class="dom-radio" data-domain="${escapeHtmlBasic(dom.key)}" value="${opt.points}" ${activePts === Number(opt.points) ? "checked" : ""} onchange="recalcToolModalPreview('${t.id}')" style="width:auto; min-height:auto; margin-top:2px;" />
+                    <span><strong>${opt.points}đ:</strong> ${escapeHtmlBasic(opt.label)}</span>
+                  </label>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else if (isStageClass) {
+    const savedCode = prevAsm?.stageCode || "";
+    bodyHtml = `
+      <div id="toolEvalStageBox" style="display:flex; flex-direction:column; gap:8px;">
+        ${t.stageOptions.map((st, idx) => {
+          const checked = savedCode ? (st.code === savedCode) : (idx === 0);
+          return `
+            <label class="prob-item" style="display:flex; align-items:flex-start; gap:10px; background:#fff; margin:0; padding:10px; cursor:pointer;">
+              <input type="radio" name="stage_choice" class="stage-radio" value="${escapeHtmlBasic(st.code)}" data-idx="${idx}" ${checked ? "checked" : ""} onchange="recalcToolModalPreview('${t.id}')" style="width:auto; min-height:auto; margin-top:4px;" />
+              <div style="flex:1;">
+                <div style="font-weight:700; color:#0b2545; font-size:14px;">${escapeHtmlBasic(st.label || st.code)}</div>
+                ${st.criteria ? `<div style="font-size:12.5px; color:#334155; margin-top:3px;"><strong>Tiêu chuẩn:</strong> ${escapeHtmlBasic(st.criteria)}</div>` : ""}
+                ${st.management ? `<div style="font-size:12.5px; color:#0369a1; margin-top:3px;"><strong>Hướng xử trí:</strong> ${escapeHtmlBasic(st.management)}</div>` : ""}
+              </div>
+            </label>
           `;
         }).join("")}
       </div>
@@ -610,6 +730,22 @@ function reapplyAutoDetectToToolModal(toolId) {
       : "Chưa phát hiện dữ liệu Bilirubin/Albumin/INR trong hồ sơ");
     return;
   }
+  if (t.type === "domain_select" && Array.isArray(t.domains)) {
+    const domAuto = autoDetectDomainChoices(pt, t);
+    Object.entries(domAuto.choices).forEach(([domKey, pts]) => {
+      const radio = document.querySelector(`#toolEvalDomainsBox input[name="dom_${domKey}"][value="${pts}"]`);
+      if (radio) radio.checked = true;
+    });
+    recalcToolModalPreview(toolId);
+    showToast(domAuto.reasons.length
+      ? `Đã tự động điền ${domAuto.reasons.length} thông số từ hồ sơ`
+      : "Không phát hiện thêm dữ liệu tự động phù hợp trong hồ sơ");
+    return;
+  }
+  if (t.type === "stage_classification") {
+    showToast("Vui lòng chọn phân độ / giai đoạn phù hợp bên dưới.");
+    return;
+  }
   const autoDetected = autoDetectToolCheckedIndices(pt, t);
   const autoSet = new Set(autoDetected.indices);
   document.querySelectorAll("#toolEvalChecklistBox .eval-chk").forEach(chk => {
@@ -653,6 +789,107 @@ function recalcToolModalPreview(toolId) {
         </div>
       </div>
     `;
+    return;
+  }
+
+  if (t.type === "domain_select" && Array.isArray(t.domains)) {
+    let score = 0;
+    t.domains.forEach(dom => {
+      const sel = document.querySelector(`#toolEvalDomainsBox input[name="dom_${dom.key}"]:checked`);
+      score += Number(sel ? sel.value : (dom.options?.[0]?.points ?? 0));
+    });
+    const isLowerBetter = t.scoreMode === "lower_abnormal";
+    const maxPossible = Number(t.maxScore || t.domains.reduce((s, d) => s + Math.max(...(d.options || []).map(o => Number(o.points || 0))), 0));
+    const threshLow = Number(t.thresholdLow ?? maxPossible);
+    const threshHigh = Number(t.thresholdHigh ?? 1);
+    const isAbnormal = isLowerBetter ? (score < threshLow) : (score >= threshHigh);
+    const interpText = isAbnormal ? (t.highText || "Bất thường.") : (t.lowText || "Bình thường.");
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong>Tổng điểm: ${score} / ${maxPossible} điểm</strong>
+        <span class="badge ${isAbnormal ? "badge-danger" : "badge-ok"}">${isAbnormal ? "Đánh giá: Bất thường" : "Đánh giá: Bình thường"}</span>
+      </div>
+      <div style="margin-top:6px;">${interpText}</div>
+    `;
+    return;
+  }
+
+  if (t.type === "stage_classification" && Array.isArray(t.stageOptions)) {
+    const sel = document.querySelector("#toolEvalStageBox input[name='stage_choice']:checked");
+    const idx = sel ? Number(sel.dataset.idx || 0) : 0;
+    const st = t.stageOptions[idx] || t.stageOptions[0];
+    const isAbnormal = !!(st && st.isAbnormal);
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong>Phân loại đã chọn: ${escapeHtmlBasic(st?.code || st?.label || "")}</strong>
+        <span class="badge ${isAbnormal ? "badge-danger" : "badge-ok"}">${isAbnormal ? "Cần theo dõi / điều trị" : "Mức nhẹ / ổn định"}</span>
+      </div>
+      ${st?.management ? `<div style="margin-top:6px;"><strong>Hướng xử trí:</strong> ${escapeHtmlBasic(st.management)}</div>` : ""}
+    `;
+    return;
+  }
+
+  if (t.type === "domain_select" && Array.isArray(t.domains)) {
+    const domainChoices = {};
+    let score = 0;
+    t.domains.forEach(dom => {
+      const sel = document.querySelector(`#toolEvalDomainsBox input[name="dom_${dom.key}"]:checked`);
+      const pts = Number(sel ? sel.value : (dom.options?.[0]?.points ?? 0));
+      domainChoices[dom.key] = pts;
+      score += pts;
+    });
+    const isLowerBetter = t.scoreMode === "lower_abnormal";
+    const maxPossible = Number(t.maxScore || t.domains.reduce((s, d) => s + Math.max(...(d.options || []).map(o => Number(o.points || 0))), 0));
+    const threshLow = Number(t.thresholdLow ?? maxPossible);
+    const threshHigh = Number(t.thresholdHigh ?? 1);
+    const autoAbnormal = isLowerBetter ? (score < threshLow) : (score >= threshHigh);
+    const isAbnormal = forceAbnormal ? true : autoAbnormal;
+    const interpText = isAbnormal ? (t.highText || "Bất thường.") : (t.lowText || "Bình thường.");
+
+    pushUndoSnapshot();
+    pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
+    pt.assessments.unshift({
+      id: "ASM-" + Date.now(),
+      toolId: t.id,
+      toolName: t.name,
+      score,
+      maxScore: maxPossible,
+      scoreText: `${score}/${maxPossible}đ`,
+      domainChoices,
+      isAbnormal,
+      summary: `${score}/${maxPossible} điểm — ${interpText}`,
+      timestamp: ts
+    });
+    saveDb(pt.id);
+    closeModal();
+    renderToolsSection(pt);
+    if (uiState.activeSection === "overview") renderOverviewSection(pt);
+    return;
+  }
+
+  if (t.type === "stage_classification" && Array.isArray(t.stageOptions)) {
+    const sel = document.querySelector("#toolEvalStageBox input[name='stage_choice']:checked");
+    const idx = sel ? Number(sel.dataset.idx || 0) : 0;
+    const st = t.stageOptions[idx] || t.stageOptions[0];
+    const isAbnormal = forceAbnormal ? true : !!(st && st.isAbnormal);
+    pushUndoSnapshot();
+    pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
+    pt.assessments.unshift({
+      id: "ASM-" + Date.now(),
+      toolId: t.id,
+      toolName: t.name,
+      score: idx + 1,
+      maxScore: t.stageOptions.length,
+      scoreText: st?.code || st?.label || "Đã phân loại",
+      stageCode: st?.code || "",
+      isAbnormal,
+      summary: `${st?.label || st?.code || ""}${st?.management ? ` — ${st.management}` : ""}`,
+      timestamp: ts
+    });
+    saveDb(pt.id);
+    closeModal();
+    renderToolsSection(pt);
+    if (uiState.activeSection === "overview") renderOverviewSection(pt);
     return;
   }
 
@@ -769,9 +1006,118 @@ function openEditToolModal(toolId) {
   openToolEditorModal(t);
 }
 
-function openToolEditorModal(existingTool) {
-  const isEdit = !!existingTool;
-  const isChildPugh = !!(existingTool && existingTool.type === "cirrhosis_child_pugh" && Array.isArray(existingTool.childPughDomains));
+function switchNewToolEditorType(newType) {
+  const name = document.getElementById("tiName")?.value || "";
+  const diseaseTag = document.getElementById("tiDisease")?.value || "";
+  const highText = document.getElementById("tiHighText")?.value || "Nguy cơ cao / Cần can thiệp.";
+  const lowText = document.getElementById("tiLowText")?.value || "Chưa ghi nhận bất thường.";
+  const draft = {
+    id: null,
+    name,
+    diseaseTag,
+    type: newType,
+    highText,
+    lowText,
+    thresholdHigh: newType === "checklist_panel" ? 2 : 1,
+    checklistItems: [
+      { label: "Tiêu chí / hạng mục 1", points: 1 },
+      { label: "Tiêu chí / hạng mục 2", points: 1 }
+    ],
+    domains: [
+      {
+        key: "dom_1",
+        label: "Nhóm thông số 1",
+        options: [
+          { points: 0, label: "Mức 0 (bình thường)" },
+          { points: 1, label: "Mức 1 (nhẹ/vừa)" },
+          { points: 2, label: "Mức 2 (nặng)" }
+        ]
+      }
+    ],
+    stageOptions: [
+      { code: "Độ I", label: "Độ I — Nhẹ", criteria: "Tiêu chuẩn độ I", management: "Hướng xử trí độ I", isAbnormal: false },
+      { code: "Độ II", label: "Độ II — Vừa / Nặng", criteria: "Tiêu chuẩn độ II", management: "Hướng xử trí độ II", isAbnormal: true }
+    ]
+  };
+  openToolEditorModal(draft, true);
+}
+
+function addToolEditorDomainBlock() {
+  const box = document.getElementById("tiDomainsBox");
+  if (!box) return;
+  const idx = box.querySelectorAll(".ti-dom-block").length + 1;
+  const div = document.createElement("div");
+  div.className = "ti-dom-block prob-item";
+  div.dataset.domainKey = "dom_" + Date.now();
+  div.style.cssText = "background:#fff; margin:0; padding:8px;";
+  div.innerHTML = `
+    <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+      <input type="text" class="ti-dom-lbl" value="Nhóm thông số ${idx}" style="font-weight:700; flex:1;" />
+      <button type="button" class="btn-xs" onclick="addToolEditorDomainOpt(this)">+ Mức</button>
+      <button type="button" class="btn-xs btn-danger" onclick="this.closest('.ti-dom-block').remove()">×</button>
+    </div>
+    <div class="ti-dom-opts" style="display:flex; flex-direction:column; gap:5px;">
+      <div class="ti-dom-opt-row" style="display:flex; gap:6px; align-items:center;">
+        <input type="number" step="0.5" class="ti-dom-opt-pts" value="0" style="width:70px; min-height:36px;" title="Điểm" />
+        <input type="text" class="ti-dom-opt-lbl" placeholder="Mô tả mức chọn..." style="flex:1; min-height:36px;" />
+        <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
+      </div>
+      <div class="ti-dom-opt-row" style="display:flex; gap:6px; align-items:center;">
+        <input type="number" step="0.5" class="ti-dom-opt-pts" value="1" style="width:70px; min-height:36px;" title="Điểm" />
+        <input type="text" class="ti-dom-opt-lbl" placeholder="Mô tả mức chọn..." style="flex:1; min-height:36px;" />
+        <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
+      </div>
+    </div>
+  `;
+  box.appendChild(div);
+  enhanceAllInputsWithClearAndSuggest(div);
+}
+
+function addToolEditorDomainOpt(btn) {
+  const optsBox = btn.closest(".ti-dom-block")?.querySelector(".ti-dom-opts");
+  if (!optsBox) return;
+  const row = document.createElement("div");
+  row.className = "ti-dom-opt-row";
+  row.style.cssText = "display:flex; gap:6px; align-items:center;";
+  row.innerHTML = `
+    <input type="number" step="0.5" class="ti-dom-opt-pts" value="1" style="width:70px; min-height:36px;" title="Điểm" />
+    <input type="text" class="ti-dom-opt-lbl" placeholder="Mô tả mức chọn..." style="flex:1; min-height:36px;" />
+    <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
+  `;
+  optsBox.appendChild(row);
+  enhanceAllInputsWithClearAndSuggest(row);
+}
+
+function addToolEditorStageRow() {
+  const box = document.getElementById("tiStagesBox");
+  if (!box) return;
+  const idx = box.querySelectorAll(".ti-stage-row").length + 1;
+  const div = document.createElement("div");
+  div.className = "ti-stage-row prob-item";
+  div.style.cssText = "background:#fff; margin:0; padding:8px; display:flex; flex-direction:column; gap:6px;";
+  div.innerHTML = `
+    <div style="display:flex; gap:6px; align-items:center;">
+      <input type="text" class="ti-st-code" value="Mức ${idx}" placeholder="Mã (VD: BCLC A)" style="width:120px; font-weight:700;" />
+      <input type="text" class="ti-st-lbl" placeholder="Tên phân độ / giai đoạn..." style="flex:1;" />
+      <label style="display:flex; align-items:center; gap:4px; margin:0; font-size:12px; white-space:nowrap;">
+        <input type="checkbox" class="ti-st-abn" checked style="width:auto; min-height:auto;" /> Bất thường
+      </label>
+      <button type="button" class="btn-xs btn-danger" onclick="this.closest('.ti-stage-row').remove()">×</button>
+    </div>
+    <input type="text" class="ti-st-crit" placeholder="Tiêu chuẩn chẩn đoán / phân độ..." style="font-size:12.5px;" />
+    <input type="text" class="ti-st-mgmt" placeholder="Hướng xử trí khuyến cáo..." style="font-size:12.5px;" />
+  `;
+  box.appendChild(div);
+  enhanceAllInputsWithClearAndSuggest(div);
+}
+
+function openToolEditorModal(existingTool, forceCreate = false) {
+  const isEdit = !!(existingTool && existingTool.id && !forceCreate);
+  const toolType = existingTool?.type || "checklist_panel";
+  const isChildPugh = !!(existingTool && toolType === "cirrhosis_child_pugh" && Array.isArray(existingTool.childPughDomains));
+  const isDomainSelect = !!(existingTool && toolType === "domain_select" && Array.isArray(existingTool.domains));
+  const isStageClass = !!(existingTool && toolType === "stage_classification" && Array.isArray(existingTool.stageOptions));
+  const isLowerMode = existingTool?.scoreMode === "lower_abnormal";
   const items = existingTool ? normalizeChecklistItems(existingTool.checklistItems, existingTool.fields) : [
     { label: "Tiêu chí / hạng mục 1", points: 1 },
     { label: "Tiêu chí / hạng mục 2", points: 1 }
@@ -795,10 +1141,21 @@ function openToolEditorModal(existingTool) {
       </div>
     </div>
 
+    ${!isEdit ? `
+      <div style="margin-top:8px;">
+        <label>Loại công cụ / thang điểm</label>
+        <select id="tiTypeSelect" onchange="switchNewToolEditorType(this.value)">
+          <option value="checklist_panel" ${toolType === "checklist_panel" ? "selected" : ""}>Checklist cộng điểm (chọn nhiều tiêu chí)</option>
+          <option value="domain_select" ${toolType === "domain_select" ? "selected" : ""}>Thang điểm theo nhóm (mỗi nhóm chọn 1 mức)</option>
+          <option value="stage_classification" ${toolType === "stage_classification" ? "selected" : ""}>Phân loại / Phân độ (chọn 1 giai đoạn/độ)</option>
+        </select>
+      </div>
+    ` : ""}
+
     <div class="grid-2" style="margin-top:8px;">
       <div>
-        <label>Ngưỡng điểm đánh giá là Bất thường (≥)</label>
-        <input type="number" id="tiThreshold" value="${existingTool?.thresholdHigh ?? 2}" />
+        <label>${isLowerMode ? "Ngưỡng điểm Bình thường tối thiểu (≥)" : "Ngưỡng điểm đánh giá là Bất thường (≥)"}</label>
+        <input type="number" step="0.5" id="tiThreshold" value="${isLowerMode ? (existingTool?.thresholdLow ?? 12) : (existingTool?.thresholdHigh ?? 2)}" />
       </div>
       <div>
         <label>Kết luận khi Bất thường</label>
@@ -830,6 +1187,56 @@ function openToolEditorModal(existingTool) {
           `).join("")}
         </div>
       </div>
+    ` : isDomainSelect ? `
+      <div style="margin-top:12px;">
+        <div class="prob-top" style="margin-bottom:6px;">
+          <label style="margin:0;">Các nhóm thông số (mỗi nhóm chọn 1 mức)</label>
+          <button type="button" class="btn-xs btn-primary" onclick="addToolEditorDomainBlock()">+ Thêm nhóm</button>
+        </div>
+        <div id="tiDomainsBox" style="display:flex; flex-direction:column; gap:8px;">
+          ${(existingTool.domains || []).map(dom => `
+            <div class="ti-dom-block prob-item" data-domain-key="${escapeHtmlBasic(dom.key)}" style="background:#fff; margin:0; padding:8px;">
+              <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+                <input type="text" class="ti-dom-lbl" value="${escapeHtmlBasic(dom.label)}" style="font-weight:700; flex:1;" />
+                <button type="button" class="btn-xs" onclick="addToolEditorDomainOpt(this)">+ Mức</button>
+                <button type="button" class="btn-xs btn-danger" onclick="this.closest('.ti-dom-block').remove()">×</button>
+              </div>
+              <div class="ti-dom-opts" style="display:flex; flex-direction:column; gap:5px;">
+                ${(dom.options || []).map(opt => `
+                  <div class="ti-dom-opt-row" style="display:flex; gap:6px; align-items:center;">
+                    <input type="number" step="0.5" class="ti-dom-opt-pts" value="${opt.points}" style="width:70px; min-height:36px;" title="Điểm" />
+                    <input type="text" class="ti-dom-opt-lbl" value="${escapeHtmlBasic(opt.label)}" placeholder="Mô tả mức chọn..." style="flex:1; min-height:36px;" />
+                    <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    ` : isStageClass ? `
+      <div style="margin-top:12px;">
+        <div class="prob-top" style="margin-bottom:6px;">
+          <label style="margin:0;">Các mức Phân độ / Phân giai đoạn</label>
+          <button type="button" class="btn-xs btn-primary" onclick="addToolEditorStageRow()">+ Thêm mức</button>
+        </div>
+        <div id="tiStagesBox" style="display:flex; flex-direction:column; gap:8px;">
+          ${(existingTool.stageOptions || []).map(st => `
+            <div class="ti-stage-row prob-item" style="background:#fff; margin:0; padding:8px; display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="text" class="ti-st-code" value="${escapeHtmlBasic(st.code || "")}" placeholder="Mã (VD: BCLC A)" style="width:120px; font-weight:700;" />
+                <input type="text" class="ti-st-lbl" value="${escapeHtmlBasic(st.label || "")}" placeholder="Tên phân độ / giai đoạn..." style="flex:1;" />
+                <label style="display:flex; align-items:center; gap:4px; margin:0; font-size:12px; white-space:nowrap;">
+                  <input type="checkbox" class="ti-st-abn" ${st.isAbnormal ? "checked" : ""} style="width:auto; min-height:auto;" /> Bất thường
+                </label>
+                <button type="button" class="btn-xs btn-danger" onclick="this.closest('.ti-stage-row').remove()">×</button>
+              </div>
+              <input type="text" class="ti-st-crit" value="${escapeHtmlBasic(st.criteria || "")}" placeholder="Tiêu chuẩn chẩn đoán / phân độ..." style="font-size:12.5px;" />
+              <input type="text" class="ti-st-mgmt" value="${escapeHtmlBasic(st.management || "")}" placeholder="Hướng xử trí khuyến cáo..." style="font-size:12.5px;" />
+            </div>
+          `).join("")}
+        </div>
+      </div>
     ` : `
       <div style="margin-top:12px;">
         <div class="prob-top" style="margin-bottom:6px;">
@@ -840,7 +1247,7 @@ function openToolEditorModal(existingTool) {
           ${items.map(it => `
             <div class="ti-crit-row" style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
               <input type="text" class="ti-lbl" value="${it.label.replace(/"/g, "&quot;")}" placeholder="Nội dung tiêu chí..." style="flex:1;" />
-              <input type="number" class="ti-pts" value="${it.points}" style="width:74px; min-height:42px;" title="Điểm" />
+              <input type="number" step="0.5" class="ti-pts" value="${it.points}" style="width:74px; min-height:42px;" title="Điểm" />
               <button type="button" class="btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>
             </div>
           `).join("")}
@@ -878,7 +1285,11 @@ function saveToolFromEditor(existingId) {
   if (!name) return alert("Vui lòng nhập tên công cụ.");
 
   const cpBox = document.getElementById("tiChildPughDomainsBox");
+  const domBox = document.getElementById("tiDomainsBox");
+  const stageBox = document.getElementById("tiStagesBox");
   let childPughDomains = null;
+  let domains = null;
+  let stageOptions = null;
   let checklistItems = [];
 
   if (cpBox) {
@@ -891,6 +1302,26 @@ function saveToolFromEditor(existingId) {
       }));
       return { key, label, options };
     });
+  } else if (domBox) {
+    domains = Array.from(domBox.querySelectorAll(".ti-dom-block")).map((domEl, i) => {
+      const key = domEl.dataset.domainKey || ("dom_" + (i + 1));
+      const label = (domEl.querySelector(".ti-dom-lbl")?.value || "").trim();
+      const options = Array.from(domEl.querySelectorAll(".ti-dom-opt-row")).map(row => ({
+        points: Number(row.querySelector(".ti-dom-opt-pts")?.value ?? 0),
+        label: (row.querySelector(".ti-dom-opt-lbl")?.value || "").trim()
+      })).filter(o => o.label);
+      return { key, label, options };
+    }).filter(d => d.label && d.options.length);
+    if (!domains.length) return alert("Vui lòng nhập ít nhất 1 nhóm thông số có mức chọn.");
+  } else if (stageBox) {
+    stageOptions = Array.from(stageBox.querySelectorAll(".ti-stage-row")).map(row => ({
+      code: (row.querySelector(".ti-st-code")?.value || "").trim(),
+      label: (row.querySelector(".ti-st-lbl")?.value || "").trim(),
+      criteria: (row.querySelector(".ti-st-crit")?.value || "").trim(),
+      management: (row.querySelector(".ti-st-mgmt")?.value || "").trim(),
+      isAbnormal: !!row.querySelector(".ti-st-abn")?.checked
+    })).filter(s => s.code || s.label);
+    if (!stageOptions.length) return alert("Vui lòng nhập ít nhất 1 mức phân độ / giai đoạn.");
   } else {
     const critRows = Array.from(document.querySelectorAll("#tiCriteriaRows .ti-crit-row"));
     checklistItems = critRows.map(r => ({
@@ -901,13 +1332,18 @@ function saveToolFromEditor(existingId) {
   }
 
   const existingObj = existingId ? rulePack.clinicalTools.find(x => x.id === existingId) : null;
+  const selType = document.getElementById("tiTypeSelect")?.value;
+  const finalType = existingObj?.type || selType || (domains ? "domain_select" : (stageOptions ? "stage_classification" : "checklist_panel"));
+  const threshVal = Number(document.getElementById("tiThreshold").value ?? 2);
+  const isLowerMode = existingObj?.scoreMode === "lower_abnormal";
+
   const toolObj = {
     id: existingId || ("custom_tool_" + Date.now()),
     name,
     diseaseTag: document.getElementById("tiDisease").value.trim() || "Tổng quát",
-    type: existingObj?.type || "checklist_panel",
-    ...(childPughDomains ? { childPughDomains } : { checklistItems }),
-    thresholdHigh: Number(document.getElementById("tiThreshold").value ?? 2),
+    type: finalType,
+    ...(childPughDomains ? { childPughDomains } : domains ? { domains } : stageOptions ? { stageOptions } : { checklistItems }),
+    ...(isLowerMode ? { scoreMode: "lower_abnormal", thresholdLow: threshVal } : { thresholdHigh: threshVal }),
     highText: document.getElementById("tiHighText").value.trim() || "Có dấu hiệu bất thường.",
     lowText: document.getElementById("tiLowText").value.trim() || "Chưa ghi nhận bất thường."
   };
@@ -921,6 +1357,10 @@ function saveToolFromEditor(existingId) {
   saveDb(getCurrentPatient()?.id || null, { syncSharedMeta: true });
   closeModal();
   if (getCurrentPatient()) renderToolsSection(getCurrentPatient());
+  if (typeof rerenderActiveRepo === "function" && (document.getElementById("standaloneRepoContainer") || document.getElementById("repositoryWorkspaceContainer")?.innerHTML)) {
+    rerenderActiveRepo();
+  }
+  showToast(existingId ? "Đã cập nhật thang điểm & đồng bộ kho" : "Đã thêm thang điểm mới vào kho");
 }
 
 function deleteToolWithConfirm(toolId) {
@@ -4168,6 +4608,7 @@ function renderRepositoryIntoTarget(container) {
         <button type="button" class="chip ${sub === "drugs" ? "active" : ""}" onclick="switchRepoSubTab('drugs')">Thuốc &amp; Liều</button>
         <button type="button" class="chip ${sub === "organs" ? "active" : ""}" onclick="switchRepoSubTab('organs')">Khám cơ quan</button>
         <button type="button" class="chip ${sub === "next_labs" ? "active" : ""}" onclick="switchRepoSubTab('next_labs')">CLS</button>
+        <button type="button" class="chip ${sub === "tools" ? "active" : ""}" onclick="switchRepoSubTab('tools')">Thang điểm</button>
       </div>
 
       <div style="margin-bottom:10px;">
@@ -4200,6 +4641,7 @@ function renderRepositoryBodyOnly(container) {
   else if (sub === "drugs") renderRepoDrugsTab(body, q);
   else if (sub === "organs") renderRepoOrgansTab(body, q);
   else if (sub === "next_labs") renderRepoNextLabsTab(body, q);
+  else if (sub === "tools") renderRepoToolsTab(body, q);
 
   enhanceAllInputsWithClearAndSuggest(body);
 }
@@ -5270,6 +5712,43 @@ function toggleRepoLabGroup(groupName) {
 function toggleRepoNextLabsListSection() {
   uiState.openRepoNextLabsList = !uiState.openRepoNextLabsList;
   renderRepositoryBodyOnly();
+}
+
+function renderRepoToolsTab(body, q) {
+  const tools = (rulePack.clinicalTools || []).filter(t =>
+    !q ||
+    String(t.name || "").toLowerCase().includes(q) ||
+    String(t.diseaseTag || "").toLowerCase().includes(q)
+  );
+  const typeLabel = (t) => {
+    if (t.type === "stage_classification") return "Phân loại / Phân độ";
+    if (t.type === "domain_select" || t.type === "cirrhosis_child_pugh") return "Nhóm lựa chọn";
+    return "Checklist điểm";
+  };
+  body.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      <div class="muted" style="font-size:12.5px;">
+        Tổng ${tools.length} thang điểm, phân loại &amp; phân độ lâm sàng (Admin chỉnh sửa sẽ đồng bộ lên Cloud).
+      </div>
+      <button type="button" class="btn-sm btn-primary" onclick="openCreateToolModal()">+ Thêm thang điểm / phân loại</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      ${tools.length === 0 ? `<div class="muted">Không tìm thấy thang điểm phù hợp.</div>` : tools.map(t => `
+        <div class="repo-item-card" style="padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="flex:1; min-width:0; cursor:pointer;" onclick="openEditToolModal('${escapeHtmlBasic(t.id)}')">
+            <div style="font-weight:700; color:#0b2545; font-size:13.5px;">${escapeHtmlBasic(t.name)}</div>
+            <div class="muted" style="font-size:12px; margin-top:2px;">
+              ${escapeHtmlBasic(t.diseaseTag || "Tổng quát")} • <span class="badge" style="font-size:10.5px;">${typeLabel(t)}</span>
+            </div>
+          </div>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button type="button" class="btn-xs" onclick="openEditToolModal('${escapeHtmlBasic(t.id)}')">Sửa</button>
+            <button type="button" class="btn-xs btn-danger" onclick="deleteToolWithConfirm('${escapeHtmlBasic(t.id)}')">×</button>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
 }
 
 function renderRepoNextLabsTab(body, q) {

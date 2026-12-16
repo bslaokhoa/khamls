@@ -2032,9 +2032,14 @@ function getNormalizedLabGroup(item) {
   const grpLow = rawGrp.toLowerCase();
   const nameLow = String(item.name || "").toLowerCase();
   const codeUp = String(item.code || "").toUpperCase();
-  const isFluidOrUrine = grpLow.includes("dịch") || grpLow.includes("nước tiểu") ||
+  const isImagingOrUs = grpLow.includes("siêu âm") || grpLow.includes("hình ảnh") ||
+    nameLow.includes("siêu âm") || nameLow.includes("x-quang") || nameLow.includes("ct ") || nameLow.includes("mri ") || nameLow.includes("nội soi") ||
+    codeUp.startsWith("US_") || codeUp === "ECHO";
+  const isFluidOrUrine = !isImagingOrUs && (
+    grpLow.includes("dịch") || grpLow.includes("nước tiểu") ||
     nameLow.includes("dịch màng") || nameLow.includes("dịch báng") || nameLow.includes("dịch não tủy") || nameLow.includes("nước tiểu") || nameLow.includes("niệu") ||
-    /^(ASC_|DMB_|DMP_|DNT_|CSF_|PLEUR_|DICH_|URINE_)/.test(codeUp);
+    /^(ASC_|DMB_|DMP_|DNT_|CSF_|PLEUR_|DICH_|URINE_)/.test(codeUp)
+  );
 
   if (!isFluidOrUrine && isCbcLabItem(item, meta)) return "Công thức máu";
 
@@ -2064,10 +2069,13 @@ function getNormalizedLabGroup(item) {
   ) {
     return "Khí máu - Hồi sức";
   }
+  if (grpLower.includes("siêu âm") || name.includes("siêu âm") || code.startsWith("US_") || code === "ECHO") {
+    return "Siêu âm";
+  }
   if (
-    grpLower.includes("hình ảnh") || grpLower.includes("thăm dò") ||
-    ["ECG", "CXR", "ECHO", "US_ABD"].includes(code) ||
-    name.includes("siêu âm") || name.includes("x-quang") || name.includes("điện tâm đồ") || name.includes("ct ")
+    grpLower.includes("hình ảnh") || grpLower.includes("thăm dò") || grpLower.includes("cđha") ||
+    ["ECG", "CXR", "CT_CHEST", "CT_ABD", "CT_BRAIN", "ENDO_GI"].includes(code) ||
+    name.includes("x-quang") || name.includes("điện tâm đồ") || name.includes("ct ") || name.includes("nội soi")
   ) {
     return "Chẩn đoán hình ảnh & TDCN";
   }
@@ -2307,6 +2315,7 @@ function renderLabsByDateList(pt, selectedDate = "all") {
     "Đông máu",
     "Khí máu - Hồi sức",
     "Nước tiểu",
+    "Siêu âm",
     "Chẩn đoán hình ảnh & TDCN"
   ];
   const groupKeys = Array.from(groupMap.keys()).sort((a, b) => {

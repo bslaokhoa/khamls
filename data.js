@@ -87,11 +87,24 @@ const DEFAULT_LAB_CATALOG = [
   { code: "URINE_COLOR", name: "Màu sắc nước tiểu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
   { code: "URINE_CLARITY", name: "Độ trong nước tiểu", unit: "mô tả", group: "Nước tiểu", isNumeric: false },
 
+  // Siêu âm
+  { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_ABD", name: "Siêu âm bụng tổng quát", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_KUB", name: "Siêu âm thận – tiết niệu", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_PLEURA", name: "Siêu âm màng phổi / dịch màng phổi", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_DVT", name: "Siêu âm Doppler tĩnh mạch chi dưới", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_CAROTID", name: "Siêu âm Doppler động mạch cảnh", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_THYROID", name: "Siêu âm tuyến giáp", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_SOFT", name: "Siêu âm phần mềm / hạch", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+  { code: "US_FIBRO", name: "Siêu âm đàn hồi mô gan (FibroScan/ARFI)", unit: "mô tả", group: "Siêu âm", isNumeric: false },
+
   // Chẩn đoán hình ảnh & TDCN
   { code: "ECG", name: "Điện tâm đồ (ECG)", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
   { code: "CXR", name: "X-quang ngực thẳng", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
-  { code: "ECHO", name: "Siêu âm tim", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
-  { code: "US_ABD", name: "Siêu âm bụng tổng quát", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false }
+  { code: "CT_CHEST", name: "CT-Scan ngực", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
+  { code: "CT_ABD", name: "CT-Scan bụng – chậu", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
+  { code: "CT_BRAIN", name: "CT-Scan sọ não", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false },
+  { code: "ENDO_GI", name: "Nội soi dạ dày – tá tràng", unit: "mô tả", group: "Chẩn đoán hình ảnh & TDCN", isNumeric: false }
 ];
 
 const DEFAULT_CLINICAL_TOOLS = [
@@ -468,6 +481,693 @@ const DEFAULT_CLINICAL_TOOLS = [
     ],
     highText: "Giảm điểm Barthel (< 80/100đ: 60–79đ phụ thuộc nhẹ; 40–59đ phụ thuộc trung bình; 20–39đ phụ thuộc nặng; < 20đ phụ thuộc hoàn toàn) → Cần lập kế hoạch PHCN & chăm sóc hỗ trợ.",
     lowText: "Độc lập chức năng sinh hoạt theo chỉ số Barthel (80–100/100 điểm)."
+  },
+  {
+    id: "vte_padua_score",
+    name: "Thang điểm Padua — Nguy cơ Huyết khối Tĩnh mạch Nội khoa (ACCP / ASH)",
+    diseaseTag: "Dự phòng VTE nội khoa",
+    priorityRank: 19,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Ung thư đang hoạt động (di căn tại chỗ/xa hoặc hóa/xạ trị trong 6 tháng qua) (+3 điểm)", points: 3 },
+      { label: "Tiền sử thuyên tắc huyết khối tĩnh mạch (DVT/PE, trừ huyết khối TM nông) (+3 điểm)", points: 3 },
+      { label: "Giảm vận động (nằm giường tại chỗ, chỉ đi vệ sinh được ≥ 3 ngày) (+3 điểm)", points: 3 },
+      { label: "Tình trạng tăng đông đã biết (AT-III, Protein C/S, Factor V Leiden, G20210A, APS) (+3 điểm)", points: 3 },
+      { label: "Chấn thương và/hoặc phẫu thuật gần đây (≤ 1 tháng) (+2 điểm)", points: 2 },
+      { label: "Tuổi cao (≥ 70 tuổi) (+1 điểm)", points: 1 },
+      { label: "Suy tim và/hoặc suy hô hấp (+1 điểm)", points: 1 },
+      { label: "Nhồi máu cơ tim cấp và/hoặc đột quỵ thiếu máu não cấp (+1 điểm)", points: 1 },
+      { label: "Nhiễm trùng cấp và/hoặc bệnh lý thấp khớp cấp (+1 điểm)", points: 1 },
+      { label: "Béo phì (BMI ≥ 30 kg/m²) (+1 điểm)", points: 1 },
+      { label: "Đang điều trị nội tiết tố (hormone) (+1 điểm)", points: 1 }
+    ],
+    thresholdHigh: 4,
+    highText: "Padua ≥ 4 điểm: Nguy cơ VTE CAO (11% nếu không dự phòng) → Khuyến cáo dự phòng huyết khối (LMWH / UFH / Fondaparinux; hoặc dự phòng cơ học nếu IMPROVE ≥ 7 / chống chỉ định).",
+    lowText: "Padua < 4 điểm: Nguy cơ VTE thấp (0.3%) → Chưa cần dự phòng thuốc thường quy, vận động sớm & đánh giá lại khi diễn biến thay đổi."
+  },
+  {
+    id: "vte_improve_bleed_score",
+    name: "Thang điểm IMPROVE — Nguy cơ Chảy máu khi Dự phòng VTE (ACCP)",
+    diseaseTag: "Dự phòng VTE / Nguy cơ xuất huyết",
+    priorityRank: 20,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Loét dạ dày – tá tràng đang hoạt động (+4.5 điểm)", points: 4.5 },
+      { label: "Chảy máu trong vòng 3 tháng trước nhập viện (+4 điểm)", points: 4 },
+      { label: "Tiểu cầu < 50 G/L (< 50 × 10⁹/L) (+4 điểm)", points: 4 },
+      { label: "Tuổi ≥ 85 tuổi (+3.5 điểm; không cộng dồn với 40–84 tuổi)", points: 3.5 },
+      { label: "Suy gan (INR > 1.5) (+2.5 điểm)", points: 2.5 },
+      { label: "Suy thận nặng (eGFR < 30 ml/ph/1.73m²) (+2.5 điểm; không cộng dồn với 30–59)", points: 2.5 },
+      { label: "Nhập khoa Hồi sức tích cực / Tim mạch can thiệp (ICU/CCU) (+2.5 điểm)", points: 2.5 },
+      { label: "Có catheter tĩnh mạch trung tâm (+2 điểm)", points: 2 },
+      { label: "Bệnh lý thấp khớp đang hoạt động (+2 điểm)", points: 2 },
+      { label: "Ung thư đang hoạt động (trong 6 tháng qua) (+2 điểm)", points: 2 },
+      { label: "Tuổi 40–84 tuổi (+1.5 điểm)", points: 1.5 },
+      { label: "Giới nam (+1 điểm)", points: 1 },
+      { label: "Suy thận trung bình (eGFR 30–59 ml/ph/1.73m²) (+1 điểm)", points: 1 }
+    ],
+    thresholdHigh: 7,
+    highText: "IMPROVE ≥ 7 điểm: Nguy cơ chảy máu CAO → Tránh chống đông dự phòng nếu có thể; ưu tiên dự phòng cơ học & kiểm soát yếu tố nguy cơ chảy máu.",
+    lowText: "IMPROVE < 7 điểm: Nguy cơ chảy máu thấp → Có thể dự phòng VTE bằng thuốc an toàn nếu Padua ≥ 4."
+  },
+  {
+    id: "cv_spesi_score",
+    name: "Thang điểm sPESI — Tiên lượng Thuyên tắc phổi cấp (ESC 2019)",
+    diseaseTag: "Thuyên tắc phổi (PE)",
+    priorityRank: 21,
+    type: "checklist_panel",
+    checklistItems: [
+      { label: "Tuổi > 80 tuổi (+1 điểm)", points: 1 },
+      { label: "Tiền sử ung thư (+1 điểm)", points: 1 },
+      { label: "Tiền sử bệnh tim phổi mạn tính (suy tim hoặc bệnh phổi mạn) (+1 điểm)", points: 1 },
+      { label: "Mạch ≥ 110 lần/phút (+1 điểm)", points: 1 },
+      { label: "Huyết áp tâm thu < 100 mmHg (+1 điểm)", points: 1 },
+      { label: "SpO₂ < 90% (+1 điểm)", points: 1 }
+    ],
+    thresholdHigh: 1,
+    highText: "sPESI ≥ 1 điểm: Nguy cơ tử vong 30 ngày CAO/TRUNG BÌNH (~8.9%) → Nhập viện theo dõi sát, đánh giá rối loạn chức năng thất phải & Troponin.",
+    lowText: "sPESI = 0 điểm: Nguy cơ thấp (~1.1%) → Cân nhắc xuất viện sớm/điều trị ngoại trú nếu ổn định và tuân thủ tốt."
+  },
+  {
+    id: "gi_bclc_staging",
+    name: "Phân giai đoạn Ung thư biểu mô tế bào gan BCLC 2022 (EASL / AASLD)",
+    diseaseTag: "Ung thư gan (HCC)",
+    priorityRank: 22,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "BCLC 0",
+        label: "BCLC 0 — Rất sớm (Very early stage)",
+        criteria: "1 khối u đơn độc ≤ 2 cm, không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn (Child-Pugh A); ECOG PS 0.",
+        management: "Ưu tiên Cắt gan (nếu đủ điều kiện) hoặc Đốt sóng cao tần/vi sóng (RFA/MWA); cân nhắc ghép gan nếu nguy cơ tái phát cao.",
+        isAbnormal: true
+      },
+      {
+        code: "BCLC A",
+        label: "BCLC A — Giai đoạn sớm (Early stage)",
+        criteria: "1 khối u > 2 cm hoặc ≤ 3 khối u mỗi u ≤ 3 cm, không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 0.",
+        management: "Cắt gan (u đơn độc, không tăng áp lực tĩnh mạch cửa nặng), Ghép gan (tiêu chuẩn Milan nếu không cắt được) hoặc RFA/MWA.",
+        isAbnormal: true
+      },
+      {
+        code: "BCLC B",
+        label: "BCLC B — Giai đoạn trung gian (Intermediate stage)",
+        criteria: "Nhiều khối u (> 3 u hoặc ngoài tiêu chuẩn A), không xâm lấn mạch máu, không di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 0.",
+        management: "Ghép gan (nếu đạt tiêu chuẩn mở rộng), Nút mạch hóa chất (TACE) nếu u khu trú/tiếp cận được, hoặc Liệu pháp toàn thân nếu lan tỏa/kháng TACE.",
+        isAbnormal: true
+      },
+      {
+        code: "BCLC C",
+        label: "BCLC C — Giai đoạn tiến triển (Advanced stage)",
+        criteria: "Có xâm lấn tĩnh mạch cửa (macrovascular invasion) và/hoặc di căn ngoài gan; chức năng gan bảo tồn; ECOG PS 1–2.",
+        management: "Liệu pháp toàn thân bước 1 (Atezolizumab + Bevacizumab hoặc Durvalumab + Tremelimumab; thay thế: Sorafenib / Lenvatinib).",
+        isAbnormal: true
+      },
+      {
+        code: "BCLC D",
+        label: "BCLC D — Giai đoạn cuối (Terminal stage)",
+        criteria: "Suy gan mất bù nặng (Child-Pugh C không đủ điều kiện ghép gan) và/hoặc thể trạng ECOG PS 3–4 (bất kể kích thước/số lượng u).",
+        management: "Chăm sóc giảm nhẹ, kiểm soát triệu chứng & nâng đỡ toàn diện (Best Supportive Care).",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Đã phân giai đoạn HCC theo BCLC 2022 → Lựa chọn chiến lược điều trị đa mô thức phù hợp.",
+    lowText: "Chưa chọn giai đoạn BCLC."
+  },
+  {
+    id: "cv_heart_score",
+    name: "Thang điểm HEART — Đau ngực cấp & Nguy cơ MACE 6 tuần (0–10đ)",
+    diseaseTag: "Đau ngực cấp / Hội chứng vành cấp",
+    priorityRank: 23,
+    type: "domain_select",
+    maxScore: 10,
+    thresholdHigh: 4,
+    domains: [
+      {
+        key: "history",
+        label: "H — Bệnh sử đau ngực (History)",
+        options: [
+          { points: 0, label: "Ít nghi ngờ ĐMV (triệu chứng không đặc hiệu)" },
+          { points: 1, label: "Nghi ngờ vừa (phối hợp triệu chứng điển hình & không điển hình)" },
+          { points: 2, label: "Rất nghi ngờ (đau thắt ngực kiểu ĐMV điển hình)" }
+        ]
+      },
+      {
+        key: "ecg",
+        label: "E — Điện tâm đồ (ECG)",
+        options: [
+          { points: 0, label: "Bình thường hoàn toàn" },
+          { points: 1, label: "Rối loạn tái cực không đặc hiệu / LBBB / LVH / Digoxin" },
+          { points: 2, label: "ST chênh lên hoặc chênh xuống có ý nghĩa (không do LBBB/LVH)" }
+        ]
+      },
+      {
+        key: "age",
+        label: "A — Tuổi (Age)",
+        options: [
+          { points: 0, label: "< 45 tuổi" },
+          { points: 1, label: "45–64 tuổi" },
+          { points: 2, label: "≥ 65 tuổi" }
+        ]
+      },
+      {
+        key: "risk",
+        label: "R — Yếu tố nguy cơ tim mạch (Risk factors)",
+        options: [
+          { points: 0, label: "Không có yếu tố nguy cơ nào" },
+          { points: 1, label: "1–2 yếu tố nguy cơ (THA, ĐTĐ, RLLM, hút thuốc, béo phì, tiền sử GĐ)" },
+          { points: 2, label: "≥ 3 yếu tố nguy cơ hoặc đã có bệnh xơ vữa mạch máu (ĐMV/đột quỵ/PAD)" }
+        ]
+      },
+      {
+        key: "troponin",
+        label: "T — Troponin (hs-Troponin ban đầu)",
+        options: [
+          { points: 0, label: "≤ Giới hạn bình thường trên (ULN)" },
+          { points: 1, label: "Tăng > 1 đến 3× ULN" },
+          { points: 2, label: "Tăng > 3× ULN" }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "HEART ≥ 4 điểm (4–6đ: Nguy cơ trung bình ~12–17% MACE → nhập viện theo dõi & làm thêm Troponin/thăm dò; ≥ 7đ: Nguy cơ cao ~50–65% → chiến lược xâm lấn sớm).",
+    lowText: "HEART 0–3 điểm: Nguy cơ thấp (< 1.7% MACE trong 6 tuần) → Cân nhắc xuất viện sớm nếu Troponin lặp lại âm tính."
+  },
+  {
+    id: "cv_nyha_class",
+    name: "Phân độ Suy tim NYHA (I–IV) (ESC / AHA)",
+    diseaseTag: "Suy tim",
+    priorityRank: 24,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "NYHA I",
+        label: "NYHA Độ I — Không hạn chế vận động",
+        criteria: "Hoạt động thể lực thông thường không gây khó thở, mệt hoặc hồi hộp.",
+        management: "Duy trì điều trị nền (GDMT), kiểm soát yếu tố nguy cơ & theo dõi định kỳ.",
+        isAbnormal: false
+      },
+      {
+        code: "NYHA II",
+        label: "NYHA Độ II — Hạn chế nhẹ vận động",
+        criteria: "Khỏe khi nghỉ ngơi; hoạt động thể lực thông thường (đi bộ nhanh, leo cầu thang) gây khó thở, mệt hoặc hồi hộp.",
+        management: "Tối ưu hóa tứ trụ GDMT (ARNI/ACEi, Chẹn beta, MRA, SGLT2i) & chỉnh liều lợi tiểu nếu ứ dịch.",
+        isAbnormal: true
+      },
+      {
+        code: "NYHA III",
+        label: "NYHA Độ III — Hạn chế nhiều vận động",
+        criteria: "Khỏe khi nghỉ ngơi; hoạt động thể lực nhẹ dưới mức thông thường (đi bộ vài chục mét, sinh hoạt nhẹ) đã gây khó thở, mệt.",
+        management: "Tích cực tối ưu GDMT, kiểm soát dịch chặt chẽ, đánh giá chỉ định thiết bị (ICD/CRT) nếu EF giảm.",
+        isAbnormal: true
+      },
+      {
+        code: "NYHA IV",
+        label: "NYHA Độ IV — Triệu chứng cả khi nghỉ",
+        criteria: "Không thể thực hiện bất kỳ hoạt động thể lực nào mà không khó chịu; khó thở ngay cả khi nghỉ ngơi.",
+        management: "Nhập viện xử trí suy tim mất bù cấp, lợi tiểu tĩnh mạch / giãn mạch / vận mạch tùy huyết động.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Suy tim có triệu chứng (NYHA II–IV) → Tối ưu hóa điều trị suy tim theo hướng dẫn ESC/AHA.",
+    lowText: "NYHA I — Không hạn chế vận động."
+  },
+  {
+    id: "cv_killip_class",
+    name: "Phân độ Killip — Nhồi máu cơ tim cấp (I–IV)",
+    diseaseTag: "Nhồi máu cơ tim cấp / Suy tim cấp",
+    priorityRank: 25,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "Killip I",
+        label: "Killip Độ I — Không có dấu hiệu suy tim",
+        criteria: "Không có ran ẩm ở phổi, không có tiếng T3, huyết động ổn định.",
+        management: "Tái tưới máu & điều trị chuẩn NMCT cấp; tiên lượng tử vong nội viện thấp (~6%).",
+        isAbnormal: false
+      },
+      {
+        code: "Killip II",
+        label: "Killip Độ II — Suy tim nhẹ – vừa",
+        criteria: "Ran ẩm < 50% trường phổi và/hoặc có tiếng ngựa phi T3, tĩnh mạch cổ nổi.",
+        management: "Lợi tiểu tĩnh mạch thận trọng, thở oxy nếu SpO2 < 90%, tái tưới máu kịp thời.",
+        isAbnormal: true
+      },
+      {
+        code: "Killip III",
+        label: "Killip Độ III — Phù phổi cấp",
+        criteria: "Ran ẩm ≥ 50% trường phổi (khắp hai phế trường), khó thở dữ dội.",
+        management: "Cấp cứu phù phổi cấp: Oxy / NIV, Furosemide TM, Nitroglycerin TM nếu HATT cho phép & can thiệp mạch vành khẩn.",
+        isAbnormal: true
+      },
+      {
+        code: "Killip IV",
+        label: "Killip Độ IV — Sốc tim",
+        criteria: "Huyết áp tâm thu < 90 mmHg kèm dấu hiệu giảm tưới máu mô (lạnh đầu chi, thiểu niệu < 30 ml/h, lú lẫn).",
+        management: "Hồi sức sốc tim (vận mạch Noradrenaline/Dobutamine), tái tưới máu mạch vành cấp cứu & hỗ trợ tuần hoàn cơ học nếu cần.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Killip II–IV: Có suy tim cấp / phù phổi / sốc tim kèm NMCT cấp → Xử trí cấp cứu & theo dõi ICU/CCU.",
+    lowText: "Killip I — Chưa ghi nhận dấu hiệu suy tim trên lâm sàng."
+  },
+  {
+    id: "resp_gold_abe",
+    name: "Phân loại COPD GOLD (2025): Nhóm A / B / E",
+    diseaseTag: "COPD (Bệnh phổi tắc nghẽn mạn tính)",
+    priorityRank: 26,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "GOLD A",
+        label: "Nhóm A — Ít triệu chứng, ít đợt cấp",
+        criteria: "mMRC 0–1 hoặc CAT < 10 VÀ 0–1 đợt cấp mức độ trung bình trong năm qua (không có đợt cấp phải nhập viện).",
+        management: "Khởi trị 1 thuốc giãn phế quản (SABA/SAMA khi cần hoặc LABA/LAMA tác dụng kéo dài).",
+        isAbnormal: false
+      },
+      {
+        code: "GOLD B",
+        label: "Nhóm B — Nhiều triệu chứng, ít đợt cấp",
+        criteria: "mMRC ≥ 2 hoặc CAT ≥ 10 VÀ 0–1 đợt cấp mức độ trung bình trong năm qua (không có đợt cấp phải nhập viện).",
+        management: "Khởi trị phối hợp kép LABA + LAMA, phục hồi chức năng hô hấp & tiêm ngừa cúm/phế cầu.",
+        isAbnormal: true
+      },
+      {
+        code: "GOLD E",
+        label: "Nhóm E — Nguy cơ đợt cấp cao",
+        criteria: "≥ 2 đợt cấp mức độ trung bình HOẶC ≥ 1 đợt cấp phải nhập viện trong 12 tháng qua (bất kể mMRC/CAT).",
+        management: "Khởi trị LABA + LAMA; cân nhắc LABA + LAMA + ICS nếu bạch cầu ái toan (EOS) máu ≥ 300 tế bào/µL.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "COPD nhóm B hoặc E → Cần điều trị duy trì LABA + LAMA (± ICS nếu EOS ≥ 300) & dự phòng đợt cấp.",
+    lowText: "COPD nhóm A — Mức độ triệu chứng và nguy cơ đợt cấp thấp."
+  },
+  {
+    id: "neph_aki_kdigo",
+    name: "Phân độ Tổn thương thận cấp AKI (KDIGO)",
+    diseaseTag: "Tổn thương thận cấp (AKI)",
+    priorityRank: 27,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "AKI Độ 1",
+        label: "KDIGO Giai đoạn 1 — Nhẹ",
+        criteria: "Creatinin tăng 1.5–1.9 lần nền (trong 7 ngày) HOẶC tăng ≥ 26.5 µmol/L (≥ 0.3 mg/dL) trong 48h; HOẶC nước tiểu < 0.5 ml/kg/h trong 6–12 giờ.",
+        management: "Ngưng thuốc độc thận (NSAID, aminoglycoside, cản quang), tối ưu huyết động/dịch, theo dõi Creatinin & nước tiểu mỗi ngày.",
+        isAbnormal: true
+      },
+      {
+        code: "AKI Độ 2",
+        label: "KDIGO Giai đoạn 2 — Trung bình",
+        criteria: "Creatinin tăng 2.0–2.9 lần so với nền; HOẶC nước tiểu < 0.5 ml/kg/h kéo dài ≥ 12 giờ.",
+        management: "Chỉnh liều toàn bộ thuốc thải qua thận, tìm nguyên nhân trước/tại/sau thận (siêu âm hệ niệu), theo dõi K+/toan chuyển hóa.",
+        isAbnormal: true
+      },
+      {
+        code: "AKI Độ 3",
+        label: "KDIGO Giai đoạn 3 — Nặng",
+        criteria: "Creatinin tăng ≥ 3.0 lần nền HOẶC ≥ 353.6 µmol/L (≥ 4.0 mg/dL) HOẶC bắt đầu lọc máu; HOẶC nước tiểu < 0.3 ml/kg/h ≥ 24h hoặc vô niệu ≥ 12h.",
+        management: "Hội chẩn Thận học, đánh giá chỉ định lọc máu cấp cứu (AEIOU: Toan nặng, Kali cao kháng trị, Quá tải dịch, Hội chứng ure huyết cao).",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Có Tổn thương thận cấp (AKI) → Ngưng thuốc độc thận, chỉnh liều thuốc theo chức năng thận & theo dõi sát bilan dịch/điện giải.",
+    lowText: "Chưa ghi nhận tiêu chuẩn AKI."
+  },
+  {
+    id: "neph_ckd_kdigo",
+    name: "Phân giai đoạn Bệnh thận mạn CKD (KDIGO G1–G5)",
+    diseaseTag: "Bệnh thận mạn (CKD)",
+    priorityRank: 28,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "CKD G1",
+        label: "Giai đoạn G1 (eGFR ≥ 90 ml/ph/1.73m²)",
+        criteria: "Chức năng lọc bình thường hoặc tăng kèm bằng chứng tổn thương thận (uACR ≥ 30 mg/g, bất thường hình ảnh/sinh thiết ≥ 3 tháng).",
+        management: "Kiểm soát huyết áp, đường huyết, SGLT2i / ACEi-ARB nếu có đạm niệu.",
+        isAbnormal: false
+      },
+      {
+        code: "CKD G2",
+        label: "Giai đoạn G2 (eGFR 60–89 ml/ph/1.73m²)",
+        criteria: "Giảm nhẹ eGFR kèm bằng chứng tổn thương thận mạn ≥ 3 tháng.",
+        management: "Kiểm soát YTNC tim mạch–thận, bảo tồn chức năng thận.",
+        isAbnormal: false
+      },
+      {
+        code: "CKD G3a",
+        label: "Giai đoạn G3a (eGFR 45–59 ml/ph/1.73m²)",
+        criteria: "Giảm nhẹ đến trung bình mức lọc cầu thận.",
+        management: "Chỉnh liều thuốc thải qua thận (Metformin tối đa 2000mg/ngày, DOAC theo liều thận), SGLT2i + ACEi/ARB bảo vệ thận.",
+        isAbnormal: true
+      },
+      {
+        code: "CKD G3b",
+        label: "Giai đoạn G3b (eGFR 30–44 ml/ph/1.73m²)",
+        criteria: "Giảm trung bình đến nặng mức lọc cầu thận.",
+        management: "Chỉnh liều Metformin (tối đa 1000mg/ngày, không khởi trị mới), tầm soát thiếu máu & rối loạn khoáng xương.",
+        isAbnormal: true
+      },
+      {
+        code: "CKD G4",
+        label: "Giai đoạn G4 (eGFR 15–29 ml/ph/1.73m²)",
+        criteria: "Giảm nặng mức lọc cầu thận.",
+        management: "Ngưng Metformin, tránh NSAID, hội chẩn Thận học chuẩn bị điều trị thay thế thận.",
+        isAbnormal: true
+      },
+      {
+        code: "CKD G5",
+        label: "Giai đoạn G5 (eGFR < 15 ml/ph/1.73m²)",
+        criteria: "Suy thận giai đoạn cuối (ESKD).",
+        management: "Điều trị thay thế thận (Thận nhân tạo / Lọc màng bụng / Ghép thận) hoặc điều trị bảo tồn tối ưu.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "CKD giai đoạn G3a–G5 → Bắt buộc kiểm tra chỉnh liều thuốc theo eGFR và theo dõi biến chứng thận mạn.",
+    lowText: "CKD G1–G2 (eGFR ≥ 60 ml/ph/1.73m²)."
+  },
+  {
+    id: "gi_west_haven",
+    name: "Phân độ Bệnh não gan West Haven (Độ 0–IV) (EASL / AASLD)",
+    diseaseTag: "Xơ gan / Bệnh não gan",
+    priorityRank: 29,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "Độ 0 / Tối thiểu",
+        label: "Độ 0 / Bệnh não gan tối thiểu (MHE)",
+        criteria: "Không có thay đổi rõ về ý thức, hành vi hoặc dấu thần kinh khi khám thường quy (chỉ phát hiện qua test tâm thần kinh).",
+        management: "Giáo dục dinh dưỡng đủ đạm, phòng ngừa táo bón & theo dõi.",
+        isAbnormal: false
+      },
+      {
+        code: "Độ I",
+        label: "Độ I — Thay đổi nhẹ nhận thức & giấc ngủ",
+        criteria: "Thiếu nhận thức nhẹ, hưng phấn hoặc lo âu, giảm khả năng tập trung, đảo lộn nhịp thức ngủ, có thể có run vỗ cánh nhẹ.",
+        management: "Tìm yếu tố thúc đẩy (nhiễm trùng, XHTH, rối loạn điện giải, táo bón), khởi trị Lactulose chỉnh 2–3 lần phân mềm/ngày.",
+        isAbnormal: true
+      },
+      {
+        code: "Độ II",
+        label: "Độ II — Lơ mơ, mất định hướng thời gian",
+        criteria: "Ngủ gà hoặc thờ ơ, mất định hướng thời gian, thay đổi nhân cách rõ, hành vi không phù hợp, dấu run vỗ cánh (asterixis) rõ.",
+        management: "Lactulose đường uống/thụt giữ + Rifaximin 550mg × 2 lần/ngày; xử trí triệt để yếu tố thúc đẩy.",
+        isAbnormal: true
+      },
+      {
+        code: "Độ III",
+        label: "Độ III — Ngủ gà nặng đến bán hôn mê",
+        criteria: "Ngủ li bì nhưng vẫn đánh thức được bằng kích thích, lú lẫn nặng, mất định hướng không gian/bản thân, nói lắp hoặc kích động.",
+        management: "Theo dõi sát đường thở (nguy cơ sặc), thụt giữ Lactulose, LOLA / Rifaximin qua sonde dạ dày nếu an toàn.",
+        isAbnormal: true
+      },
+      {
+        code: "Độ IV",
+        label: "Độ IV — Hôn mê",
+        criteria: "Hôn mê sâu, không đáp ứng với kích thích đau hoặc đáp ứng duỗi/gấp bất thường.",
+        management: "Hồi sức tích cực (ICU), bảo vệ đường thở (đặt NKQ nếu GCS ≤ 8), điều trị tích cực yếu tố thúc đẩy.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Bệnh não gan rõ (Độ I–IV) → Tìm & xử trí yếu tố thúc đẩy (nhiễm trùng, XHTH, hạ K+, táo bón) + Lactulose (± Rifaximin).",
+    lowText: "Chưa ghi nhận bệnh não gan rõ trên lâm sàng."
+  },
+  {
+    id: "gi_forrest_class",
+    name: "Phân loại Forrest — Loét dạ dày–tá tràng xuất huyết (ESGE)",
+    diseaseTag: "Xuất huyết tiêu hóa trên",
+    priorityRank: 30,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "Forrest Ia",
+        label: "Forrest Ia — Chảy máu phun thành tia",
+        criteria: "Đang chảy máu động mạch phun thành tia tại ổ loét (nguy cơ tái chảy máu ~55–90%).",
+        management: "Cầm máu qua nội soi kép (tiêm Adrenalin + kẹp clip/đốt nhiệt) + PPI liều cao TM (Bolus 80mg → 8mg/h × 72h).",
+        isAbnormal: true
+      },
+      {
+        code: "Forrest Ib",
+        label: "Forrest Ib — Chảy máu rỉ rả",
+        criteria: "Đang chảy máu rỉ rả liên tục từ ổ loét (nguy cơ tái chảy máu ~20–50%).",
+        management: "Cầm máu qua nội soi kép + PPI liều cao TM 72 giờ.",
+        isAbnormal: true
+      },
+      {
+        code: "Forrest IIa",
+        label: "Forrest IIa — Mạch máu lộ không đang chảy",
+        criteria: "Thấy mạch máu lộ rõ ở đáy ổ loét, không đang chảy máu (nguy cơ tái chảy máu ~40–50%).",
+        management: "Cầm máu qua nội soi (kẹp clip/đốt nhiệt ± tiêm Adrenalin) + PPI liều cao TM 72 giờ.",
+        isAbnormal: true
+      },
+      {
+        code: "Forrest IIb",
+        label: "Forrest IIb — Cục máu đông bám dính",
+        criteria: "Cục máu đông bám chặt trên đáy ổ loét (nguy cơ tái chảy máu ~20–30%).",
+        management: "Rửa nhẹ bóc cục máu đông đánh giá đáy loét (cầm máu nội soi nếu lộ mạch) + PPI liều cao TM.",
+        isAbnormal: true
+      },
+      {
+        code: "Forrest IIc",
+        label: "Forrest IIc — Cặn sắc tố đen phẳng",
+        criteria: "Đáy ổ loét có đốm sắc tố đen/nâu phẳng (nguy cơ tái chảy máu thấp ~5–10%).",
+        management: "Không cần cầm máu nội soi; dùng PPI đường uống (hoặc TM ngắn ngày) & tiệt trừ H. pylori nếu dương tính.",
+        isAbnormal: false
+      },
+      {
+        code: "Forrest III",
+        label: "Forrest III — Đáy ổ loét sạch",
+        criteria: "Đáy ổ loét phủ giả mạc trắng sạch, không có dấu hiệu mới chảy máu (nguy cơ tái chảy máu < 5%).",
+        management: "Không cần cầm máu nội soi; điều trị PPI đường uống & ăn uống sớm.",
+        isAbnormal: false
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Forrest Ia–IIb (Nguy cơ tái chảy máu cao) → Cần can thiệp cầm máu qua nội soi & PPI liều cao tĩnh mạch 72h.",
+    lowText: "Forrest IIc–III: Nguy cơ tái chảy máu thấp → Điều trị PPI đường uống."
+  },
+  {
+    id: "neuro_gcs_score",
+    name: "Thang điểm Hôn mê Glasgow (GCS: E4–V5–M6, 3–15đ)",
+    diseaseTag: "Thần kinh / Tri giác / Hồi sức",
+    priorityRank: 31,
+    type: "domain_select",
+    scoreMode: "lower_abnormal",
+    maxScore: 15,
+    thresholdLow: 15,
+    domains: [
+      {
+        key: "eye",
+        label: "E — Đáp ứng Mắt (Eye opening, 1–4đ)",
+        options: [
+          { points: 4, label: "Mở mắt tự nhiên" },
+          { points: 3, label: "Mở mắt khi gọi" },
+          { points: 2, label: "Mở mắt khi kích thích đau" },
+          { points: 1, label: "Không mở mắt" }
+        ]
+      },
+      {
+        key: "verbal",
+        label: "V — Đáp ứng Lời nói (Verbal response, 1–5đ)",
+        options: [
+          { points: 5, label: "Trả lời đúng, định hướng tốt" },
+          { points: 4, label: "Lú lẫn, mất định hướng" },
+          { points: 3, label: "Nói từ ngữ vô nghĩa / không phù hợp" },
+          { points: 2, label: "Phát âm thanh vô nghĩa (rên rỉ)" },
+          { points: 1, label: "Không đáp ứng lời nói (hoặc đặt NKQ: VT)" }
+        ]
+      },
+      {
+        key: "motor",
+        label: "M — Đáp ứng Vận động (Motor response, 1–6đ)",
+        options: [
+          { points: 6, label: "Làm theo y lệnh chính xác" },
+          { points: 5, label: "Định khu đúng khi kích thích đau" },
+          { points: 4, label: "Co rút chi bình thường khi đau" },
+          { points: 3, label: "Gấp bất thường (mất vỏ) khi đau" },
+          { points: 2, label: "Duỗi bất thường (mất não) khi đau" },
+          { points: 1, label: "Không đáp ứng vận động" }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "Giảm tri giác (GCS < 15đ: 13–14đ nhẹ; 9–12đ trung bình; ≤ 8đ hôn mê nặng → cân nhắc bảo vệ đường thở / đặt NKQ).",
+    lowText: "Tri giác tỉnh táo hoàn toàn (GCS 15/15 điểm)."
+  },
+  {
+    id: "neuro_abcd2_score",
+    name: "Thang điểm ABCD² — Nguy cơ Đột quỵ sớm sau TIA (0–7đ)",
+    diseaseTag: "Cơn thiếu máu não thoáng qua (TIA)",
+    priorityRank: 32,
+    type: "domain_select",
+    maxScore: 7,
+    thresholdHigh: 4,
+    domains: [
+      {
+        key: "age",
+        label: "A — Tuổi (Age)",
+        options: [
+          { points: 0, label: "< 60 tuổi" },
+          { points: 1, label: "≥ 60 tuổi" }
+        ]
+      },
+      {
+        key: "bp",
+        label: "B — Huyết áp lúc khám (Blood pressure)",
+        options: [
+          { points: 0, label: "< 140/90 mmHg" },
+          { points: 1, label: "HATT ≥ 140 hoặc HATTr ≥ 90 mmHg" }
+        ]
+      },
+      {
+        key: "clinical",
+        label: "C — Biểu hiện lâm sàng (Clinical features)",
+        options: [
+          { points: 0, label: "Triệu chứng khác (chóng mặt, tê bì đơn thuần...)" },
+          { points: 1, label: "Rối loạn ngôn ngữ không kèm yếu nửa người" },
+          { points: 2, label: "Yếu nửa người" }
+        ]
+      },
+      {
+        key: "duration",
+        label: "D₁ — Thời gian kéo dài triệu chứng (Duration)",
+        options: [
+          { points: 0, label: "< 10 phút" },
+          { points: 1, label: "10–59 phút" },
+          { points: 2, label: "≥ 60 phút" }
+        ]
+      },
+      {
+        key: "diabetes",
+        label: "D₂ — Đái tháo đường (Diabetes)",
+        options: [
+          { points: 0, label: "Không" },
+          { points: 1, label: "Có tiền sử Đái tháo đường" }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "ABCD² ≥ 4 điểm (4–5đ: Trung bình ~4.1%; 6–7đ: Cao ~8.1% đột quỵ trong 2 ngày) → Nhập viện tầm soát mạch máu não cấp & cân nhắc kháng kết tập tiểu cầu kép (DAPT) ngắn ngày.",
+    lowText: "ABCD² 0–3 điểm: Nguy cơ thấp (~1.0% trong 2 ngày) — vẫn cần tầm soát hình ảnh học não/mạch cảnh và rung nhĩ."
+  },
+  {
+    id: "neuro_mrs_scale",
+    name: "Thang điểm Modified Rankin Scale (mRS 0–6) — Kết cục Đột quỵ",
+    diseaseTag: "Đột quỵ / Phục hồi chức năng",
+    priorityRank: 33,
+    type: "stage_classification",
+    stageOptions: [
+      { code: "mRS 0", label: "mRS 0 — Không có triệu chứng", criteria: "Hoàn toàn không có triệu chứng di chứng nào.", management: "Dự phòng thứ phát chuẩn.", isAbnormal: false },
+      { code: "mRS 1", label: "mRS 1 — Không tàn tật rõ rệt", criteria: "Còn triệu chứng nhẹ nhưng thực hiện được mọi công việc và sinh hoạt thường ngày.", management: "Dự phòng thứ phát & tái khám định kỳ.", isAbnormal: false },
+      { code: "mRS 2", label: "mRS 2 — Tàn tật nhẹ", criteria: "Không làm được một số việc trước đây nhưng tự chăm sóc bản thân hoàn toàn không cần giúp.", management: "Tập vật lý trị liệu duy trì & dự phòng thứ phát.", isAbnormal: false },
+      { code: "mRS 3", label: "mRS 3 — Tàn tật mức độ vừa", criteria: "Cần hỗ trợ một phần trong sinh hoạt nhưng tự đi lại được không cần người đỡ.", management: "Chương trình phục hồi chức năng tích cực.", isAbnormal: true },
+      { code: "mRS 4", label: "mRS 4 — Tàn tật mức độ nặng vừa", criteria: "Không thể tự đi lại và không thể tự chăm sóc vệ sinh cá nhân nếu không có người hỗ trợ.", management: "PHCN & hỗ trợ chăm sóc điều dưỡng hằng ngày.", isAbnormal: true },
+      { code: "mRS 5", label: "mRS 5 — Tàn tật nặng", criteria: "Nằm liệt giường, tiểu tiện/đại tiện không tự chủ, cần chăm sóc điều dưỡng liên tục.", management: "Chăm sóc toàn diện, phòng ngừa loét tỳ đè, viêm phổi hít & DVT.", isAbnormal: true },
+      { code: "mRS 6", label: "mRS 6 — Tử vong", criteria: "Bệnh nhân tử vong.", management: "Hoàn tất hồ sơ kết thúc điều trị.", isAbnormal: true }
+    ],
+    thresholdHigh: 1,
+    highText: "mRS 3–5: Phụ thuộc sinh hoạt mức độ vừa đến nặng → Cần kế hoạch phục hồi chức năng & phòng ngừa biến chứng nằm lâu.",
+    lowText: "mRS 0–2: Kết cục chức năng độc lập tốt."
+  },
+  {
+    id: "ger_rockwood_cfs",
+    name: "Thang Suy yếu Lâm sàng Rockwood CFS (1–9) (Lão khoa)",
+    diseaseTag: "Lão khoa / Suy yếu (Frailty)",
+    priorityRank: 34,
+    type: "stage_classification",
+    stageOptions: [
+      { code: "CFS 1", label: "1 — Rất khỏe (Very Fit)", criteria: "Khỏe mạnh, năng động, nhiều năng lượng, tập thể dục thường xuyên.", management: "Duy trì lối sống năng động & tầm soát định kỳ.", isAbnormal: false },
+      { code: "CFS 2", label: "2 — Khỏe (Well)", criteria: "Không có bệnh cấp tính, vận động khá tốt nhưng ít hơn mức 1.", management: "Khuyến khích vận động đều đặn.", isAbnormal: false },
+      { code: "CFS 3", label: "3 — Kiểm soát tốt (Managing Well)", criteria: "Bệnh mạn tính được kiểm soát tốt, ít vận động ngoài đi bộ sinh hoạt thường ngày.", management: "Duy trì tuân thủ điều trị & vận động nhẹ.", isAbnormal: false },
+      { code: "CFS 4", label: "4 — Dễ tổn thương / Tiền suy yếu (Vulnerable)", criteria: "Chưa phụ thuộc người khác nhưng triệu chứng bắt đầu giới hạn hoạt động, hay than 'chậm chạp/mệt'.", management: "Tối ưu dinh dưỡng, tập kháng lực & rà soát đa dược.", isAbnormal: false },
+      { code: "CFS 5", label: "5 — Suy yếu nhẹ (Mildly Frail)", criteria: "Chậm chạp rõ, cần hỗ trợ IADL bậc cao (tài chính, đi lại, việc nhà nặng, quản lý thuốc).", management: "Hỗ trợ quản lý thuốc/sinh hoạt, phòng té ngã & bổ sung dinh dưỡng.", isAbnormal: true },
+      { code: "CFS 6", label: "6 — Suy yếu trung bình (Moderately Frail)", criteria: "Cần hỗ trợ mọi hoạt động ngoài trời, việc nhà, lên cầu thang, tắm rửa & mặc đồ tối thiểu.", management: "Đánh giá CGA toàn diện, cá thể hóa mục tiêu HbA1c/HA tránh điều trị quá mức.", isAbnormal: true },
+      { code: "CFS 7", label: "7 — Suy yếu nặng (Severely Frail)", criteria: "Phụ thuộc hoàn toàn chăm sóc cá nhân (thể chất hoặc nhận thức) nhưng tình trạng ổn định.", management: "Chăm sóc điều dưỡng toàn diện, rà soát giảm bớt thuốc không cần thiết (deprescribing).", isAbnormal: true },
+      { code: "CFS 8", label: "8 — Suy yếu rất nặng (Very Severely Frail)", criteria: "Phụ thuộc hoàn toàn, gần cuối đời, thường không hồi phục ngay cả khi mắc bệnh nhẹ.", management: "Ưu tiên chất lượng sống, chăm sóc nâng đỡ & thảo luận mục tiêu điều trị với gia đình.", isAbnormal: true },
+      { code: "CFS 9", label: "9 — Bệnh giai đoạn cuối (Terminally Ill)", criteria: "Tiên lượng sống < 6 tháng dù chưa biểu hiện suy yếu nặng rõ rệt.", management: "Chăm sóc giảm nhẹ (Palliative Care).", isAbnormal: true }
+    ],
+    thresholdHigh: 1,
+    highText: "Rockwood CFS ≥ 5 (Suy yếu lâm sàng) → Cần đánh giá CGA, phòng té ngã, dinh dưỡng & cá thể hóa mục tiêu điều trị.",
+    lowText: "Rockwood CFS 1–4 — Chưa suy yếu rõ rệt."
+  },
+  {
+    id: "ger_mna_sf",
+    name: "Thang điểm Dinh dưỡng MNA-SF (0–14đ) (Lão khoa / Nội trú)",
+    diseaseTag: "Lão khoa / Dinh dưỡng",
+    priorityRank: 35,
+    type: "domain_select",
+    scoreMode: "lower_abnormal",
+    maxScore: 14,
+    thresholdLow: 12,
+    domains: [
+      {
+        key: "intake",
+        label: "A. Giảm lượng ăn vào trong 3 tháng qua (chán ăn, tiêu hóa, nhai nuốt)",
+        options: [
+          { points: 0, label: "Giảm ăn nặng" },
+          { points: 1, label: "Giảm ăn trung bình" },
+          { points: 2, label: "Không giảm ăn" }
+        ]
+      },
+      {
+        key: "weight_loss",
+        label: "B. Sụt cân trong 3 tháng qua",
+        options: [
+          { points: 0, label: "Sụt > 3 kg" },
+          { points: 1, label: "Không rõ" },
+          { points: 2, label: "Sụt 1–3 kg" },
+          { points: 3, label: "Không sụt cân" }
+        ]
+      },
+      {
+        key: "mobility",
+        label: "C. Khả năng vận động",
+        options: [
+          { points: 0, label: "Nằm giường hoặc ngồi ghế tại chỗ" },
+          { points: 1, label: "Ra khỏi giường/ghế được nhưng không ra ngoài" },
+          { points: 2, label: "Đi ra ngoài được" }
+        ]
+      },
+      {
+        key: "stress",
+        label: "D. Stress tâm lý hoặc bệnh cấp tính trong 3 tháng qua",
+        options: [
+          { points: 0, label: "Có" },
+          { points: 2, label: "Không" }
+        ]
+      },
+      {
+        key: "neuro",
+        label: "E. Vấn đề tâm thần kinh (sa sút trí tuệ / trầm cảm)",
+        options: [
+          { points: 0, label: "Sa sút trí tuệ nặng hoặc trầm cảm nặng" },
+          { points: 1, label: "Sa sút trí tuệ nhẹ" },
+          { points: 2, label: "Không có vấn đề tâm thần kinh" }
+        ]
+      },
+      {
+        key: "bmi",
+        label: "F. Chỉ số khối cơ thể (BMI)",
+        options: [
+          { points: 0, label: "BMI < 19 kg/m²" },
+          { points: 1, label: "BMI 19 đến < 21 kg/m²" },
+          { points: 2, label: "BMI 21 đến < 23 kg/m²" },
+          { points: 3, label: "BMI ≥ 23 kg/m²" }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "MNA-SF < 12 điểm (8–11đ: Nguy cơ suy dinh dưỡng; 0–7đ: Suy dinh dưỡng) → Cần hội chẩn dinh dưỡng, bổ sung đạm/năng lượng & theo dõi cân nặng.",
+    lowText: "MNA-SF 12–14 điểm: Tình trạng dinh dưỡng bình thường."
   }
 ];
 
