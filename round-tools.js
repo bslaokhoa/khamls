@@ -891,73 +891,6 @@ function reapplyAutoDetectToToolModal(toolId) {
       : "Chưa phát hiện dữ liệu Bilirubin/Albumin/INR trong hồ sơ");
     return;
   }
-  if (t.type === "psi_port") {
-    const ageRaw = document.getElementById("psiAgeInput")?.value;
-    const ageVal = ageRaw === "" || ageRaw === undefined ? 0 : Math.max(0, Number(ageRaw));
-    const sexVal = document.getElementById("psiSexInput")?.value || "Nam";
-    const agePts = ageVal > 0 ? Math.max(0, sexVal === "Nữ" ? ageVal - 10 : ageVal) : 0;
-    if (t.type === "psi_port") {
-    const ageRaw = document.getElementById("psiAgeInput")?.value;
-    const psiAge = ageRaw === "" || ageRaw === undefined ? "" : Math.max(0, Number(ageRaw));
-    const ageVal = psiAge === "" ? 0 : Number(psiAge);
-    const psiSex = document.getElementById("psiSexInput")?.value || "Nam";
-    const agePts = ageVal > 0 ? Math.max(0, psiSex === "Nữ" ? ageVal - 10 : ageVal) : 0;
-    const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
-    const checkedIndices = chks.filter(c => c.checked).map(c => Number(c.dataset.idx));
-    const critPts = chks.filter(c => c.checked).reduce((sum, c) => sum + Number(c.dataset.pts || 0), 0);
-    const score = agePts + critPts;
-    const info = getPsiPortClassInfo(score, ageVal, checkedIndices.length > 0);
-    const isAbnormal = forceAbnormal ? true : info.isAbnormal;
-
-    pushUndoSnapshot();
-    pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
-    pt.assessments.unshift({
-      id: "ASM-" + Date.now(),
-      toolId: t.id,
-      toolName: t.name,
-      score,
-      scoreText: `PSI Class ${info.cls} (${score}đ)`,
-      psiAge,
-      psiSex,
-      checkedIndices,
-      isAbnormal,
-      summary: `${info.title} — Tuổi/giới: ${agePts}đ + Yếu tố: ${critPts}đ = ${score}đ`,
-      timestamp: ts
-    });
-
-    saveDb(pt.id);
-    closeModal();
-    renderToolsSection(pt);
-    if (uiState.activeSection === "overview") renderOverviewSection(pt);
-    return;
-  }
-
-  const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
-    const checkedChks = chks.filter(c => c.checked);
-    const critPts = checkedChks.reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
-    const total = agePts + critPts;
-    const hasAnyFactor = checkedChks.length > 0;
-    const info = getPsiPortClassInfo(total, ageVal, hasAnyFactor);
-    const clsStyle = (c, border, bg, color) =>
-      `padding:6px 5px; border-radius:8px; text-align:center; font-size:11.5px; border:1px solid ${info.cls === c ? border : "var(--border)"}; background:${info.cls === c ? bg : "#fff"}; ${info.cls === c ? `color:${color}; font-weight:700;` : ""}`;
-    box.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <strong style="font-size:15px;">Tổng điểm PSI: ${total} điểm${ageVal > 0 ? ` (Tuổi/giới: ${agePts} + Yếu tố: ${critPts})` : ` (Chưa nhập tuổi — Yếu tố: ${critPts})`}</strong>
-        <span class="badge ${info.badgeClass}">PSI Class ${info.cls}</span>
-      </div>
-      <div style="margin-top:6px; font-weight:600;">${info.title}</div>
-      <div class="muted" style="margin-top:2px;">${info.detail}</div>
-      <div style="margin-top:10px; display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px;">
-        <div style="${clsStyle("I", "#16a34a", "#f0fdf4", "#15803d")}"><strong>Class I</strong><br/>≤50T, 0 yếu tố<br/><span class="muted">0.1–0.4%</span></div>
-        <div style="${clsStyle("II", "#16a34a", "#f0fdf4", "#15803d")}"><strong>Class II</strong><br/>≤70đ<br/><span class="muted">0.6–0.7%</span></div>
-        <div style="${clsStyle("III", "#d97706", "#fffbeb", "#b45309")}"><strong>Class III</strong><br/>71–90đ<br/><span class="muted">0.9–2.8%</span></div>
-        <div style="${clsStyle("IV", "#dc2626", "#fef2f2", "#b91c1c")}"><strong>Class IV</strong><br/>91–130đ<br/><span class="muted">8.2–9.3%</span></div>
-        <div style="${clsStyle("V", "#991b1b", "#fee2e2", "#7f1d1d")}"><strong>Class V</strong><br/>&gt;130đ<br/><span class="muted">27–31%</span></div>
-      </div>
-    `;
-    return;
-  }
-
   if (t.type === "domain_select" && Array.isArray(t.domains)) {
     const domAuto = autoDetectDomainChoices(pt, t);
     Object.entries(domAuto.choices).forEach(([domKey, pts]) => {
@@ -1029,6 +962,37 @@ function recalcToolModalPreview(toolId) {
         <div style="padding:7px 8px; border-radius:8px; border:1px solid ${info.cls === "C" ? "#dc2626" : "var(--border)"}; background:${info.cls === "C" ? "#fef2f2" : "#fff"}; font-size:12px;">
           <strong style="color:#b91c1c;">Độ C (10–15 điểm)</strong><br/>Mất bù nặng<br/><span class="muted">Sống 1 năm ~45%</span>
         </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (t.type === "psi_port") {
+    const ageRaw = document.getElementById("psiAgeInput")?.value;
+    const ageVal = ageRaw === "" || ageRaw === undefined ? 0 : Math.max(0, Number(ageRaw));
+    const sexVal = document.getElementById("psiSexInput")?.value || "Nam";
+    const agePts = ageVal > 0 ? Math.max(0, sexVal === "Nữ" ? ageVal - 10 : ageVal) : 0;
+    const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
+    const checkedChks = chks.filter(c => c.checked);
+    const critPts = checkedChks.reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
+    const total = agePts + critPts;
+    const hasAnyFactor = checkedChks.length > 0;
+    const info = getPsiPortClassInfo(total, ageVal, hasAnyFactor);
+    const clsStyle = (c, border, bg, color) =>
+      `padding:6px 5px; border-radius:8px; text-align:center; font-size:11.5px; border:1px solid ${info.cls === c ? border : "var(--border)"}; background:${info.cls === c ? bg : "#fff"}; ${info.cls === c ? `color:${color}; font-weight:700;` : ""}`;
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong style="font-size:15px;">Tổng điểm PSI: ${total} điểm${ageVal > 0 ? ` (Tuổi/giới: ${agePts} + Yếu tố: ${critPts})` : ` (Chưa nhập tuổi — Yếu tố: ${critPts})`}</strong>
+        <span class="badge ${info.badgeClass}">PSI Class ${info.cls}</span>
+      </div>
+      <div style="margin-top:6px; font-weight:600;">${info.title}</div>
+      <div class="muted" style="margin-top:2px;">${info.detail}</div>
+      <div style="margin-top:10px; display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px;">
+        <div style="${clsStyle("I", "#16a34a", "#f0fdf4", "#15803d")}"><strong>Class I</strong><br/>≤50T, 0 yếu tố<br/><span class="muted">0.1–0.4%</span></div>
+        <div style="${clsStyle("II", "#16a34a", "#f0fdf4", "#15803d")}"><strong>Class II</strong><br/>≤70đ<br/><span class="muted">0.6–0.7%</span></div>
+        <div style="${clsStyle("III", "#d97706", "#fffbeb", "#b45309")}"><strong>Class III</strong><br/>71–90đ<br/><span class="muted">0.9–2.8%</span></div>
+        <div style="${clsStyle("IV", "#dc2626", "#fef2f2", "#b91c1c")}"><strong>Class IV</strong><br/>91–130đ<br/><span class="muted">8.2–9.3%</span></div>
+        <div style="${clsStyle("V", "#991b1b", "#fee2e2", "#7f1d1d")}"><strong>Class V</strong><br/>&gt;130đ<br/><span class="muted">27–31%</span></div>
       </div>
     `;
     return;
@@ -1192,6 +1156,42 @@ function saveToolAssessmentToPatient(toolId, forceAbnormal = false) {
       childPughChoices,
       isAbnormal,
       summary: `${info.title} (${score}/15 điểm)`,
+      timestamp: ts
+    });
+
+    saveDb(pt.id);
+    closeModal();
+    renderToolsSection(pt);
+    if (uiState.activeSection === "overview") renderOverviewSection(pt);
+    return;
+  }
+
+  if (t.type === "psi_port") {
+    const ageRaw = document.getElementById("psiAgeInput")?.value;
+    const psiAge = ageRaw === "" || ageRaw === undefined ? "" : Math.max(0, Number(ageRaw));
+    const ageVal = psiAge === "" ? 0 : Number(psiAge);
+    const psiSex = document.getElementById("psiSexInput")?.value || "Nam";
+    const agePts = ageVal > 0 ? Math.max(0, psiSex === "Nữ" ? ageVal - 10 : ageVal) : 0;
+    const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
+    const checkedIndices = chks.filter(c => c.checked).map(c => Number(c.dataset.idx));
+    const critPts = chks.filter(c => c.checked).reduce((sum, c) => sum + Number(c.dataset.pts || 0), 0);
+    const score = agePts + critPts;
+    const info = getPsiPortClassInfo(score, ageVal, checkedIndices.length > 0);
+    const isAbnormal = forceAbnormal ? true : info.isAbnormal;
+
+    pushUndoSnapshot();
+    pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
+    pt.assessments.unshift({
+      id: "ASM-" + Date.now(),
+      toolId: t.id,
+      toolName: t.name,
+      score,
+      scoreText: `PSI Class ${info.cls} (${score}đ)`,
+      psiAge,
+      psiSex,
+      checkedIndices,
+      isAbnormal,
+      summary: `${info.title} — Tuổi/giới: ${agePts}đ + Yếu tố: ${critPts}đ = ${score}đ`,
       timestamp: ts
     });
 
@@ -4554,7 +4554,10 @@ function renderRoundSection(pt) {
           <textarea id="rndOrganNote_${org.system}" style="min-height:58px;" placeholder="Ghi nhận khám ${org.label.toLowerCase()} hôm nay...">${escapeHtml(curNote)}</textarea>
         </div>
       `;
-    }).join("") + `</div>`;
+    }).join("") + `</div>
+      <div style="margin-top:8px;">
+        <button type="button" class="btn-sm" style="width:100%; padding:10px; font-weight:700; border:1.5px dashed #94a3b8; background:#fff; color:#0b2545;" onclick="openPressureUlcerModal()">+ Thêm tổn thương tì đè</button>
+      </div>`;
   }
 
   renderDynamicSchemaFields("roundDxDynamicFieldsBox", uiState.activeRoundDxSchema, "roundDxField");

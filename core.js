@@ -400,6 +400,9 @@ function normalizeToolsPack() {
     if (Array.isArray(base.domains) && !(Array.isArray(t.domains) && t.domains.length)) {
       merged.domains = JSON.parse(JSON.stringify(base.domains));
     }
+    if (t.id === "resp_psi_port_score") {
+      merged.type = "psi_port";
+    }
     if (Array.isArray(base.stageOptions) && !(Array.isArray(t.stageOptions) && t.stageOptions.length)) {
       merged.stageOptions = JSON.parse(JSON.stringify(base.stageOptions));
     }

@@ -592,19 +592,22 @@
               </div>
             </details>
 
-            <div class="divider"></div>
-            <h4 style="margin:0 0 6px;">D. Chẩn đoán hiện tại</h4>
-            <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
-              <div class="ac-wrap" style="flex:1;">
-                <input type="text" id="roundSingleDxInput" data-sug-ctx="dx_round" placeholder="Chạm để chọn chẩn đoán gợi ý hoặc nhập trực tiếp..."
-                  onfocus="openFocusAc('roundSingleDxInput', 'dx_round')"
-                  oninput="onDxInputTextChanged('round')"
-                  onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSingleDiagnosis();}" />
+            <details class="round-acc" id="roundAccD">
+              <summary class="round-acc-sum">D. Chẩn đoán hiện tại</summary>
+              <div class="round-acc-body">
+                <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
+                  <div class="ac-wrap" style="flex:1;">
+                    <input type="text" id="roundSingleDxInput" data-sug-ctx="dx_round" placeholder="Chạm để chọn chẩn đoán gợi ý hoặc nhập trực tiếp..."
+                      onfocus="openFocusAc('roundSingleDxInput', 'dx_round')"
+                      oninput="onDxInputTextChanged('round')"
+                      onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSingleDiagnosis();}" />
+                  </div>
+                  <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="addRoundSingleDiagnosis()">+ Thêm</button>
+                </div>
+                <div id="roundDxDynamicFieldsBox"></div>
+                <div id="roundDiagnosesContainer"></div>
               </div>
-              <button type="button" class="btn-primary" style="flex-shrink:0;" onclick="addRoundSingleDiagnosis()">+ Thêm</button>
-            </div>
-            <div id="roundDxDynamicFieldsBox"></div>
-            <div id="roundDiagnosesContainer"></div>
+            </details>
 
             <details class="round-acc" id="roundAccE">
               <summary class="round-acc-sum">E. Đề nghị CLS tiếp theo</summary>
@@ -623,18 +626,21 @@
               </div>
             </details>
 
-            <div class="divider"></div>
-            <label>Kế hoạch điều chỉnh &amp; Bàn giao ca sau</label>
-            <textarea id="rndHandoverInput" placeholder="Tóm tắt xử trí hôm nay và điểm cần theo dõi..."></textarea>
+            <details class="round-acc" id="roundAccFPlan">
+              <summary class="round-acc-sum">F. Kế hoạch điều trị và bàn giao</summary>
+              <div class="round-acc-body">
+                <textarea id="rndHandoverInput" style="min-height:88px;" placeholder="Tóm tắt xử trí hôm nay và điểm cần theo dõi..."></textarea>
+              </div>
+            </details>
 
-            <details class="round-acc" id="roundAccF" open>
-              <summary class="round-acc-sum">F. Đánh giá Nguy cơ nội viện</summary>
+            <details class="round-acc" id="roundAccG" open>
+              <summary class="round-acc-sum">G. Đánh giá Nguy cơ nội viện</summary>
               <div class="round-acc-body" style="padding:4px 10px;">
                 <div id="roundInpatientRiskBox"></div>
               </div>
             </details>
 
-            <div id="roundPressureUlcerSummaryBox" style="margin-top:8px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--surface-2);"></div>
+            <div id="roundPressureUlcerSummaryBox" style="display:none;"></div>
 
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnSaveWardRoundMain" class="btn-success btn-save-round-highlight" style="flex:2;" onclick="saveWardRound()">Lưu phiếu đi buồng &amp; Cập nhật Tổng quan</button>
