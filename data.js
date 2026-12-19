@@ -1320,11 +1320,343 @@ const DEFAULT_CLINICAL_TOOLS = [
     checklistItems: [],
     highText: "PPI > 4 điểm (4.5–6đ: Tiên lượng sống ~3–6 tuần, trung vị ~38 ngày; PPI > 6đ: Tiên lượng sống < 3 tuần với độ nhạy 80% & đặc hiệu 85%, trung vị ~16 ngày) → Họp gia đình, lập kế hoạch chăm sóc cuối đời & kiểm soát triệu chứng.",
     lowText: "PPI ≤ 4 điểm: Tiên lượng sống > 6 tuần (trung vị ~79 ngày) → Tiếp tục chăm sóc giảm nhẹ & theo dõi định kỳ."
+  },
+  {
+    id: "resp_cap_byt_2026",
+    name: "Phân độ Viêm phổi cộng đồng — Bộ Y tế (QĐ 2147/QĐ-BYT 2026)",
+    diseaseTag: "Viêm phổi cộng đồng (VN)",
+    priorityRank: 42,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "CAP Nhẹ",
+        label: "Mức độ Nhẹ — Điều trị ngoại trú",
+        criteria: "CURB-65: 0–1 điểm (hoặc CRB-65: 0 điểm) / PSI Class I–II; huyết động ổn định, không suy hô hấp, ăn uống được, đủ điều kiện theo dõi tại nhà. [BYT QĐ 2147/2026]",
+        management: "Kháng sinh đường uống theo hướng dẫn BYT 2026 (tùy tuổi & bệnh đồng mắc); tái khám đánh giá lại sau 48–72 giờ hoặc sớm hơn nếu nặng lên.",
+        isAbnormal: false
+      },
+      {
+        code: "CAP Trung bình",
+        label: "Mức độ Trung bình — Nhập viện nội trú",
+        criteria: "CURB-65: 2 điểm (hoặc CRB-65: 1–2 điểm) / PSI Class III (cân nhắc theo dõi ngắn hạn); hoặc có bệnh đồng mắc mất bù / không uống được thuốc / tổn thương X-quang > 1 thùy. [BYT QĐ 2147/2026]",
+        management: "Điều trị nội trú tại khoa Nội / Hô hấp / Truyền nhiễm; kháng sinh đường tĩnh mạch (Beta-lactam ± Macrolid hoặc Fluoroquinolon hô hấp), bù dịch, theo dõi SpO₂.",
+        isAbnormal: true
+      },
+      {
+        code: "CAP Nặng",
+        label: "Mức độ Nặng — Nội trú / Hồi sức tích cực (ICU)",
+        criteria: "CURB-65: 3–5 điểm / PSI Class IV–V; HOẶC có ≥ 1 tiêu chuẩn chính (sốc nhiễm khuẩn cần vận mạch, suy hô hấp cần thở máy) / ≥ 3 tiêu chuẩn phụ ATS/IDSA. [BYT QĐ 2147/2026; ATS/IDSA 2019]",
+        management: "Nhập ICU / theo dõi sát; kháng sinh tĩnh mạch sớm phổ rộng phối hợp (cân nhắc phủ P. aeruginosa / MRSA nếu có nguy cơ MDR), hỗ trợ hô hấp & hồi sức huyết động, cấy máu/đàm.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Viêm phổi cộng đồng mức độ Trung bình–Nặng → Chỉ định nhập viện nội trú / đánh giá ICU, khởi trị kháng sinh sớm & theo dõi sát. [BYT QĐ 2147/2026]",
+    lowText: "Viêm phổi cộng đồng mức độ Nhẹ → Cân nhắc điều trị ngoại trú nếu đủ an toàn & tái khám sau 48–72 giờ. [BYT QĐ 2147/2026]"
+  },
+  {
+    id: "resp_crb65_score",
+    name: "Thang điểm CRB-65 — Viêm phổi cộng đồng (Không cần XN máu, BTS / BYT)",
+    diseaseTag: "Viêm phổi cộng đồng",
+    priorityRank: 43,
+    type: "checklist_panel",
+    checklistItems: [
+      {
+        label: "C — Lú lẫn / rối loạn tri giác mới khởi phát (AMTS ≤ 8 hoặc mất định hướng) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "R — Nhịp thở ≥ 30 lần/phút (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "B — Huyết áp tâm thu < 90 mmHg HOẶC tâm trương ≤ 60 mmHg (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "65 — Tuổi ≥ 65 tuổi (+1 điểm)",
+        points: 1
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "CRB-65 ≥ 1 điểm (1–2đ: nguy cơ trung bình ~8%, cân nhắc nhập viện đánh giá; 3–4đ: nguy cơ cao ~31%, nhập viện khẩn & đánh giá ICU). [BTS / BYT]",
+    lowText: "CRB-65 = 0 điểm: Nguy cơ tử vong 30 ngày rất thấp (~1.2%) → Có thể xem xét điều trị ngoại trú nếu SpO₂ & hoàn cảnh xã hội an toàn. [BTS / BYT]"
+  },
+  {
+    id: "resp_psi_port_class",
+    name: "Phân tầng Viêm phổi cộng đồng PSI / PORT (Class I–V, Fine 1997 / ATS-IDSA)",
+    diseaseTag: "Viêm phổi cộng đồng",
+    priorityRank: 44,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "PSI Class I",
+        label: "Class I — Nguy cơ rất thấp (tử vong 30 ngày: 0.1–0.4%)",
+        criteria: "Tuổi ≤ 50, KHÔNG có 5 bệnh đồng mắc (ung thư, bệnh gan, suy tim, bệnh mạch máu não, bệnh thận) VÀ KHÔNG có dấu hiệu khám nặng (lú lẫn, mạch ≥ 125, thở ≥ 30, HATT < 90, T < 35°C hoặc ≥ 40°C).",
+        management: "Phù hợp điều trị ngoại trú (kháng sinh uống) nếu SpO₂ ổn, ăn uống được & có người chăm sóc. [ATS/IDSA 2019; Fine 1997]",
+        isAbnormal: false
+      },
+      {
+        code: "PSI Class II",
+        label: "Class II — Nguy cơ thấp (≤ 70 điểm; tử vong: 0.6–0.7%)",
+        criteria: "Tổng điểm PSI ≤ 70 điểm.",
+        management: "Phù hợp điều trị ngoại trú nếu lâm sàng & xã hội cho phép; đánh giá lại sau 48–72 giờ. [ATS/IDSA 2019]",
+        isAbnormal: false
+      },
+      {
+        code: "PSI Class III",
+        label: "Class III — Nguy cơ trung bình thấp (71–90 điểm; tử vong: 0.9–2.8%)",
+        criteria: "Tổng điểm PSI từ 71 đến 90 điểm.",
+        management: "Cân nhắc theo dõi ngắn hạn tại viện hoặc điều trị ngoại trú giám sát chặt tùy lâm sàng & SpO₂. [ATS/IDSA 2019]",
+        isAbnormal: true
+      },
+      {
+        code: "PSI Class IV",
+        label: "Class IV — Nguy cơ trung bình cao (91–130 điểm; tử vong: 8.2–9.3%)",
+        criteria: "Tổng điểm PSI từ 91 đến 130 điểm.",
+        management: "Khuyến cáo nhập viện điều trị nội trú bằng kháng sinh tĩnh mạch & theo dõi sát. [ATS/IDSA 2019; BYT 2026]",
+        isAbnormal: true
+      },
+      {
+        code: "PSI Class V",
+        label: "Class V — Nguy cơ cao (> 130 điểm; tử vong: 27–31%)",
+        criteria: "Tổng điểm PSI > 130 điểm.",
+        management: "Nhập viện điều trị nội trú tích cực; đánh giá tiêu chuẩn nhập ICU (ATS/IDSA / SMART-COP). [ATS/IDSA 2019; BYT 2026]",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "PSI Class III–V → Cân nhắc theo dõi ngắn hạn (III) hoặc nhập viện nội trú / đánh giá ICU (IV–V). [ATS/IDSA 2019; Fine 1997]",
+    lowText: "PSI Class I–II → Nguy cơ thấp, có thể điều trị ngoại trú nếu không có chỉ định nhập viện khác. [ATS/IDSA 2019]"
+  },
+  {
+    id: "resp_psi_port_calc",
+    name: "Bảng cộng điểm PSI / PORT (Chưa gồm tuổi: Nam +tuổi, Nữ +tuổi−10)",
+    diseaseTag: "Viêm phổi cộng đồng",
+    priorityRank: 45,
+    type: "checklist_panel",
+    checklistItems: [
+      {
+        label: "Sống tại viện dưỡng lão / nhà chăm sóc dài hạn (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "Bệnh đồng mắc: Ung thư đang hoạt động / trong 1 năm (+30 điểm)",
+        points: 30
+      },
+      {
+        label: "Bệnh đồng mắc: Bệnh gan (+20 điểm)",
+        points: 20
+      },
+      {
+        label: "Bệnh đồng mắc: Suy tim sung huyết (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "Bệnh đồng mắc: Bệnh mạch máu não (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "Bệnh đồng mắc: Bệnh thận (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "Khám: Rối loạn tri giác / lú lẫn (+20 điểm)",
+        points: 20
+      },
+      {
+        label: "Khám: Nhịp thở ≥ 30 lần/phút (+20 điểm)",
+        points: 20
+      },
+      {
+        label: "Khám: Huyết áp tâm thu < 90 mmHg (+20 điểm)",
+        points: 20
+      },
+      {
+        label: "Khám: Thân nhiệt < 35°C hoặc ≥ 40°C (+15 điểm)",
+        points: 15
+      },
+      {
+        label: "Khám: Mạch ≥ 125 lần/phút (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "CLS: pH máu động mạch < 7.35 (+30 điểm)",
+        points: 30
+      },
+      {
+        label: "CLS: BUN ≥ 30 mg/dL (hoặc Ure ≥ 11 mmol/L) (+20 điểm)",
+        points: 20
+      },
+      {
+        label: "CLS: Natri máu < 130 mmol/L (+20 điểm)",
+        points: 20
+      },
+      {
+        label: "CLS: Glucose máu ≥ 250 mg/dL (≥ 14 mmol/L) (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "CLS: Hematocrit (Hct) < 30% (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "CLS: PaO₂ < 60 mmHg hoặc SpO₂ < 90% (+10 điểm)",
+        points: 10
+      },
+      {
+        label: "Hình ảnh: Tràn dịch màng phổi trên X-quang ngực (+10 điểm)",
+        points: 10
+      }
+    ],
+    thresholdHigh: 40,
+    highText: "Điểm yếu tố ≥ 40 (chưa cộng tuổi) — Lưu ý cộng thêm Tuổi (Nam: +tuổi; Nữ: +tuổi − 10) rồi đối chiếu PSI: ≤ 70 (II), 71–90 (III), 91–130 (IV), > 130 (V). [Fine 1997; ATS/IDSA 2019]",
+    lowText: "Cộng thêm Tuổi (Nam: +tuổi; Nữ: +tuổi − 10) rồi đối chiếu PSI: ≤ 70 (Class II), 71–90 (Class III), 91–130 (Class IV), > 130 (Class V). [Fine 1997]"
+  },
+  {
+    id: "resp_ats_idsa_scap",
+    name: "Tiêu chuẩn Viêm phổi cộng đồng nặng (ATS/IDSA 2007–2019 / BYT 2026)",
+    diseaseTag: "Viêm phổi nặng / ICU",
+    priorityRank: 46,
+    type: "checklist_panel",
+    checklistItems: [
+      {
+        label: "[TIÊU CHUẨN CHÍNH] Sốc nhiễm khuẩn cần dùng thuốc vận mạch (+3 điểm)",
+        points: 3
+      },
+      {
+        label: "[TIÊU CHUẨN CHÍNH] Suy hô hấp cần thở máy xâm lấn (+3 điểm)",
+        points: 3
+      },
+      {
+        label: "[Phụ] Nhịp thở ≥ 30 lần/phút (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] PaO₂/FiO₂ ≤ 250 mmHg (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Thâm nhiễm nhiều thùy phổi trên X-quang (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Lú lẫn / mất định hướng mới khởi phát (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Tăng urê máu: BUN ≥ 20 mg/dL (hoặc Ure ≥ 7.1 mmol/L) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Giảm bạch cầu: WBC < 4.0 G/L do nhiễm trùng (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Giảm tiểu cầu: PLT < 100 G/L (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Hạ thân nhiệt: < 36°C (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "[Phụ] Tụt huyết áp cần bù dịch tích cực (+1 điểm)",
+        points: 1
+      }
+    ],
+    thresholdHigh: 3,
+    highText: "ĐỦ TIÊU CHUẨN VIÊM PHỔI NẶNG (≥ 1 tiêu chuẩn chính HOẶC ≥ 3 tiêu chuẩn phụ) → Chỉ định nhập ICU / hồi sức tích cực & kháng sinh phổ rộng sớm. [ATS/IDSA 2007–2019; BYT 2026]",
+    lowText: "Chưa đủ tiêu chuẩn viêm phổi nặng theo ATS/IDSA (< 1 TC chính và < 3 TC phụ) — Tiếp tục đánh giá lâm sàng & SpO₂. [ATS/IDSA 2019]"
+  },
+  {
+    id: "resp_smart_cop",
+    name: "Thang điểm SMART-COP — Nguy cơ cần hỗ trợ hô hấp / vận mạch (0–11đ)",
+    diseaseTag: "Viêm phổi nặng / ICU",
+    priorityRank: 47,
+    type: "checklist_panel",
+    checklistItems: [
+      {
+        label: "S — Huyết áp tâm thu < 90 mmHg (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "M — Thâm nhiễm nhiều thùy phổi trên X-quang (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "A — Albumin máu < 35 g/L (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "R — Nhịp thở ≥ 25/ph (≤ 50T) HOẶC ≥ 30/ph (> 50T) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "T — Mạch nhanh ≥ 125 lần/phút (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "C — Lú lẫn mới khởi phát (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "O — Oxy máu thấp: ≤ 50T (PaO₂ < 70 / SpO₂ ≤ 93% / P/F < 333) HOẶC > 50T (PaO₂ < 60 / SpO₂ ≤ 90% / P/F < 250) (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "P — pH máu động mạch < 7.35 (+2 điểm)",
+        points: 2
+      }
+    ],
+    thresholdHigh: 5,
+    highText: "SMART-COP ≥ 5 điểm: Nguy cơ CAO (5–6đ: ~1/3) đến RẤT CAO (≥ 7đ: ~2/3) cần hỗ trợ hô hấp/vận mạch tích cực (IRVS) → Cân nhắc nhập ICU sớm. [Charles 2008]",
+    lowText: "SMART-COP 0–4 điểm (0–2đ: nguy cơ thấp; 3–4đ: nguy cơ trung bình ~1/8 cần hỗ trợ hô hấp/vận mạch) → Theo dõi sát lâm sàng & SpO₂. [Charles 2008]"
+  },
+  {
+    id: "resp_hap_vap_classification",
+    name: "Phân loại Viêm phổi bệnh viện (HAP) & Liên quan thở máy (VAP)",
+    diseaseTag: "Viêm phổi bệnh viện / VAP",
+    priorityRank: 48,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "CAP",
+        label: "Viêm phổi cộng đồng (CAP)",
+        criteria: "Khởi phát ngoài bệnh viện hoặc < 48 giờ sau nhập viện, không liên quan thủ thuật xâm lấn đường thở.",
+        management: "Áp dụng thang điểm CURB-65 / CRB-65 / PSI & phác đồ CAP (BYT QĐ 2147/2026).",
+        isAbnormal: false
+      },
+      {
+        code: "HAP sớm",
+        label: "HAP khởi phát sớm — Nguy cơ vi khuẩn đa kháng (MDR) thấp",
+        criteria: "Xuất hiện ≥ 48 giờ sau nhập viện, < 5 ngày nằm viện, KHÔNG dùng KS tĩnh mạch trong 90 ngày qua, không sốc nhiễm khuẩn / ARDS.",
+        management: "Cấy đàm/dịch hút khí quản & cấy máu; kháng sinh theo kháng sinh đồ địa phương (đơn trị phủ vi khuẩn nhạy cảm theo phác đồ BV/ATS-IDSA).",
+        isAbnormal: true
+      },
+      {
+        code: "HAP muộn / MDR",
+        label: "HAP khởi phát muộn / Có yếu tố nguy cơ đa kháng (MDR)",
+        criteria: "Khởi phát ≥ 5 ngày nằm viện HOẶC dùng KS tĩnh mạch trong 90 ngày qua HOẶC sốc nhiễm khuẩn / ARDS / lọc máu cấp.",
+        management: "Kháng sinh phổ rộng kinh nghiệm phối hợp phủ Pseudomonas aeruginosa & MRSA (nếu nguy cơ cao) theo kháng sinh đồ tại khoa; xuống thang sau 48–72 giờ.",
+        isAbnormal: true
+      },
+      {
+        code: "VAP",
+        label: "Viêm phổi liên quan thở máy (VAP)",
+        criteria: "Xuất hiện ≥ 48 giờ sau đặt nội khí quản & thở máy xâm lấn.",
+        management: "Lấy bệnh phẩm hô hấp dưới (ETA/BAL) trước khi đổi KS; phác đồ kinh nghiệm phủ P. aeruginosa + MRSA theo vi sinh tại ICU; đánh giá xuống thang & cai máy thở hằng ngày.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "Viêm phổi bệnh viện (HAP) / Liên quan thở máy (VAP) → Cần cấy vi sinh trước KS, đánh giá nguy cơ MDR & xuống thang sau 48–72 giờ. [ATS/IDSA; BYT]",
+    lowText: "Viêm phổi cộng đồng (CAP) → Phân tầng mức độ nặng theo QĐ 2147/QĐ-BYT 2026 / CURB-65 / PSI."
   }
 ];
 
 const DEFAULT_RULE_PACK = {
-  version: "2026.12.07",
+  version: "2026.12.19_pneumonia_tools",
   labCatalog: DEFAULT_LAB_CATALOG,
   chiefComplaints: [
     { code: "chest_pain", label: "Đau ngực" },
