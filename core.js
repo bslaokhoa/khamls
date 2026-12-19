@@ -403,6 +403,12 @@ function normalizeToolsPack() {
     if (t.id === "resp_psi_port_score") {
       merged.type = "psi_port";
     }
+    if (t.id === "vte_improve_bleed_score" && Array.isArray(base.domains)) {
+      merged.type = "domain_select";
+      merged.domains = JSON.parse(JSON.stringify(base.domains));
+      merged.maxScore = base.maxScore || 28;
+      merged.thresholdHigh = base.thresholdHigh ?? 7;
+    }
     if (Array.isArray(base.stageOptions) && !(Array.isArray(t.stageOptions) && t.stageOptions.length)) {
       merged.stageOptions = JSON.parse(JSON.stringify(base.stageOptions));
     }

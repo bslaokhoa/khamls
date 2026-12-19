@@ -508,25 +508,176 @@ const DEFAULT_CLINICAL_TOOLS = [
   {
     id: "vte_improve_bleed_score",
     name: "Thang điểm IMPROVE — Nguy cơ Chảy máu khi Dự phòng VTE (ACCP)",
-    diseaseTag: "Dự phòng VTE / Nguy cơ xuất huyết",
+    diseaseTag: "Tim mạch / Huyết khối / Dự phòng VTE",
     priorityRank: 20,
-    type: "checklist_panel",
-    checklistItems: [
-      { label: "Loét dạ dày – tá tràng đang hoạt động (+4.5 điểm)", points: 4.5 },
-      { label: "Chảy máu trong vòng 3 tháng trước nhập viện (+4 điểm)", points: 4 },
-      { label: "Tiểu cầu < 50 G/L (< 50 × 10⁹/L) (+4 điểm)", points: 4 },
-      { label: "Tuổi ≥ 85 tuổi (+3.5 điểm; không cộng dồn với 40–84 tuổi)", points: 3.5 },
-      { label: "Suy gan (INR > 1.5) (+2.5 điểm)", points: 2.5 },
-      { label: "Suy thận nặng (eGFR < 30 ml/ph/1.73m²) (+2.5 điểm; không cộng dồn với 30–59)", points: 2.5 },
-      { label: "Nhập khoa Hồi sức tích cực / Tim mạch can thiệp (ICU/CCU) (+2.5 điểm)", points: 2.5 },
-      { label: "Có catheter tĩnh mạch trung tâm (+2 điểm)", points: 2 },
-      { label: "Bệnh lý thấp khớp đang hoạt động (+2 điểm)", points: 2 },
-      { label: "Ung thư đang hoạt động (trong 6 tháng qua) (+2 điểm)", points: 2 },
-      { label: "Tuổi 40–84 tuổi (+1.5 điểm)", points: 1.5 },
-      { label: "Giới nam (+1 điểm)", points: 1 },
-      { label: "Suy thận trung bình (eGFR 30–59 ml/ph/1.73m²) (+1 điểm)", points: 1 }
-    ],
+    type: "domain_select",
+    maxScore: 28,
     thresholdHigh: 7,
+    domains: [
+      {
+        key: "age",
+        label: "1. Nhóm tuổi (chọn 1 — không cộng dồn)",
+        options: [
+          {
+            points: 0,
+            label: "< 40 tuổi"
+          },
+          {
+            points: 1.5,
+            label: "40–84 tuổi"
+          },
+          {
+            points: 3.5,
+            label: "≥ 85 tuổi"
+          }
+        ]
+      },
+      {
+        key: "renal",
+        label: "2. Chức năng thận eGFR (chọn 1 — không cộng dồn)",
+        options: [
+          {
+            points: 0,
+            label: "eGFR ≥ 60 ml/ph/1.73m²"
+          },
+          {
+            points: 1,
+            label: "eGFR 30–59 ml/ph/1.73m²"
+          },
+          {
+            points: 2.5,
+            label: "eGFR < 30 ml/ph/1.73m²"
+          }
+        ]
+      },
+      {
+        key: "sex",
+        label: "3. Giới tính",
+        options: [
+          {
+            points: 0,
+            label: "Nữ"
+          },
+          {
+            points: 1,
+            label: "Nam"
+          }
+        ]
+      },
+      {
+        key: "ulcer",
+        label: "4. Loét dạ dày – tá tràng đang hoạt động",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 4.5,
+            label: "Có (+4.5đ)"
+          }
+        ]
+      },
+      {
+        key: "bleed3m",
+        label: "5. Chảy máu trong 3 tháng trước nhập viện",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 4,
+            label: "Có (+4đ)"
+          }
+        ]
+      },
+      {
+        key: "plt",
+        label: "6. Tiểu cầu < 50 G/L",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 4,
+            label: "Có (+4đ)"
+          }
+        ]
+      },
+      {
+        key: "liver",
+        label: "7. Suy gan (INR > 1.5)",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 2.5,
+            label: "Có (+2.5đ)"
+          }
+        ]
+      },
+      {
+        key: "icu",
+        label: "8. Nhập khoa ICU / CCU",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 2.5,
+            label: "Có (+2.5đ)"
+          }
+        ]
+      },
+      {
+        key: "cvc",
+        label: "9. Có catheter tĩnh mạch trung tâm",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 2,
+            label: "Có (+2đ)"
+          }
+        ]
+      },
+      {
+        key: "rheum",
+        label: "10. Bệnh lý thấp khớp đang hoạt động",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 2,
+            label: "Có (+2đ)"
+          }
+        ]
+      },
+      {
+        key: "cancer",
+        label: "11. Ung thư đang hoạt động (trong 6 tháng qua)",
+        options: [
+          {
+            points: 0,
+            label: "Không"
+          },
+          {
+            points: 2,
+            label: "Có (+2đ)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
     highText: "IMPROVE ≥ 7 điểm: Nguy cơ chảy máu CAO → Tránh chống đông dự phòng nếu có thể; ưu tiên dự phòng cơ học & kiểm soát yếu tố nguy cơ chảy máu.",
     lowText: "IMPROVE < 7 điểm: Nguy cơ chảy máu thấp → Có thể dự phòng VTE bằng thuốc an toàn nếu Padua ≥ 4."
   },
@@ -1832,11 +1983,646 @@ const DEFAULT_CLINICAL_TOOLS = [
     highText: "Đau TB / Nặng (≥ 4đ)",
     lowText: "Không / Đau nhẹ (< 4đ)",
     checklistItems: []
+  },
+  {
+    id: "ger_jh_frat_standard",
+    name: "Thang điểm Johns Hopkins FRAT — Nguy cơ Té ngã nội trú (chuẩn 2007)",
+    diseaseTag: "Lão khoa / Nguy cơ té ngã",
+    priorityRank: 56,
+    type: "domain_select",
+    maxScore: 35,
+    thresholdHigh: 6,
+    domains: [
+      {
+        key: "age",
+        label: "1. Tuổi (chọn 1)",
+        options: [
+          {
+            points: 0,
+            label: "< 60 tuổi (0đ)"
+          },
+          {
+            points: 1,
+            label: "60–69 tuổi (1đ)"
+          },
+          {
+            points: 2,
+            label: "70–79 tuổi (2đ)"
+          },
+          {
+            points: 3,
+            label: "≥ 80 tuổi (3đ)"
+          }
+        ]
+      },
+      {
+        key: "history",
+        label: "2. Tiền sử té ngã (6 tháng qua)",
+        options: [
+          {
+            points: 0,
+            label: "Không té ngã (0đ)"
+          },
+          {
+            points: 5,
+            label: "1 lần té ngã trong 6 tháng (5đ — chú ý: ≥ 2 lần = tự động Nguy cơ CAO)"
+          }
+        ]
+      },
+      {
+        key: "elimination",
+        label: "3. Bài tiết (ruột / bàng quang)",
+        options: [
+          {
+            points: 0,
+            label: "Bình thường (0đ)"
+          },
+          {
+            points: 2,
+            label: "Tiểu/đại tiện không tự chủ HOẶC tiểu gấp/nhiều lần (2đ)"
+          },
+          {
+            points: 4,
+            label: "Cả tiểu gấp/nhiều lần VÀ không tự chủ (4đ)"
+          }
+        ]
+      },
+      {
+        key: "meds",
+        label: "4. Thuốc nguy cơ té ngã (opioid, chống co giật, hạ áp, lợi tiểu, an thần, nhuận tràng, hướng thần)",
+        options: [
+          {
+            points: 0,
+            label: "Không dùng (0đ)"
+          },
+          {
+            points: 3,
+            label: "Dùng 1 thuốc nguy cơ cao (3đ)"
+          },
+          {
+            points: 5,
+            label: "Dùng ≥ 2 thuốc nguy cơ cao (5đ)"
+          },
+          {
+            points: 7,
+            label: "Có thủ thuật gây mê/an thần trong 24 giờ qua (7đ)"
+          }
+        ]
+      },
+      {
+        key: "equip",
+        label: "5. Thiết bị y tế vướng víu (truyền dịch, sonde tiểu, dẫn lưu, băng ép...)",
+        options: [
+          {
+            points: 0,
+            label: "Không có (0đ)"
+          },
+          {
+            points: 1,
+            label: "1 thiết bị (1đ)"
+          },
+          {
+            points: 2,
+            label: "2 thiết bị (2đ)"
+          },
+          {
+            points: 3,
+            label: "≥ 3 thiết bị (3đ)"
+          }
+        ]
+      },
+      {
+        key: "mobility",
+        label: "6. Vận động (tích chọn mức phù hợp nhất — mỗi tiêu chí gốc +2đ)",
+        options: [
+          {
+            points: 0,
+            label: "Tự đi lại vững, không cần hỗ trợ (0đ)"
+          },
+          {
+            points: 2,
+            label: "1 yếu tố: cần hỗ trợ di chuyển / dáng đi không vững / giảm thị-thính lực (2đ)"
+          },
+          {
+            points: 4,
+            label: "2 yếu tố kết hợp (4đ)"
+          },
+          {
+            points: 6,
+            label: "Cả 3 yếu tố kết hợp (6đ)"
+          }
+        ]
+      },
+      {
+        key: "cognition",
+        label: "7. Nhận thức (tích chọn mức phù hợp nhất)",
+        options: [
+          {
+            points: 0,
+            label: "Tỉnh táo, hiểu giới hạn bản thân (0đ)"
+          },
+          {
+            points: 1,
+            label: "Giảm nhận biết môi trường xung quanh (1đ)"
+          },
+          {
+            points: 2,
+            label: "Bốc đồng / hấp tấp (2đ)"
+          },
+          {
+            points: 3,
+            label: "Giảm nhận biết môi trường + bốc đồng (3đ)"
+          },
+          {
+            points: 4,
+            label: "Không hiểu giới hạn thể chất / nhận thức bản thân (4đ)"
+          },
+          {
+            points: 6,
+            label: "Không hiểu giới hạn + bốc đồng (6đ)"
+          },
+          {
+            points: 7,
+            label: "Không hiểu giới hạn + bốc đồng + giảm nhận biết môi trường (7đ)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "JHFRAT ≥ 6 điểm (6–13đ: Nguy cơ TRUNG BÌNH; > 13đ [≥ 14đ]: Nguy cơ CAO) → Áp dụng gói phòng ngừa té ngã nội trú (dây chuông, thanh chắn, hỗ trợ đi vệ sinh, rà soát thuốc an thần/hạ áp). [JHFRAT 2007]",
+    lowText: "JHFRAT 0–5 điểm: Nguy cơ té ngã thấp → Tiếp tục biện pháp an toàn cơ bản & đánh giá lại khi đổi thuốc/tình trạng."
+  },
+  {
+    id: "ger_tug_test",
+    name: "Nghiệm pháp TUG (Timed Up and Go) — Vận động & Nguy cơ té ngã",
+    diseaseTag: "Lão khoa / Nguy cơ té ngã",
+    priorityRank: 57,
+    type: "stage_classification",
+    stageOptions: [
+      {
+        code: "< 10 giây",
+        label: "< 10 giây — Vận động bình thường",
+        criteria: "Đứng dậy khỏi ghế, đi 3 m, quay đầu, quay lại và ngồi xuống < 10 giây.",
+        management: "Nguy cơ té ngã thấp; duy trì vận động thường xuyên.",
+        isAbnormal: false
+      },
+      {
+        code: "10–11.9 giây",
+        label: "10–11.9 giây — Độc lập tốt",
+        criteria: "Hoàn thành trong 10–11.9 giây, thăng bằng ổn.",
+        management: "Nguy cơ thấp; theo dõi định kỳ ở người cao tuổi.",
+        isAbnormal: false
+      },
+      {
+        code: "12–19.9 giây",
+        label: "12–19.9 giây — Tăng nguy cơ té ngã (CDC ≥ 12s)",
+        criteria: "Thời gian ≥ 12 giây hoặc dáng đi không vững.",
+        management: "Khảo sát nguyên nhân (thuốc, thị lực, cơ lực, hạ HA tư thế), tập thăng bằng & hướng dẫn dụng cụ trợ giúp.",
+        isAbnormal: true
+      },
+      {
+        code: "≥ 20 giây",
+        label: "≥ 20 giây — Hạn chế vận động nặng / Nguy cơ té ngã cao",
+        criteria: "Cần ≥ 20 giây hoặc cần người hỗ trợ trực tiếp.",
+        management: "Nguy cơ té ngã rất cao → Hỗ trợ di chuyển, vật lý trị liệu & phòng ngừa té ngã chặt.",
+        isAbnormal: true
+      }
+    ],
+    thresholdHigh: 1,
+    highText: "TUG ≥ 12 giây: Tăng nguy cơ té ngã → Cần đánh giá dáng đi, rà soát thuốc & can thiệp phòng ngừa. [CDC STEADI]",
+    lowText: "TUG < 12 giây: Khả năng vận động & thăng bằng tốt."
+  },
+  {
+    id: "ger_4at_delirium",
+    name: "Thang điểm 4AT — Sàng lọc Sảng (Delirium) & Suy giảm nhận thức (0–12đ)",
+    diseaseTag: "Thần kinh / Lão khoa / Sảng",
+    priorityRank: 58,
+    type: "domain_select",
+    maxScore: 12,
+    thresholdHigh: 4,
+    domains: [
+      {
+        key: "alertness",
+        label: "1. Tỉnh táo (Alertness)",
+        options: [
+          {
+            points: 0,
+            label: "Bình thường / buồn ngủ nhẹ < 10 giây khi đánh thức rồi tỉnh (0đ)"
+          },
+          {
+            points: 4,
+            label: "Bất thường rõ: lơ mơ, khó đánh thức hoặc kích động tăng động (4đ)"
+          }
+        ]
+      },
+      {
+        key: "amt4",
+        label: "2. AMT4 (Tuổi, ngày sinh, nơi đang ở, năm hiện tại)",
+        options: [
+          {
+            points: 0,
+            label: "Trả lời đúng cả 4 (0đ)"
+          },
+          {
+            points: 1,
+            label: "Sai 1 câu (1đ)"
+          },
+          {
+            points: 2,
+            label: "Sai ≥ 2 câu / không kiểm tra được (2đ)"
+          }
+        ]
+      },
+      {
+        key: "attention",
+        label: "3. Chú ý (Đọc ngược các tháng từ tháng 12)",
+        options: [
+          {
+            points: 0,
+            label: "Đọc đúng ≥ 7 tháng (0đ)"
+          },
+          {
+            points: 1,
+            label: "Bắt đầu nhưng < 7 tháng / từ chối (1đ)"
+          },
+          {
+            points: 2,
+            label: "Không thể kiểm tra do lơ mơ/kích động/kém chú ý (2đ)"
+          }
+        ]
+      },
+      {
+        key: "acute",
+        label: "4. Thay đổi cấp tính hoặc diễn tiến dao động (trong 2 tuần, còn thấy 24h qua)",
+        options: [
+          {
+            points: 0,
+            label: "Không (0đ)"
+          },
+          {
+            points: 4,
+            label: "Có (4đ)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "4AT ≥ 4 điểm: Nghi SẢNG (Delirium) ± suy giảm nhận thức → Tìm ngay nguyên nhân cấp (nhiễm trùng, thuốc, rối loạn điện giải, bí tiểu/táo bón, thiếu oxy, bệnh não gan).",
+    lowText: "4AT 0–3 điểm (0đ: ít khả năng sảng; 1–3đ: nghi suy giảm nhận thức mạn tính, theo dõi thêm)."
+  },
+  {
+    id: "ger_cam_delirium",
+    name: "Tiêu chuẩn CAM — Chẩn đoán Sảng (Confusion Assessment Method)",
+    diseaseTag: "Thần kinh / Lão khoa / Sảng",
+    priorityRank: 59,
+    type: "checklist_panel",
+    checklistItems: [
+      {
+        label: "[1 — BẮT BUỘC] Khởi phát cấp tính và diễn tiến dao động theo thời gian (+3 điểm)",
+        points: 3
+      },
+      {
+        label: "[2 — BẮT BUỘC] Giảm khả năng tập trung / chú ý (+3 điểm)",
+        points: 3
+      },
+      {
+        label: "[3 — Chọn 3 hoặc 4] Tư duy rối loạn / rời rạc / nói nhảm (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "[4 — Chọn 3 hoặc 4] Thay đổi mức độ ý thức (cảnh giác quá mức, lơ mơ, sững sờ, hôn mê) (+2 điểm)",
+        points: 2
+      }
+    ],
+    thresholdHigh: 8,
+    highText: "CAM DƯƠNG TÍNH khi đủ [1] + [2] VÀ ([3] HOẶC [4]) (≥ 8 điểm theo quy ước gán điểm) → Chẩn đoán Sảng (Delirium), truy tìm nguyên nhân đảo ngược & xử trí không dùng thuốc trước.",
+    lowText: "Chưa đủ tiêu chuẩn CAM (lưu ý: bắt buộc phải có đủ cả tiêu chí [1] và [2] kèm [3] hoặc [4])."
+  },
+  {
+    id: "icu_news2_score",
+    name: "Thang điểm NEWS2 — Cảnh báo sớm Nội viện (RCP UK, 0–20đ)",
+    diseaseTag: "Hồi sức / Theo dõi sinh hiệu",
+    priorityRank: 60,
+    type: "domain_select",
+    maxScore: 20,
+    thresholdHigh: 5,
+    domains: [
+      {
+        key: "rr",
+        label: "1. Nhịp thở (lần/phút)",
+        options: [
+          {
+            points: 0,
+            label: "12–20 (0đ)"
+          },
+          {
+            points: 1,
+            label: "9–11 (1đ)"
+          },
+          {
+            points: 2,
+            label: "21–24 (2đ)"
+          },
+          {
+            points: 3,
+            label: "≤ 8 hoặc ≥ 25 (3đ)"
+          }
+        ]
+      },
+      {
+        key: "spo2",
+        label: "2. SpO₂ — Thang 1 (%)",
+        options: [
+          {
+            points: 0,
+            label: "≥ 96% (0đ)"
+          },
+          {
+            points: 1,
+            label: "94–95% (1đ)"
+          },
+          {
+            points: 2,
+            label: "92–93% (2đ)"
+          },
+          {
+            points: 3,
+            label: "≤ 91% (3đ)"
+          }
+        ]
+      },
+      {
+        key: "o2",
+        label: "3. Hỗ trợ Oxy",
+        options: [
+          {
+            points: 0,
+            label: "Thở khí trời (0đ)"
+          },
+          {
+            points: 2,
+            label: "Đang thở oxy hỗ trợ (2đ)"
+          }
+        ]
+      },
+      {
+        key: "sbp",
+        label: "4. Huyết áp tâm thu (mmHg)",
+        options: [
+          {
+            points: 0,
+            label: "111–219 (0đ)"
+          },
+          {
+            points: 1,
+            label: "101–110 (1đ)"
+          },
+          {
+            points: 2,
+            label: "91–100 (2đ)"
+          },
+          {
+            points: 3,
+            label: "≤ 90 hoặc ≥ 220 (3đ)"
+          }
+        ]
+      },
+      {
+        key: "hr",
+        label: "5. Mạch (lần/phút)",
+        options: [
+          {
+            points: 0,
+            label: "51–90 (0đ)"
+          },
+          {
+            points: 1,
+            label: "41–50 hoặc 91–110 (1đ)"
+          },
+          {
+            points: 2,
+            label: "111–130 (2đ)"
+          },
+          {
+            points: 3,
+            label: "≤ 40 hoặc ≥ 131 (3đ)"
+          }
+        ]
+      },
+      {
+        key: "loc",
+        label: "6. Tri giác (ACVPU)",
+        options: [
+          {
+            points: 0,
+            label: "Tỉnh táo (Alert) (0đ)"
+          },
+          {
+            points: 3,
+            label: "Lú lẫn mới (C) / Đáp ứng lời nói (V) / Đau (P) / Hôn mê (U) (3đ)"
+          }
+        ]
+      },
+      {
+        key: "temp",
+        label: "7. Thân nhiệt (°C)",
+        options: [
+          {
+            points: 0,
+            label: "36.1–38.0 (0đ)"
+          },
+          {
+            points: 1,
+            label: "35.1–36.0 hoặc 38.1–39.0 (1đ)"
+          },
+          {
+            points: 2,
+            label: "≥ 39.1 (2đ)"
+          },
+          {
+            points: 3,
+            label: "≤ 35.0 (3đ)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "NEWS2 ≥ 5 điểm (5–6đ: Nguy cơ TRUNG BÌNH → báo bác sĩ đánh giá khẩn; ≥ 7đ: Nguy cơ CAO → kích hoạt cấp cứu / ICU ngay). [RCP UK]",
+    lowText: "NEWS2 0–4 điểm: Nguy cơ thấp (chú ý nếu có BẤT KỲ 1 thông số đơn lẻ = 3đ → đánh giá lại khẩn ngay)."
+  },
+  {
+    id: "ger_minicog_score",
+    name: "Thang điểm Mini-Cog — Sàng lọc Suy giảm nhận thức / Sa sút trí tuệ (0–5đ)",
+    diseaseTag: "Thần kinh / Lão khoa / Nhận thức",
+    priorityRank: 61,
+    type: "domain_select",
+    scoreMode: "lower_abnormal",
+    thresholdLow: 3,
+    maxScore: 5,
+    domains: [
+      {
+        key: "recall",
+        label: "1. Nhớ lại 3 từ (sau khi vẽ đồng hồ)",
+        options: [
+          {
+            points: 0,
+            label: "0 từ (0đ)"
+          },
+          {
+            points: 1,
+            label: "1 từ (1đ)"
+          },
+          {
+            points: 2,
+            label: "2 từ (2đ)"
+          },
+          {
+            points: 3,
+            label: "Đúng cả 3 từ (3đ)"
+          }
+        ]
+      },
+      {
+        key: "clock",
+        label: "2. Vẽ mặt đồng hồ (CDT — ví dụ 11 giờ 10)",
+        options: [
+          {
+            points: 0,
+            label: "Bất thường (sai số / sai vị trí / sai kim) (0đ)"
+          },
+          {
+            points: 2,
+            label: "Bình thường (đủ 1–12 đúng thứ tự & chỉ đúng giờ) (2đ)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "Mini-Cog < 3 điểm (0–2đ): Sàng lọc DƯƠNG TÍNH suy giảm nhận thức → Cân nhắc đánh giá thêm MMSE / MoCA & tìm nguyên nhân (trầm cảm, B12, giáp, sảng).",
+    lowText: "Mini-Cog 3–5 điểm: Ít khả năng sa sút trí tuệ nặng (lưu ý nếu vẽ đồng hồ bất thường vẫn nên theo dõi)."
+  },
+  {
+    id: "ger_phq2_depression",
+    name: "Thang điểm PHQ-2 — Sàng lọc Trầm cảm (2 tuần qua, 0–6đ)",
+    diseaseTag: "Lão khoa / Tâm thần / Giảm nhẹ",
+    priorityRank: 62,
+    type: "domain_select",
+    maxScore: 6,
+    thresholdHigh: 3,
+    domains: [
+      {
+        key: "interest",
+        label: "1. Ít hứng thú hoặc ít niềm vui khi làm việc gì đó",
+        options: [
+          {
+            points: 0,
+            label: "Không ngày nào (0đ)"
+          },
+          {
+            points: 1,
+            label: "Vài ngày (1đ)"
+          },
+          {
+            points: 2,
+            label: "Hơn nửa số ngày (2đ)"
+          },
+          {
+            points: 3,
+            label: "Gần như mỗi ngày (3đ)"
+          }
+        ]
+      },
+      {
+        key: "down",
+        label: "2. Cảm thấy buồn bã, chán nản hoặc tuyệt vọng",
+        options: [
+          {
+            points: 0,
+            label: "Không ngày nào (0đ)"
+          },
+          {
+            points: 1,
+            label: "Vài ngày (1đ)"
+          },
+          {
+            points: 2,
+            label: "Hơn nửa số ngày (2đ)"
+          },
+          {
+            points: 3,
+            label: "Gần như mỗi ngày (3đ)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "PHQ-2 ≥ 3 điểm: Sàng lọc DƯƠNG TÍNH trầm cảm → Đánh giá tiếp bằng PHQ-9 / GDS-15 & hỏi ý nghĩ tự hại nếu cần.",
+    lowText: "PHQ-2 < 3 điểm: Ít khả năng trầm cảm chủ yếu."
+  },
+  {
+    id: "onco_hui_impending_death",
+    name: "Dấu hiệu Sắp tử vong (Hui et al. 2014–2015) — Tiên lượng 24–72 giờ",
+    diseaseTag: "Ung bướu / Chăm sóc giảm nhẹ / Tiên lượng sống",
+    priorityRank: 63,
+    type: "checklist_panel",
+    checklistItems: [
+      {
+        label: "[Rất đặc hiệu] Không bắt được mạch quay (Pulselessness of radial artery) (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "[Rất đặc hiệu] Thở cử động hàm dưới / ngáp cá (Respiration with mandibular movement) (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "[Rất đặc hiệu] Không nhắm kín mắt (Inability to close eyelids) (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "[Rất đặc hiệu] Tím tái ngoại biên (Peripheral cyanosis) (+2 điểm)",
+        points: 2
+      },
+      {
+        label: "Ran ngáy cuối đời / tăng tiết đàm hầu họng (Death rattle) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Thở Cheyne–Stokes (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Giảm lượng nước tiểu (< 100–200 ml/24 giờ) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Mất rãnh mũi–má (Drooping of nasolabial fold) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Kéo ngửa cổ khi thở (Hyperextension of neck) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Rên dây thanh âm (Grunting of vocal cords) (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Đồng tử mất phản xạ ánh sáng (+1 điểm)",
+        points: 1
+      },
+      {
+        label: "Giảm đáp ứng lời nói / thị giác (+1 điểm)",
+        points: 1
+      }
+    ],
+    thresholdHigh: 2,
+    highText: "CÓ DẤU HIỆU SẮP TỬ VONG TRONG 24–72 GIỜ (đặc biệt không bắt mạch quay, thở cử động hàm dưới, tím ngoại biên, không nhắm kín mắt — tỷ lệ tử vong 3 ngày rất cao ~95–100%) → Thông báo gia đình kịp thời, ngưng can thiệp/thuốc không thiết yếu & tập trung tối đa kiểm soát đau/khó thở/tiết dịch cuối đời. [Hui 2014–2015]",
+    lowText: "Chưa ghi nhận dấu hiệu sắp tử vong đặc hiệu theo Hui — tiếp tục theo dõi PPS/PPI & triệu chứng."
   }
 ];
 
 const DEFAULT_RULE_PACK = {
-  version: "2026.12.19_full_round_infection_braden",
+  version: "2026.12.19_full_tools_delirium_hui",
   labCatalog: DEFAULT_LAB_CATALOG,
   chiefComplaints: [
     { code: "chest_pain", label: "Đau ngực" },

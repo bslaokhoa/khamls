@@ -135,7 +135,7 @@ function renderChecklistToolsListOnly(pt) {
     if (organFilter === "resp") return /hô hấp|viêm phổi|copd|khó thở|phổi|cap|hap|vap/.test(h);
     if (organFilter === "gi") return /tiêu hóa|gan mật|xơ gan|tụy|xhth|dịch báng|dịch màng bụng|đường mật|loét dạ dày|bclc/.test(h);
     if (organFilter === "renal") return /thận|aki|ckd|điện giải|natri|canxi|egfr/.test(h);
-    if (organFilter === "neuro") return /thần kinh|đột quỵ|tia|glasgow|gcs|mrs|tri giác/.test(h);
+    if (organFilter === "neuro") return /thần kinh|đột quỵ|tia|glasgow|gcs|mrs|tri giác|sảng|delirium|nhận thức|tâm thần/.test(h);
     if (organFilter === "ger") return /lão khoa|dinh dưỡng|mna|té ngã|adl|iadl|suy yếu|cfs|loét tì đè|braden|nội trú/.test(h);
     if (organFilter === "icu") return /hồi sức|nhiễm trùng|nhiễm khuẩn|sepsis|sofa|qsofa|icu|tì đè/.test(h);
     if (organFilter === "onco") return /ung bướu|giảm nhẹ|tiên lượng|pps|ppi|ecog|đau/.test(h);
@@ -7293,10 +7293,10 @@ function renderRoundInpatientRiskPanel(pt) {
         </div>
       </div>
 
-      <div class="risk-flat-row" onclick="openToolEvaluatorModal('ger_jh_fall_risk_tug')">
-        <span class="risk-flat-title">4. Té ngã (Johns Hopkins)</span>
+      <div class="risk-flat-row" onclick="openDualRiskToolPicker('4. Té ngã — Chọn công cụ', [{label:'Johns Hopkins FRAT (chuẩn 2007)', desc:'Đánh giá nguy cơ té ngã nội trú (0–5 thấp, 6–13 TB, ≥14 cao)', action:&quot;openToolEvaluatorModal('ger_jh_frat_standard')&quot;}, {label:'Nghiệm pháp TUG (Timed Up and Go)', desc:'Đứng dậy đi 3m, quay lại ngồi (≥12 giây: tăng nguy cơ)', action:&quot;openToolEvaluatorModal('ger_tug_test')&quot;}])">
+        <span class="risk-flat-title">4. Té ngã (FRAT / TUG)</span>
         <div class="risk-flat-right">
-          ${getToolScoreBadgeHtml(pt, "ger_jh_fall_risk_tug", "Chưa chấm")}
+          ${getToolScoreBadgeHtml(pt, "ger_jh_frat_standard", "FRAT:–")}${getToolScoreBadgeHtml(pt, "ger_tug_test", "TUG:–")}
           <span class="risk-flat-chevron">›</span>
         </div>
       </div>
@@ -7309,10 +7309,10 @@ function renderRoundInpatientRiskPanel(pt) {
         </div>
       </div>
 
-      <div class="risk-flat-row" onclick="openToolEvaluatorModal('onco_pps_scale')">
-        <span class="risk-flat-title">6. Tiên lượng sống (PPS)</span>
+      <div class="risk-flat-row" onclick="openDualRiskToolPicker('6. Tiên lượng sống — Chọn công cụ', [{label:'Thang điểm PPSv2 (0–100%)', desc:'Tiên lượng sống theo tuần–tháng (ung bướu / giảm nhẹ)', action:&quot;openToolEvaluatorModal('onco_pps_scale')&quot;}, {label:'Dấu hiệu Sắp tử vong (Hui 2014–2015)', desc:'Mạch quay, thở hàm dưới, không nhắm kín mắt (24–72 giờ)', action:&quot;openToolEvaluatorModal('onco_hui_impending_death')&quot;}])">
+        <span class="risk-flat-title">6. Tiên lượng sống (PPS / Hui)</span>
         <div class="risk-flat-right">
-          ${getToolScoreBadgeHtml(pt, "onco_pps_scale", "Chưa chấm")}
+          ${getToolScoreBadgeHtml(pt, "onco_pps_scale", "PPS:–")}${getToolScoreBadgeHtml(pt, "onco_hui_impending_death", "Hui:–")}
           <span class="risk-flat-chevron">›</span>
         </div>
       </div>
