@@ -226,7 +226,19 @@ function renderChecklistToolsListOnly(pt) {
   ];
 
   const scaleRowsHtml = interactiveScales
-    .filter(s => !q || matchText(s.title) || matchText(s.tag) || matchText(s.keywords))
+    .map(s => {
+      const meta = (rulePack.clinicalTools || []).find(t => t.id === s.toolId);
+      const deletedSet = new Set(Array.isArray(rulePack.deletedToolIds) ? rulePack.deletedToolIds : []);
+      if (deletedSet.has(s.toolId)) return null;
+      return {
+        ...s,
+        title: (meta && meta.name) ? meta.name : s.title,
+        tag: (meta && meta.diseaseTag) ? meta.diseaseTag : s.tag,
+        keywords: `${(meta && meta.keywords) ? meta.keywords : ""} ${s.keywords || ""}`
+      };
+    })
+    .filter(Boolean)
+    .filter(s => matchesOrgan(s.tag, `${s.title} ${s.keywords}`) && (!q || matchText(s.title) || matchText(s.tag) || matchText(s.keywords)))
     .map(s => {
       const asm = pt ? getLatestAssessmentForTool(pt, s.toolId) : null;
       const isAbn = !!(asm && asm.isAbnormal);
@@ -236,18 +248,20 @@ function renderChecklistToolsListOnly(pt) {
       return `
         <div class="short-tool-row ${isAbn ? "is-abnormal-eval" : ""}" onclick="${s.onClick}">
           <div class="short-tool-left">
-            <span class="short-tool-title">${s.title}</span>
+            <span class="short-tool-title">${escapeHtmlBasic(s.title)}</span>
             ${badgeHtml}
           </div>
           <div class="short-tool-right" onclick="event.stopPropagation();">
-            <span class="badge badge-info" style="font-size:11px;">${s.tag}</span>
+            <span class="badge badge-info" style="font-size:10.5px;">${escapeHtmlBasic(s.tag)}</span>
+            <button type="button" class="btn-xs" onclick="openEditToolModal('${s.toolId}')" title="Sửa công cụ">Sửa</button>
+            <button type="button" class="btn-xs btn-danger" onclick="deleteToolWithConfirm('${s.toolId}')" title="Xóa công cụ">×</button>
           </div>
         </div>
       `;
     }).join("");
 
-  const calcShortcutHtml = q ? calcShortcuts
-    .filter(c => matchText(c.title) || matchText(c.tag) || matchText(c.keywords))
+  const calcShortcutHtml = (q || organFilter !== "all") ? calcShortcuts
+    .filter(c => matchesOrgan(c.tag, `${c.title} ${c.keywords}`) && (!q || matchText(c.title) || matchText(c.tag) || matchText(c.keywords)))
     .map(c => `
       <div class="short-tool-row" onclick="openCalcPanelFromList('${c.panel}')">
         <div class="short-tool-left">
@@ -4855,7 +4869,9 @@ function saveWardRound(silent = false) {
   });
 
   const nextLabs = [];
-  const customNext = (document.getElementById("rndNextLabsCustom")?.value || "").trim();
+  const detailNext = (document.getElementById("rndNextLabsDetail")?.value || "").trim();
+  const singleNext = (document.getElementById("rndNextLabsCustom")?.value || "").trim();
+  const customNext = [detailNext, singleNext].filter(Boolean).join("\n");
   if (customNext) nextLabs.push(customNext);
 
   const handover = document.getElementById("rndHandoverInput").value.trim();
@@ -4942,6 +4958,7 @@ function saveWardRound(silent = false) {
     rs.organDetails = { ...(latestR.organNotesSnapshot || nextOrganNotes) };
 
     if (document.getElementById("rndNextLabsCustom")) document.getElementById("rndNextLabsCustom").value = "";
+    if (document.getElementById("rndNextLabsDetail")) document.getElementById("rndNextLabsDetail").value = "";
     uiState.roundFormOpen = false;
     uiState.editingRoundIdx = null;
     saveDb(pt.id);
@@ -7203,78 +7220,97 @@ function getToolScoreBadgeHtml(pt, toolId, fallbackLabel = "Chưa chấm") {
   return `<span class="badge ${asm.isAbnormal ? "badge-danger" : "badge-ok"}">${txt}</span>`;
 }
 
+function openDualRiskToolPicker(title, options) {
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>${escapeHtmlBasic(title)}</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; padding:4px 0;">
+      ${options.map(o => `
+        <button type="button" class="btn-sm" style="text-align:left; padding:12px; display:flex; justify-content:space-between; align-items:center; width:100%;" onclick="${o.action}">
+          <div>
+            <div style="font-weight:700; font-size:14px; color:#0b2545;">${escapeHtmlBasic(o.label)}</div>
+            ${o.desc ? `<div class="muted" style="font-size:12px; font-weight:400; margin-top:2px;">${escapeHtmlBasic(o.desc)}</div>` : ""}
+          </div>
+          <span style="color:#64748b; font-size:16px; font-weight:700;">›</span>
+        </button>
+      `).join("")}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function addRoundNextLabToDetail() {
+  const inp = document.getElementById("rndNextLabsCustom");
+  const area = document.getElementById("rndNextLabsDetail");
+  if (!inp || !area) return;
+  const val = (inp.value || "").trim();
+  if (!val) return;
+  const cur = (area.value || "").trim();
+  area.value = cur ? `${cur}\n${val}` : val;
+  inp.value = "";
+  if (typeof hideMobileKeyboard === "function") hideMobileKeyboard(inp);
+  showToast("Đã đẩy CLS xuống ô chi tiết");
+}
+
 function renderRoundInpatientRiskPanel(pt) {
   const box = document.getElementById("roundInpatientRiskBox");
   if (!box) return;
-  const infSaved = pt && pt.last_infection_summary ? `<span class="badge badge-warn">${escapeHtmlBasic(pt.last_infection_summary)}</span>` : `<span class="badge">Chưa đánh giá</span>`;
+  const infSaved = pt && pt.last_infection_summary
+    ? `<span class="badge badge-warn">${escapeHtmlBasic(pt.last_infection_summary)}</span>`
+    : `<span class="muted" style="font-size:12px;">Chưa đánh giá</span>`;
   const puCount = pt && Array.isArray(pt.pressure_ulcers) ? pt.pressure_ulcers.length : 0;
   const puBadge = puCount > 0 ? `<span class="badge badge-danger">${puCount} vị trí</span>` : "";
 
   box.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <strong style="font-size:14px; color:#0b2545;">Đánh giá Nguy cơ nội viện</strong>
-      <span class="muted" style="font-size:11.5px;">Bấm từng nút để chấm &amp; lưu vào hồ sơ</span>
-    </div>
-    <div class="inpatient-risk-list">
-      <div class="risk-row-card">
-        <div class="risk-row-head">
-          <span class="risk-row-title">1. Tổn thương tì đè</span>
-          <div style="display:flex; gap:4px; align-items:center;">${getToolScoreBadgeHtml(pt, "ger_braden_scale", "Chưa Braden")}${puBadge}</div>
-        </div>
-        <div class="risk-row-actions">
-          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('ger_braden_scale')">BRADEN</button>
-          <button type="button" class="btn-xs" onclick="openPressureUlcerModal()">Mô tả tổn thương</button>
+    <div class="risk-flat-list">
+      <div class="risk-flat-row" onclick="openDualRiskToolPicker('1. Tổn thương tì đè — Chọn công cụ', [{label:'Thang điểm BRADEN', desc:'Chấm điểm nguy cơ loét tì đè (6–23 điểm)', action:&quot;openToolEvaluatorModal('ger_braden_scale')&quot;}, {label:'Mô tả tổn thương tì đè', desc:'Xem, thêm vị trí & cập nhật tiến triển loét', action:&quot;openPressureUlcerModal()&quot;}])">
+        <span class="risk-flat-title">1. Tổn thương tì đè</span>
+        <div class="risk-flat-right">
+          ${getToolScoreBadgeHtml(pt, "ger_braden_scale", "Chưa Braden")}${puBadge}
+          <span class="risk-flat-chevron">›</span>
         </div>
       </div>
 
-      <div class="risk-row-card">
-        <div class="risk-row-head">
-          <span class="risk-row-title">2. Nhiễm trùng</span>
+      <div class="risk-flat-row" onclick="openInfectionProtocolModal()">
+        <span class="risk-flat-title">2. Nhiễm trùng</span>
+        <div class="risk-flat-right">
           ${infSaved}
-        </div>
-        <div class="risk-row-actions">
-          <button type="button" class="btn-xs btn-primary" onclick="openInfectionProtocolModal()">Đánh giá nhiễm trùng &amp; KS</button>
+          <span class="risk-flat-chevron">›</span>
         </div>
       </div>
 
-      <div class="risk-row-card">
-        <div class="risk-row-head">
-          <span class="risk-row-title">3. Suy dinh dưỡng</span>
+      <div class="risk-flat-row" onclick="openToolEvaluatorModal('ger_mna_sf')">
+        <span class="risk-flat-title">3. Suy dinh dưỡng (MNA-SF)</span>
+        <div class="risk-flat-right">
           ${getToolScoreBadgeHtml(pt, "ger_mna_sf", "Chưa chấm")}
-        </div>
-        <div class="risk-row-actions">
-          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('ger_mna_sf')">MNA-SF</button>
+          <span class="risk-flat-chevron">›</span>
         </div>
       </div>
 
-      <div class="risk-row-card">
-        <div class="risk-row-head">
-          <span class="risk-row-title">4. Té ngã</span>
+      <div class="risk-flat-row" onclick="openToolEvaluatorModal('ger_jh_fall_risk_tug')">
+        <span class="risk-flat-title">4. Té ngã (Johns Hopkins)</span>
+        <div class="risk-flat-right">
           ${getToolScoreBadgeHtml(pt, "ger_jh_fall_risk_tug", "Chưa chấm")}
-        </div>
-        <div class="risk-row-actions">
-          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('ger_jh_fall_risk_tug')">Johns Hopkins</button>
+          <span class="risk-flat-chevron">›</span>
         </div>
       </div>
 
-      <div class="risk-row-card">
-        <div class="risk-row-head">
-          <span class="risk-row-title">5. Thuyên tắc &amp; Xuất huyết</span>
-          <div style="display:flex; gap:4px;">${getToolScoreBadgeHtml(pt, "vte_padua_score", "P:–")}${getToolScoreBadgeHtml(pt, "vte_improve_bleed_score", "I:–")}</div>
-        </div>
-        <div class="risk-row-actions">
-          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('vte_padua_score')">PADUA</button>
-          <button type="button" class="btn-xs" onclick="openToolEvaluatorModal('vte_improve_bleed_score')">IMPROVE</button>
+      <div class="risk-flat-row" onclick="openDualRiskToolPicker('5. Thuyên tắc & Xuất huyết — Chọn công cụ', [{label:'Thang điểm PADUA', desc:'Đánh giá nguy cơ huyết khối tĩnh mạch nội khoa (VTE)', action:&quot;openToolEvaluatorModal('vte_padua_score')&quot;}, {label:'Thang điểm IMPROVE', desc:'Đánh giá nguy cơ chảy máu khi dự phòng VTE', action:&quot;openToolEvaluatorModal('vte_improve_bleed_score')&quot;}])">
+        <span class="risk-flat-title">5. Thuyên tắc và xuất huyết</span>
+        <div class="risk-flat-right">
+          ${getToolScoreBadgeHtml(pt, "vte_padua_score", "P:–")}${getToolScoreBadgeHtml(pt, "vte_improve_bleed_score", "I:–")}
+          <span class="risk-flat-chevron">›</span>
         </div>
       </div>
 
-      <div class="risk-row-card">
-        <div class="risk-row-head">
-          <span class="risk-row-title">6. Tiên lượng sống</span>
+      <div class="risk-flat-row" onclick="openToolEvaluatorModal('onco_pps_scale')">
+        <span class="risk-flat-title">6. Tiên lượng sống (PPS)</span>
+        <div class="risk-flat-right">
           ${getToolScoreBadgeHtml(pt, "onco_pps_scale", "Chưa chấm")}
-        </div>
-        <div class="risk-row-actions">
-          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('onco_pps_scale')">PPS</button>
+          <span class="risk-flat-chevron">›</span>
         </div>
       </div>
     </div>

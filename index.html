@@ -606,22 +606,33 @@
             <div id="roundDxDynamicFieldsBox"></div>
             <div id="roundDiagnosesContainer"></div>
 
-            <div class="divider"></div>
-            <h4 style="margin:0 0 6px;">E. Đề nghị CLS tiếp theo</h4>
-            <div>
-              <label>Đề nghị CLS tiếp theo</label>
-              <div class="ac-wrap">
-                <input type="text" id="rndNextLabsCustom" data-sug-ctx="rnd_next_labs" placeholder="Nhập hoặc chọn đề nghị CLS..."
-                  onfocus="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
-                  oninput="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')" />
+            <details class="round-acc" id="roundAccE">
+              <summary class="round-acc-sum">E. Đề nghị CLS tiếp theo</summary>
+              <div class="round-acc-body">
+                <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+                  <div class="ac-wrap" style="flex:1; min-width:0;">
+                    <input type="text" id="rndNextLabsCustom" data-sug-ctx="rnd_next_labs" placeholder="Chọn hoặc nhập đề nghị CLS rồi ấn Enter / + Đẩy xuống..."
+                      onfocus="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
+                      oninput="openFocusAc('rndNextLabsCustom', 'rnd_next_labs')"
+                      onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundNextLabToDetail();}" />
+                  </div>
+                  <button type="button" class="btn-xs btn-primary" style="flex-shrink:0;" onclick="addRoundNextLabToDetail()">+ Đẩy xuống</button>
+                </div>
+                <label style="font-size:12px; color:#475569;">Chi tiết CLS đã chọn (mỗi dòng 1 xét nghiệm / chỉ định)</label>
+                <textarea id="rndNextLabsDetail" rows="4" style="min-height:84px;" placeholder="Các CLS bạn chọn phía trên sẽ tự động xuống dòng tại đây..."></textarea>
               </div>
-            </div>
+            </details>
 
             <div class="divider"></div>
             <label>Kế hoạch điều chỉnh &amp; Bàn giao ca sau</label>
             <textarea id="rndHandoverInput" placeholder="Tóm tắt xử trí hôm nay và điểm cần theo dõi..."></textarea>
 
-            <div id="roundInpatientRiskBox" class="inpatient-risk-panel"></div>
+            <details class="round-acc" id="roundAccF" open>
+              <summary class="round-acc-sum">F. Đánh giá Nguy cơ nội viện</summary>
+              <div class="round-acc-body" style="padding:4px 10px;">
+                <div id="roundInpatientRiskBox"></div>
+              </div>
+            </details>
 
             <div id="roundPressureUlcerSummaryBox" style="margin-top:8px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--surface-2);"></div>
 
