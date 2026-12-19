@@ -372,7 +372,7 @@ function normalizeChecklistItems(rawItems, fallbackFields = []) {
 }
 
 function normalizeToolsPack() {
-  const deletedSet = new Set(Array.isArray(rulePack.deletedToolIds) ? rulePack.deletedToolIds : []);
+  const deletedSet = new Set([...(Array.isArray(rulePack.deletedToolIds) ? rulePack.deletedToolIds : []), "resp_psi_port_class", "resp_psi_port_calc"]);
   const map = new Map();
   DEFAULT_CLINICAL_TOOLS.forEach(t => {
     if (deletedSet.has(t.id)) return;

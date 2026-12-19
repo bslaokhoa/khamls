@@ -504,90 +504,96 @@
               </div>
             </div>
 
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; flex-wrap:wrap;">
-              <h4 style="margin:0;">A. Đánh giá các vấn đề của bệnh nhân</h4>
-            </div>
-            <div id="roundProblemsContainer"></div>
-            <div style="margin-top:8px;">
-              <button type="button" class="btn-sm btn-primary" onclick="openAddProblemModal()">+ Thêm vấn đề</button>
-            </div>
+            <details class="round-acc" id="roundAccA" open>
+              <summary class="round-acc-sum">A. Đánh giá các vấn đề của bệnh nhân</summary>
+              <div class="round-acc-body">
+                <div id="roundProblemsContainer"></div>
+                <div style="margin-top:8px;">
+                  <button type="button" class="btn-sm btn-primary" onclick="openAddProblemModal()">+ Thêm vấn đề</button>
+                </div>
+              </div>
+            </details>
+
+            <details class="round-acc" id="roundAccB">
+              <summary class="round-acc-sum">B. Diễn biến triệu chứng, sinh hoạt</summary>
+              <div class="round-acc-body">
+                <div class="round-sym-subbox" style="margin-bottom:10px;">
+                  <div class="prob-top" style="margin-bottom:6px;">
+                    <strong style="font-size:13.5px; color:#0b2545;">Diễn biến triệu chứng</strong>
+                    <span class="muted" style="font-size:11.5px;">Kế thừa từ phiếu đi buồng trước</span>
+                  </div>
+                  <div id="rndAdmissionSymptomsList" class="round-sym-chip-list"></div>
+                  <div id="rndNewSymptomsList" class="round-sym-chip-list" style="margin-bottom:8px;"></div>
+                  <div id="rndUnifiedComposerBox" style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:8px;">
+                    <div style="display:flex; gap:6px; margin-bottom:6px;">
+                      <div class="ac-wrap" style="flex:1;">
+                        <input type="text" id="rndAdmSymInput" data-sug-ctx="rnd_symptom" placeholder="Tên triệu chứng..."
+                          onfocus="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
+                          oninput="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
+                          onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
+                      </div>
+                      <button type="button" class="btn-xs btn-primary" onclick="addRoundSymptomItem('admission')">Thêm</button>
+                    </div>
+                    <div class="ac-wrap">
+                      <input type="text" id="rndAdmSymDetailInput" placeholder="Đánh giá chi tiết phía dưới..."
+                        onfocus="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
+                        oninput="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="round-sym-subbox" style="margin-bottom:0;">
+                  <div class="prob-top" style="margin-bottom:8px;">
+                    <strong style="font-size:13.5px; color:#0b2545;">Tình trạng sinh hoạt (kế thừa từ phiếu đi buồng trước)</strong>
+                  </div>
+                  <div class="grid-2">
+                    <div>
+                      <label>Ăn uống &amp; Nuốt</label>
+                      <div class="ac-wrap">
+                        <input type="text" id="rndFuncAppetite" data-sug-ctx="func_appetite" placeholder="Ăn uống, nuốt..."
+                          onfocus="openFocusAc('rndFuncAppetite', 'func_appetite')"
+                          oninput="openFocusAc('rndFuncAppetite', 'func_appetite')" />
+                      </div>
+                    </div>
+                    <div>
+                      <label>Đại tiện &amp; Trung tiện</label>
+                      <div class="ac-wrap">
+                        <input type="text" id="rndFuncStool" data-sug-ctx="func_stool" placeholder="Đại tiện, trung tiện..."
+                          onfocus="openFocusAc('rndFuncStool', 'func_stool')"
+                          oninput="openFocusAc('rndFuncStool', 'func_stool')" />
+                      </div>
+                    </div>
+                    <div>
+                      <label>Tiểu tiện</label>
+                      <div class="ac-wrap">
+                        <input type="text" id="rndFuncUrine" data-sug-ctx="func_urine" placeholder="Tiểu tiện..."
+                          onfocus="openFocusAc('rndFuncUrine', 'func_urine')"
+                          oninput="openFocusAc('rndFuncUrine', 'func_urine')" />
+                      </div>
+                    </div>
+                    <div>
+                      <label>Giấc ngủ &amp; Vận động</label>
+                      <div class="ac-wrap">
+                        <input type="text" id="rndFuncSleep" data-sug-ctx="func_sleep" placeholder="Giấc ngủ, vận động..."
+                          onfocus="openFocusAc('rndFuncSleep', 'func_sleep')"
+                          oninput="openFocusAc('rndFuncSleep', 'func_sleep')" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="round-acc" id="roundAccC">
+              <summary class="round-acc-sum">C. Khám thực thể hôm nay</summary>
+              <div class="round-acc-body">
+                <div id="roundOrganExamContainer"></div>
+              </div>
+            </details>
 
             <div class="divider"></div>
-            <h4 style="margin:0 0 8px;">B. Diễn tiến triệu chứng, Sinh hoạt &amp; Khám thực thể hôm nay</h4>
-
-            <div class="round-sym-subbox" style="margin-bottom:10px;">
-              <div class="prob-top" style="margin-bottom:6px;">
-                <strong style="font-size:13.5px; color:#0b2545;">Diễn tiến triệu chứng</strong>
-              </div>
-              <div id="rndAdmissionSymptomsList" class="round-sym-chip-list"></div>
-              <div id="rndNewSymptomsList" class="round-sym-chip-list" style="margin-bottom:8px;"></div>
-              <div id="rndUnifiedComposerBox" style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:8px;">
-                <div style="display:flex; gap:6px; margin-bottom:6px;">
-                  <div class="ac-wrap" style="flex:1;">
-                    <input type="text" id="rndAdmSymInput" data-sug-ctx="rnd_symptom" placeholder="Tên triệu chứng..."
-                      onfocus="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
-                      oninput="openFocusAc('rndAdmSymInput', 'rnd_symptom')"
-                      onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
-                  </div>
-                  <button type="button" class="btn-xs btn-primary" onclick="addRoundSymptomItem('admission')">Thêm</button>
-                </div>
-                <div class="ac-wrap">
-                  <input type="text" id="rndAdmSymDetailInput" placeholder="Đánh giá chi tiết phía dưới..."
-                    onfocus="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
-                    oninput="openSymptomDetailAc('rndAdmSymDetailInput', 'rndAdmSymInput')"
-                    onkeydown="if(event.key==='Enter'){event.preventDefault(); addRoundSymptomItem('admission');}" />
-                </div>
-              </div>
-            </div>
-
-            <div class="round-sym-subbox" style="margin-bottom:10px;">
-              <div class="prob-top" style="margin-bottom:8px;">
-                <strong style="font-size:13.5px; color:#0b2545;">Tình trạng sinh hoạt (kế thừa từ lúc nhập viện &amp; cập nhật đi buồng)</strong>
-                <button type="button" class="btn-xs" onclick="copyFunctionalFromIntakeToRound()">↻ Đồng bộ lại từ BA nhập viện</button>
-              </div>
-              <div class="grid-2">
-                <div>
-                  <label>Ăn uống &amp; Nuốt</label>
-                  <div class="ac-wrap">
-                    <input type="text" id="rndFuncAppetite" data-sug-ctx="func_appetite" placeholder="Ăn uống, nuốt..."
-                      onfocus="openFocusAc('rndFuncAppetite', 'func_appetite')"
-                      oninput="openFocusAc('rndFuncAppetite', 'func_appetite')" />
-                  </div>
-                </div>
-                <div>
-                  <label>Đại tiện &amp; Trung tiện</label>
-                  <div class="ac-wrap">
-                    <input type="text" id="rndFuncStool" data-sug-ctx="func_stool" placeholder="Đại tiện, trung tiện..."
-                      onfocus="openFocusAc('rndFuncStool', 'func_stool')"
-                      oninput="openFocusAc('rndFuncStool', 'func_stool')" />
-                  </div>
-                </div>
-                <div>
-                  <label>Tiểu tiện</label>
-                  <div class="ac-wrap">
-                    <input type="text" id="rndFuncUrine" data-sug-ctx="func_urine" placeholder="Tiểu tiện..."
-                      onfocus="openFocusAc('rndFuncUrine', 'func_urine')"
-                      oninput="openFocusAc('rndFuncUrine', 'func_urine')" />
-                  </div>
-                </div>
-                <div>
-                  <label>Giấc ngủ &amp; Vận động</label>
-                  <div class="ac-wrap">
-                    <input type="text" id="rndFuncSleep" data-sug-ctx="func_sleep" placeholder="Giấc ngủ, vận động..."
-                      onfocus="openFocusAc('rndFuncSleep', 'func_sleep')"
-                      oninput="openFocusAc('rndFuncSleep', 'func_sleep')" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
-              <strong style="font-size:13.5px; display:block; margin-bottom:8px;">Khám thực thể từng cơ quan hôm nay</strong>
-              <div id="roundOrganExamContainer"></div>
-            </div>
-
-            <div class="divider"></div>
-            <h4 style="margin:0 0 6px;">C. Chẩn đoán hiện tại</h4>
+            <h4 style="margin:0 0 6px;">D. Chẩn đoán hiện tại</h4>
             <div style="display:flex; gap:6px; align-items:flex-start; margin-bottom:8px;">
               <div class="ac-wrap" style="flex:1;">
                 <input type="text" id="roundSingleDxInput" data-sug-ctx="dx_round" placeholder="Chạm để chọn chẩn đoán gợi ý hoặc nhập trực tiếp..."
@@ -601,7 +607,7 @@
             <div id="roundDiagnosesContainer"></div>
 
             <div class="divider"></div>
-            <h4 style="margin:0 0 6px;">D. Đề nghị CLS tiếp theo</h4>
+            <h4 style="margin:0 0 6px;">E. Đề nghị CLS tiếp theo</h4>
             <div>
               <label>Đề nghị CLS tiếp theo</label>
               <div class="ac-wrap">
@@ -615,7 +621,9 @@
             <label>Kế hoạch điều chỉnh &amp; Bàn giao ca sau</label>
             <textarea id="rndHandoverInput" placeholder="Tóm tắt xử trí hôm nay và điểm cần theo dõi..."></textarea>
 
-            <div id="roundPressureUlcerSummaryBox" style="margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--surface-2);"></div>
+            <div id="roundInpatientRiskBox" class="inpatient-risk-panel"></div>
+
+            <div id="roundPressureUlcerSummaryBox" style="margin-top:8px; border:1px solid var(--border); border-radius:10px; padding:10px; background:var(--surface-2);"></div>
 
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnSaveWardRoundMain" class="btn-success btn-save-round-highlight" style="flex:2;" onclick="saveWardRound()">Lưu phiếu đi buồng &amp; Cập nhật Tổng quan</button>

@@ -1811,3 +1811,134 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* === HIGHLIGHT SEARCH INPUTS & SINGLE-ROW FILTER TOOLBAR === */
+.inline-filter-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.inline-filter-row .search-box-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.inline-filter-row select.filter-select {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 44%;
+  min-width: 112px;
+  font-weight: 600;
+  font-size: 13px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  color: #0b2545;
+  padding: 7px 8px;
+  border-radius: 9px;
+}
+input.search-highlight-input,
+#toolSearchInput,
+#repoSearchInput {
+  background: #eff6ff !important;
+  border: 1.8px solid #3b82f6 !important;
+  color: #0b2545 !important;
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgba(59, 130, 246, 0.14);
+}
+input.search-highlight-input:focus,
+#toolSearchInput:focus,
+#repoSearchInput:focus {
+  background: #ffffff !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
+  outline: none;
+}
+
+/* === COLLAPSIBLE WARD ROUND SECTIONS (A, B, C) === */
+details.round-acc {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+details.round-acc > summary.round-acc-sum {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  font-weight: 700;
+  font-size: 14px;
+  color: #0b2545;
+  user-select: none;
+}
+details.round-acc > summary.round-acc-sum::-webkit-details-marker {
+  display: none;
+}
+details.round-acc > summary.round-acc-sum::after {
+  content: "▸";
+  font-size: 14px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+details.round-acc[open] > summary.round-acc-sum {
+  border-bottom: 1px solid var(--border);
+  background: #eff6ff;
+}
+details.round-acc[open] > summary.round-acc-sum::after {
+  transform: rotate(90deg);
+  color: #1d4ed8;
+}
+details.round-acc > .round-acc-body {
+  padding: 10px;
+}
+
+/* === IN-HOSPITAL RISK PANEL IN WARD ROUND === */
+.inpatient-risk-panel {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 10px;
+  background: #f8fafc;
+  margin-top: 10px;
+}
+.inpatient-risk-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.risk-row-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.risk-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.risk-row-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: #0b2545;
+}
+.risk-row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.inf-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+}

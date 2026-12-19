@@ -1383,58 +1383,11 @@ const DEFAULT_CLINICAL_TOOLS = [
     lowText: "CRB-65 = 0 điểm: Nguy cơ tử vong 30 ngày rất thấp (~1.2%) → Có thể xem xét điều trị ngoại trú nếu SpO₂ & hoàn cảnh xã hội an toàn. [BTS / BYT]"
   },
   {
-    id: "resp_psi_port_class",
-    name: "Phân tầng Viêm phổi cộng đồng PSI / PORT (Class I–V, Fine 1997 / ATS-IDSA)",
+    id: "resp_psi_port_score",
+    name: "Thang điểm & Phân tầng PSI / PORT (Tự tính Tuổi + Giới → Class I–V, Fine 1997 / ATS-IDSA 2019)",
     diseaseTag: "Viêm phổi cộng đồng",
     priorityRank: 44,
-    type: "stage_classification",
-    stageOptions: [
-      {
-        code: "PSI Class I",
-        label: "Class I — Nguy cơ rất thấp (tử vong 30 ngày: 0.1–0.4%)",
-        criteria: "Tuổi ≤ 50, KHÔNG có 5 bệnh đồng mắc (ung thư, bệnh gan, suy tim, bệnh mạch máu não, bệnh thận) VÀ KHÔNG có dấu hiệu khám nặng (lú lẫn, mạch ≥ 125, thở ≥ 30, HATT < 90, T < 35°C hoặc ≥ 40°C).",
-        management: "Phù hợp điều trị ngoại trú (kháng sinh uống) nếu SpO₂ ổn, ăn uống được & có người chăm sóc. [ATS/IDSA 2019; Fine 1997]",
-        isAbnormal: false
-      },
-      {
-        code: "PSI Class II",
-        label: "Class II — Nguy cơ thấp (≤ 70 điểm; tử vong: 0.6–0.7%)",
-        criteria: "Tổng điểm PSI ≤ 70 điểm.",
-        management: "Phù hợp điều trị ngoại trú nếu lâm sàng & xã hội cho phép; đánh giá lại sau 48–72 giờ. [ATS/IDSA 2019]",
-        isAbnormal: false
-      },
-      {
-        code: "PSI Class III",
-        label: "Class III — Nguy cơ trung bình thấp (71–90 điểm; tử vong: 0.9–2.8%)",
-        criteria: "Tổng điểm PSI từ 71 đến 90 điểm.",
-        management: "Cân nhắc theo dõi ngắn hạn tại viện hoặc điều trị ngoại trú giám sát chặt tùy lâm sàng & SpO₂. [ATS/IDSA 2019]",
-        isAbnormal: true
-      },
-      {
-        code: "PSI Class IV",
-        label: "Class IV — Nguy cơ trung bình cao (91–130 điểm; tử vong: 8.2–9.3%)",
-        criteria: "Tổng điểm PSI từ 91 đến 130 điểm.",
-        management: "Khuyến cáo nhập viện điều trị nội trú bằng kháng sinh tĩnh mạch & theo dõi sát. [ATS/IDSA 2019; BYT 2026]",
-        isAbnormal: true
-      },
-      {
-        code: "PSI Class V",
-        label: "Class V — Nguy cơ cao (> 130 điểm; tử vong: 27–31%)",
-        criteria: "Tổng điểm PSI > 130 điểm.",
-        management: "Nhập viện điều trị nội trú tích cực; đánh giá tiêu chuẩn nhập ICU (ATS/IDSA / SMART-COP). [ATS/IDSA 2019; BYT 2026]",
-        isAbnormal: true
-      }
-    ],
-    thresholdHigh: 1,
-    highText: "PSI Class III–V → Cân nhắc theo dõi ngắn hạn (III) hoặc nhập viện nội trú / đánh giá ICU (IV–V). [ATS/IDSA 2019; Fine 1997]",
-    lowText: "PSI Class I–II → Nguy cơ thấp, có thể điều trị ngoại trú nếu không có chỉ định nhập viện khác. [ATS/IDSA 2019]"
-  },
-  {
-    id: "resp_psi_port_calc",
-    name: "Bảng cộng điểm PSI / PORT (Chưa gồm tuổi: Nam +tuổi, Nữ +tuổi−10)",
-    diseaseTag: "Viêm phổi cộng đồng",
-    priorityRank: 45,
-    type: "checklist_panel",
+    type: "psi_port",
     checklistItems: [
       {
         label: "Sống tại viện dưỡng lão / nhà chăm sóc dài hạn (+10 điểm)",
@@ -1509,15 +1462,15 @@ const DEFAULT_CLINICAL_TOOLS = [
         points: 10
       }
     ],
-    thresholdHigh: 40,
-    highText: "Điểm yếu tố ≥ 40 (chưa cộng tuổi) — Lưu ý cộng thêm Tuổi (Nam: +tuổi; Nữ: +tuổi − 10) rồi đối chiếu PSI: ≤ 70 (II), 71–90 (III), 91–130 (IV), > 130 (V). [Fine 1997; ATS/IDSA 2019]",
-    lowText: "Cộng thêm Tuổi (Nam: +tuổi; Nữ: +tuổi − 10) rồi đối chiếu PSI: ≤ 70 (Class II), 71–90 (Class III), 91–130 (Class IV), > 130 (Class V). [Fine 1997]"
+    thresholdHigh: 71,
+    highText: "PSI Class III–V → Cân nhắc theo dõi ngắn hạn (Class III) hoặc nhập viện nội trú / đánh giá ICU (Class IV–V). [Fine 1997; ATS/IDSA 2019; BYT QĐ 2147/2026]",
+    lowText: "PSI Class I–II → Nguy cơ tử vong 30 ngày thấp, phù hợp điều trị ngoại trú nếu SpO₂ ổn & đủ điều kiện theo dõi tại nhà. [Fine 1997; ATS/IDSA 2019]"
   },
   {
     id: "resp_ats_idsa_scap",
     name: "Tiêu chuẩn Viêm phổi cộng đồng nặng (ATS/IDSA 2007–2019 / BYT 2026)",
     diseaseTag: "Viêm phổi nặng / ICU",
-    priorityRank: 46,
+    priorityRank: 45,
     type: "checklist_panel",
     checklistItems: [
       {
@@ -1573,7 +1526,7 @@ const DEFAULT_CLINICAL_TOOLS = [
     id: "resp_smart_cop",
     name: "Thang điểm SMART-COP — Nguy cơ cần hỗ trợ hô hấp / vận mạch (0–11đ)",
     diseaseTag: "Viêm phổi nặng / ICU",
-    priorityRank: 47,
+    priorityRank: 46,
     type: "checklist_panel",
     checklistItems: [
       {
@@ -1617,14 +1570,14 @@ const DEFAULT_CLINICAL_TOOLS = [
     id: "resp_hap_vap_classification",
     name: "Phân loại Viêm phổi bệnh viện (HAP) & Liên quan thở máy (VAP)",
     diseaseTag: "Viêm phổi bệnh viện / VAP",
-    priorityRank: 48,
+    priorityRank: 47,
     type: "stage_classification",
     stageOptions: [
       {
         code: "CAP",
         label: "Viêm phổi cộng đồng (CAP)",
         criteria: "Khởi phát ngoài bệnh viện hoặc < 48 giờ sau nhập viện, không liên quan thủ thuật xâm lấn đường thở.",
-        management: "Áp dụng thang điểm CURB-65 / CRB-65 / PSI & phác đồ CAP (BYT QĐ 2147/2026).",
+        management: "Áp dụng thang điểm CURB-65 / PSI-PORT / ATS-IDSA & phác đồ CAP (BYT QĐ 2147/2026).",
         isAbnormal: false
       },
       {
@@ -1651,12 +1604,239 @@ const DEFAULT_CLINICAL_TOOLS = [
     ],
     thresholdHigh: 1,
     highText: "Viêm phổi bệnh viện (HAP) / Liên quan thở máy (VAP) → Cần cấy vi sinh trước KS, đánh giá nguy cơ MDR & xuống thang sau 48–72 giờ. [ATS/IDSA; BYT]",
-    lowText: "Viêm phổi cộng đồng (CAP) → Phân tầng mức độ nặng theo QĐ 2147/QĐ-BYT 2026 / CURB-65 / PSI."
+    lowText: "Viêm phổi cộng đồng (CAP) → Phân tầng mức độ nặng theo QĐ 2147/QĐ-BYT 2026 / CURB-65 / PSI / ATS-IDSA."
+  },
+  {
+    id: "ger_braden_scale",
+    name: "Thang điểm Braden — Nguy cơ Loét tì đè (6–23đ)",
+    diseaseTag: "Lão khoa / Da / Loét tì đè",
+    priorityRank: 48,
+    type: "domain_select",
+    scoreMode: "lower_abnormal",
+    thresholdLow: 15,
+    maxScore: 23,
+    domains: [
+      {
+        key: "sensory",
+        label: "1. Cảm nhận cảm giác",
+        options: [
+          {
+            points: 1,
+            label: "Hoàn toàn mất cảm giác (không đáp ứng đau / mê)"
+          },
+          {
+            points: 2,
+            label: "Rất hạn chế (chỉ đáp ứng kích thích đau, rên/bồn chồn)"
+          },
+          {
+            points: 3,
+            label: "Hạn chế nhẹ (đáp ứng lời nói nhưng không phải lúc nào cũng kêu khó chịu)"
+          },
+          {
+            points: 4,
+            label: "Không suy giảm (tự cảm nhận & báo đau/khó chịu bình thường)"
+          }
+        ]
+      },
+      {
+        key: "moisture",
+        label: "2. Độ ẩm da",
+        options: [
+          {
+            points: 1,
+            label: "Luôn ẩm ướt (mồ hôi, nước tiểu, dịch tiết liên tục)"
+          },
+          {
+            points: 2,
+            label: "Thường xuyên ẩm ướt (thay ga/tã ít nhất mỗi ca)"
+          },
+          {
+            points: 3,
+            label: "Thỉnh thoảng ẩm ướt (cần thay đồ lót thêm 1 lần/ngày)"
+          },
+          {
+            points: 4,
+            label: "Hiếm khi ẩm ướt (da thường khô)"
+          }
+        ]
+      },
+      {
+        key: "activity",
+        label: "3. Mức độ hoạt động",
+        options: [
+          {
+            points: 1,
+            label: "Nằm liệt giường hoàn toàn"
+          },
+          {
+            points: 2,
+            label: "Ngồi xe lăn / ghế (không tự đi bộ được)"
+          },
+          {
+            points: 3,
+            label: "Đi bộ thỉnh thoảng (quãng ngắn, có hoặc không hỗ trợ)"
+          },
+          {
+            points: 4,
+            label: "Đi bộ thường xuyên ngoài phòng ≥ 2 lần/ngày"
+          }
+        ]
+      },
+      {
+        key: "mobility",
+        label: "4. Khả năng xoay trở / vận động",
+        options: [
+          {
+            points: 1,
+            label: "Bất động hoàn toàn (không tự thay đổi tư thế dù rất nhỏ)"
+          },
+          {
+            points: 2,
+            label: "Rất hạn chế (thỉnh thoảng xoay nhẹ thân/chi nhưng không tự xoay thường xuyên)"
+          },
+          {
+            points: 3,
+            label: "Hạn chế nhẹ (tự thay đổi tư thế thân/chi thường xuyên nhưng biên độ nhỏ)"
+          },
+          {
+            points: 4,
+            label: "Không hạn chế (tự xoay trở hoàn toàn)"
+          }
+        ]
+      },
+      {
+        key: "nutrition",
+        label: "5. Dinh dưỡng",
+        options: [
+          {
+            points: 1,
+            label: "Rất kém (không bao giờ ăn hết 1/3 suất, < 2 phần đạm/ngày, nhịn ăn/uống lỏng kéo dài)"
+          },
+          {
+            points: 2,
+            label: "Không đầy đủ (ăn ~1/2 suất, 3 phần đạm/ngày, đôi khi bổ sung)"
+          },
+          {
+            points: 3,
+            label: "Đầy đủ (ăn > 1/2 suất, 4 phần đạm/ngày hoặc nuôi ăn qua sonde đủ)"
+          },
+          {
+            points: 4,
+            label: "Rất tốt (ăn hết hầu hết suất ăn, đủ đạm)"
+          }
+        ]
+      },
+      {
+        key: "friction",
+        label: "6. Ma sát & trượt da",
+        options: [
+          {
+            points: 1,
+            label: "Có vấn đề rõ (phải kéo rê/hỗ trợ tối đa khi xoay trở, thường tụt xuống giường)"
+          },
+          {
+            points: 2,
+            label: "Tiềm ẩn vấn đề (tự cử động yếu, da ma sát nhẹ vào ga khi di chuyển)"
+          },
+          {
+            points: 3,
+            label: "Không có vấn đề (tự nhấc người hoàn toàn khi xoay trở)"
+          }
+        ]
+      }
+    ],
+    checklistItems: [],
+    highText: "Braden ≤ 14 điểm (13–14: Trung bình; 10–12: Cao; ≤ 9: Rất cao) → Xoay trở mỗi 2 giờ, nệm hơi chống loét, giữ da khô sạch, tối ưu dinh dưỡng & kiểm tra vùng tỳ đè mỗi ca.",
+    lowText: "Braden ≥ 15 điểm (15–18: Nguy cơ nhẹ; 19–23: Không nguy cơ) → Khuyến khích vận động, theo dõi da định kỳ."
+  },
+  {
+    id: "cv_grace_acs_calc",
+    name: "Thang điểm GRACE ACS (Tiên lượng tử vong)",
+    diseaseTag: "Tim mạch",
+    priorityRank: 49,
+    type: "interactive_modal",
+    modalFn: "openGraceEvaluatorModal()",
+    keywords: "grace acs risk score hội chứng vành cấp tim mạch nhồi máu cơ tim tiên lượng tử vong",
+    highText: "Nguy cơ TB/Cao",
+    lowText: "Nguy cơ thấp",
+    checklistItems: []
+  },
+  {
+    id: "cv_wells_dvt_calc",
+    name: "Thang điểm Wells DVT (Huyết khối tĩnh mạch sâu)",
+    diseaseTag: "Tim mạch / Huyết khối",
+    priorityRank: 50,
+    type: "interactive_modal",
+    modalFn: "openWellsDvtModal()",
+    keywords: "wells dvt huyết khối tĩnh mạch sâu chi dưới sưng chân",
+    highText: "Có khả năng DVT",
+    lowText: "Nguy cơ thấp",
+    checklistItems: []
+  },
+  {
+    id: "cv_wells_pe_calc",
+    name: "Thang điểm Wells PE (Thuyên tắc phổi)",
+    diseaseTag: "Tim mạch / Hô hấp / Huyết khối",
+    priorityRank: 51,
+    type: "interactive_modal",
+    modalFn: "openWellsPeModal()",
+    keywords: "wells pe thuyên tắc phổi tắc mạch phổi khó thở ho ra máu",
+    highText: "Có khả năng PE",
+    lowText: "Nguy cơ thấp",
+    checklistItems: []
+  },
+  {
+    id: "gi_meld_na_calc",
+    name: "Thang điểm MELD-Na (UNOS/OPTN — Tiên lượng xơ gan)",
+    diseaseTag: "Tiêu hóa / Gan mật",
+    priorityRank: 52,
+    type: "interactive_modal",
+    modalFn: "openMeldNaModal()",
+    keywords: "meld meld-na xơ gan suy gan bilirubin inr creatinin natri",
+    highText: "MELD-Na ≥ 15",
+    lowText: "MELD-Na < 15",
+    checklistItems: []
+  },
+  {
+    id: "icu_sofa_calc",
+    name: "Thang điểm SOFA (Sepsis-3 — Rối loạn chức năng cơ quan)",
+    diseaseTag: "Hồi sức / Nhiễm trùng",
+    priorityRank: 53,
+    type: "interactive_modal",
+    modalFn: "openSofaModal()",
+    keywords: "sofa sepsis nhiễm khuẩn huyết suy đa tạng gcs tiểu cầu map vận mạch",
+    highText: "SOFA ≥ 2",
+    lowText: "SOFA < 2",
+    checklistItems: []
+  },
+  {
+    id: "gi_ascites_analysis_calc",
+    name: "Phân tích Dịch màng bụng (SAAG • SBP • Runyon)",
+    diseaseTag: "Tiêu hóa / Gan mật / Nhiễm trùng",
+    priorityRank: 54,
+    type: "interactive_modal",
+    modalFn: "openAscitesAnalysisModal()",
+    keywords: "dịch màng bụng dịch báng cổ trướng saag sbp pmn runyon thủng tạng rỗng albumin protein ldh amylase",
+    highText: "Cần chú ý / SBP / Runyon+",
+    lowText: "Đã đánh giá",
+    checklistItems: []
+  },
+  {
+    id: "pain_wong_baker_faces",
+    name: "Thang điểm Đau Gương mặt (Wong-Baker FACES / NRS 0–10)",
+    diseaseTag: "Giảm nhẹ / Đánh giá Đau",
+    priorityRank: 55,
+    type: "interactive_modal",
+    modalFn: "openPainFacesModal()",
+    keywords: "đau pain wong baker faces gương mặt nhăn nhó vas nrs mức độ đau giảm đau",
+    highText: "Đau TB / Nặng (≥ 4đ)",
+    lowText: "Không / Đau nhẹ (< 4đ)",
+    checklistItems: []
   }
 ];
 
 const DEFAULT_RULE_PACK = {
-  version: "2026.12.19_pneumonia_tools",
+  version: "2026.12.19_full_round_infection_braden",
   labCatalog: DEFAULT_LAB_CATALOG,
   chiefComplaints: [
     { code: "chest_pain", label: "Đau ngực" },
@@ -2109,3 +2289,1639 @@ const DRUG_CLASS_RULES = [
 /* ==========================================================================
    2. STATE, UNDO / REDO HISTORY STACK & CONFIRMATION MODAL ENGINE
    ========================================================================== */
+
+const DEFAULT_INFECTION_PROTOCOLS = {
+  "schema_version": "1.0",
+  "version": "2026-12-19_infection_module_v2_biliary_sbp",
+  "updated_at": "2026-12-19T12:05:00+07:00",
+  "title": "Gói dữ liệu chuẩn đánh giá Nhiễm trùng, nguy cơ đa kháng & kháng sinh kinh nghiệm (BYT Việt Nam & Quốc tế)",
+  "dosing_note": "Tất cả liều kháng sinh là liều chuẩn người lớn (chức năng thận bình thường, không chỉnh liều suy thận/suy gan). Luôn kiểm tra tiền sử dị ứng, vi sinh địa phương, tương tác thuốc & quy định thanh toán BHYT trước khi kê đơn.",
+  "infection_sites": [
+    {
+      "site_id": "lung_respiratory",
+      "label": "Phổi / Đường hô hấp dưới (Viêm phổi)",
+      "icd10_codes": [
+        "J18.9",
+        "J15.9",
+        "J13",
+        "J69.0"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "resp_curb65_dyspnea",
+          "label": "CURB-65 (BTS / BYT)",
+          "purpose": "Sàng lọc nhanh tử vong 30 ngày & phân luồng ngoại/nội trú"
+        },
+        {
+          "tool_id": "resp_psi_port_score",
+          "label": "PSI / PORT (Class I–V)",
+          "purpose": "Phân tầng nguy cơ thấp an toàn ngoại trú (ưu tiên hơn CURB-65 theo ATS/IDSA 2019)"
+        },
+        {
+          "tool_id": "resp_ats_idsa_scap",
+          "label": "Tiêu chuẩn nặng ATS/IDSA",
+          "purpose": "Xác định viêm phổi nặng cần nhập ICU (≥1 TC chính hoặc ≥3 TC phụ)"
+        },
+        {
+          "tool_id": "resp_cap_byt_2026",
+          "label": "Phân độ CAP BYT (QĐ 2147/2026)",
+          "purpose": "Chuẩn hóa mức độ Nhẹ / Trung bình / Nặng trên hồ sơ bệnh án VN"
+        },
+        {
+          "tool_id": "resp_smart_cop",
+          "label": "SMART-COP (0–11đ)",
+          "purpose": "Tiên lượng cần hỗ trợ hô hấp / vận mạch tích cực (IRVS)"
+        },
+        {
+          "tool_id": "resp_hap_vap_classification",
+          "label": "Phân loại HAP / VAP",
+          "purpose": "Phân biệt CAP vs HAP sớm vs HAP muộn/MDR vs VAP"
+        },
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc sớm nhiễm khuẩn huyết kèm theo"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "mdr_iv_abx_90d",
+          "label": "Đã dùng kháng sinh đường tĩnh mạch trong vòng 90 ngày qua",
+          "target": "General_MDR"
+        },
+        {
+          "id": "mdr_hosp_5d",
+          "label": "Nằm viện ≥ 5 ngày trước khi khởi phát viêm phổi (HAP muộn)",
+          "target": "General_MDR"
+        },
+        {
+          "id": "mdr_prev_col",
+          "label": "Tiền sử phân lập / cư trú MRSA hoặc Pseudomonas aeruginosa (đặc biệt đường hô hấp trong 1 năm qua)",
+          "target": "MRSA/Pseudomonas"
+        },
+        {
+          "id": "mdr_septic_shock",
+          "label": "Sốc nhiễm khuẩn tại thời điểm khởi phát viêm phổi",
+          "target": "General_MDR"
+        },
+        {
+          "id": "mdr_ards",
+          "label": "ARDS trước khi khởi phát viêm phổi",
+          "target": "General_MDR"
+        },
+        {
+          "id": "mdr_rrt",
+          "label": "Đang lọc máu cấp / thay thế thận (RRT) trước khởi phát",
+          "target": "General_MDR"
+        },
+        {
+          "id": "mdr_structural_lung",
+          "label": "Bệnh phổi cấu trúc nặng (giãn phế quản, COPD nặng dùng corticoid/KS lặp lại, xơ nang)",
+          "target": "Pseudomonas"
+        },
+        {
+          "id": "mdr_icu_rate",
+          "label": "Điều trị tại khoa có tỷ lệ đề kháng MRSA > 10–20% hoặc P. aeruginosa kháng cao (theo vi sinh địa phương)",
+          "target": "MRSA/Pseudomonas"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "cap_mild",
+          "label": "CAP Nhẹ (Ngoại trú — CURB-65: 0–1 / PSI I–II)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_cap_mild_no_comorb",
+              "label": "Không bệnh đồng mắc, không dùng KS 3 tháng qua",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Amoxicillin",
+                  "dose": "1 g",
+                  "route": "PO",
+                  "frequency": "mỗi 8 giờ (3 lần/ngày)"
+                },
+                {
+                  "name": "Hoặc Amoxicillin/clavulanat (nếu vùng kháng cao)",
+                  "dose": "875/125 mg",
+                  "route": "PO",
+                  "frequency": "mỗi 12 giờ"
+                }
+              ],
+              "duration": "5–7 ngày (tối thiểu 5 ngày nếu ổn định lâm sàng ≥ 48–72 giờ)",
+              "notes": "Có thể thay/phối hợp macrolid nếu nghi tác nhân không điển hình. [BYT QĐ 2147/2026]"
+            },
+            {
+              "regimen_id": "byt_cap_mild_comorb",
+              "label": "Có bệnh đồng mắc / tuổi > 65 / dùng KS 3 tháng qua",
+              "preferred": false,
+              "drugs": [
+                {
+                  "name": "Amoxicillin/clavulanat",
+                  "dose": "875/125 mg",
+                  "route": "PO",
+                  "frequency": "mỗi 12 giờ"
+                },
+                {
+                  "name": "Kèm Azithromycin",
+                  "dose": "500 mg ngày 1, sau đó 250 mg",
+                  "route": "PO",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc thay bằng Levofloxacin (đơn trị)",
+                  "dose": "750 mg",
+                  "route": "PO",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "5–7 ngày",
+              "notes": "Hạn chế lạm dụng fluoroquinolon nếu còn lựa chọn beta-lactam + macrolid phù hợp; sàng lọc lao nếu có triệu chứng nghi lao. [BYT QĐ 2147/2026]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_cap_mild_healthy",
+              "label": "ATS/IDSA 2019 — Người khỏe mạnh, không bệnh nền",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Amoxicillin",
+                  "dose": "1 g",
+                  "route": "PO",
+                  "frequency": "3 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Doxycycline",
+                  "dose": "100 mg",
+                  "route": "PO",
+                  "frequency": "2 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Macrolid (chỉ khi đề kháng phế cầu < 25%): Azithromycin",
+                  "dose": "500 mg ngày 1, rồi 250 mg",
+                  "route": "PO",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "Tối thiểu 5 ngày",
+              "notes": "Khuyến cáo mạnh cho Amoxicillin ở người không bệnh đồng mắc. [ATS/IDSA 2019]"
+            },
+            {
+              "regimen_id": "intl_cap_mild_comorb",
+              "label": "ATS/IDSA 2019 — Có bệnh đồng mắc",
+              "preferred": false,
+              "drugs": [
+                {
+                  "name": "Amoxicillin/clavulanat",
+                  "dose": "875/125 mg",
+                  "route": "PO",
+                  "frequency": "2 lần/ngày"
+                },
+                {
+                  "name": "Kèm Azithromycin",
+                  "dose": "500 mg ngày 1, rồi 250 mg",
+                  "route": "PO",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc đơn trị Levofloxacin / Moxifloxacin",
+                  "dose": "750 mg / 400 mg",
+                  "route": "PO",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "Tối thiểu 5 ngày",
+              "notes": "Có thể thay Amoxicillin/clavulanat bằng Cefpodoxime 200 mg x 2 hoặc Cefuroxime 500 mg x 2. [ATS/IDSA 2019]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "cap_moderate",
+          "label": "CAP Trung bình (Nội trú khoa thường — CURB-65: 2 / PSI III–IV)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_cap_mod_std",
+              "label": "Không yếu tố nguy cơ MDR",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Cefotaxime",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Kèm Azithromycin (hoặc Clarithromycin)",
+                  "dose": "500 mg (500 mg)",
+                  "route": "IV/PO",
+                  "frequency": "1 lần/ngày (2 lần/ngày)"
+                }
+              ],
+              "duration": "5–7 ngày (xuống thang PO khi ổn định lâm sàng)",
+              "notes": "Thay thế nếu dị ứng beta-lactam: Levofloxacin 750 mg IV/PO 1 lần/ngày hoặc Moxifloxacin 400 mg IV/PO 1 lần/ngày. [BYT QĐ 2147/2026]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_cap_mod_std",
+              "label": "ATS/IDSA 2019 — Nội trú không nặng, không nguy cơ MDR",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Kèm Azithromycin",
+                  "dose": "500 mg",
+                  "route": "IV/PO",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc đơn trị Levofloxacin",
+                  "dose": "750 mg",
+                  "route": "IV/PO",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "5 ngày (nếu ổn định lâm sàng, hết sốt 48–72 giờ)",
+              "notes": "Có thể thay Ceftriaxone bằng Ampicillin/sulbactam 1.5–3 g IV mỗi 6 giờ hoặc Cefotaxime 1–2 g IV mỗi 8 giờ. [ATS/IDSA 2019]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "cap_severe",
+          "label": "CAP Nặng (ICU — CURB-65 ≥ 3 / ATS-IDSA đạt chuẩn nặng)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_cap_sev_no_mdr",
+              "label": "CAP nặng không nguy cơ P. aeruginosa / MRSA",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Kèm Azithromycin",
+                  "dose": "500 mg",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc thay Azithromycin bằng Levofloxacin",
+                  "dose": "750 mg",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "7 ngày (đánh giá xuống thang sau 48–72 giờ khi có vi sinh)",
+              "notes": "Lấy cấy máu & đàm trước kháng sinh; cân nhắc bổ sung corticoid toàn thân nếu sốc nhiễm khuẩn kháng trị / suy hô hấp nặng. [BYT QĐ 2147/2026]"
+            },
+            {
+              "regimen_id": "byt_cap_sev_pseudo_mrsa",
+              "label": "CAP nặng có nguy cơ P. aeruginosa ± MRSA",
+              "preferred": false,
+              "drugs": [
+                {
+                  "name": "Piperacillin/tazobactam (hoặc Cefepime / Meropenem)",
+                  "dose": "4.5 g (2 g / 1 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ (mỗi 8 giờ)"
+                },
+                {
+                  "name": "Kèm Levofloxacin (hoặc Ciprofloxacin / Amikacin)",
+                  "dose": "750 mg (400 mg / 15 mg/kg)",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày (mỗi 8–12 giờ / 1 lần/ngày)"
+                },
+                {
+                  "name": "Nếu nguy cơ MRSA, thêm Vancomycin (hoặc Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                }
+              ],
+              "duration": "7 ngày (xuống thang ngay khi cấy âm tính / có KSĐ)",
+              "notes": "Carbapenem / Linezolid cần kiểm tra quy định hội chẩn quản lý kháng sinh & BHYT bệnh viện. [BYT QĐ 2147/2026; QĐ 5631/2020]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_cap_sev_std",
+              "label": "ATS/IDSA 2019 — CAP nặng không nguy cơ MDR",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Kèm Azithromycin",
+                  "dose": "500 mg",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc thay bằng Levofloxacin / Moxifloxacin",
+                  "dose": "750 mg / 400 mg",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "Tối thiểu 5–7 ngày",
+              "notes": "Khuyến cáo mạnh beta-lactam + macrolid (ưu tiên hơn beta-lactam + fluoroquinolon về tử vong quan sát). [ATS/IDSA 2019; ERS/ESICM 2023]"
+            },
+            {
+              "regimen_id": "intl_cap_sev_mdr",
+              "label": "ATS/IDSA 2019 — CAP nặng có nguy cơ P. aeruginosa / MRSA",
+              "preferred": false,
+              "drugs": [
+                {
+                  "name": "Piperacillin/tazobactam (hoặc Cefepime / Meropenem)",
+                  "dose": "4.5 g (2 g / 1 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ (mỗi 8 giờ)"
+                },
+                {
+                  "name": "Nếu nguy cơ MRSA, thêm Vancomycin (hoặc Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                }
+              ],
+              "duration": "7 ngày (ngưng sớm thuốc phủ MDR nếu cấy/PCR MRSA mũi âm tính trong 48 giờ)",
+              "notes": "ATS/IDSA 2019 ưu tiên PCR mũi MRSA để giúp xuống thang sớm vancomycin/linezolid. [ATS/IDSA 2019]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "hap_early",
+          "label": "HAP khởi phát sớm (< 5 ngày, nguy cơ MDR thấp)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_hap_early",
+              "label": "Đơn trị phủ vi khuẩn nhạy cảm theo vi sinh BV",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Ampicillin/sulbactam",
+                  "dose": "3 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ"
+                },
+                {
+                  "name": "Hoặc Levofloxacin",
+                  "dose": "750 mg",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "7 ngày",
+              "notes": "Cần lấy bệnh phẩm hô hấp dưới & cấy máu trước khi đổi kháng sinh. [BYT QĐ 5631/2020; Hướng dẫn VPBV]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_hap_early",
+              "label": "ATS/IDSA HAP/VAP 2016 — Không nguy cơ MDR / tử vong thấp",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Piperacillin/tazobactam",
+                  "dose": "4.5 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ"
+                },
+                {
+                  "name": "Hoặc Cefepime",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Levofloxacin",
+                  "dose": "750 mg",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "7 ngày",
+              "notes": "Lựa chọn dựa trên antibiogram của từng bệnh viện. [ATS/IDSA 2016]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "hap_late_vap",
+          "label": "HAP muộn (≥ 5 ngày) / Nguy cơ MDR cao / VAP",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_hap_vap_mdr",
+              "label": "Phác đồ kinh nghiệm phủ P. aeruginosa + MRSA",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem (hoặc Piperacillin/tazobactam / Cefepime)",
+                  "dose": "1 g (4.5 g / 2 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ (mỗi 6 giờ / mỗi 8 giờ)"
+                },
+                {
+                  "name": "Kèm phối hợp Gram âm thứ 2 nếu sốc / nguy cơ MDR cao: Amikacin (hoặc Ciprofloxacin)",
+                  "dose": "15–20 mg/kg (400 mg)",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày (mỗi 8 giờ)"
+                },
+                {
+                  "name": "Nếu nguy cơ MRSA: Vancomycin (hoặc Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                }
+              ],
+              "duration": "7 ngày (đánh giá xuống thang sau 48–72 giờ)",
+              "notes": "Nếu tỷ lệ Acinetobacter baumannii / CRE cao tại ICU, hội chẩn kháng sinh cân nhắc colistin / ceftazidime-avibactam theo kháng sinh đồ. [BYT QĐ 5631/2020]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_hap_vap_mdr",
+              "label": "ATS/IDSA HAP/VAP 2016 — Phủ kép Pseudomonas + MRSA",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Beta-lactam chống Pseudomonas: Piperacillin/tazobactam 4.5 g q6h HOẶC Cefepime 2 g q8h HOẶC Meropenem 1 g q8h",
+                  "dose": "theo thuốc chọn",
+                  "route": "IV",
+                  "frequency": "q6h–q8h"
+                },
+                {
+                  "name": "Tác nhân Gram âm thứ 2 (khác nhóm): Ciprofloxacin 400 mg q8h HOẶC Levofloxacin 750 mg q24h HOẶC Amikacin 15–20 mg/kg q24h",
+                  "dose": "theo thuốc chọn",
+                  "route": "IV",
+                  "frequency": "q8h–q24h"
+                },
+                {
+                  "name": "Phủ MRSA: Vancomycin 15 mg/kg q8–12h (nạp 25–30 mg/kg nếu nặng) HOẶC Linezolid 600 mg q12h",
+                  "dose": "theo thuốc chọn",
+                  "route": "IV",
+                  "frequency": "q8h–q12h"
+                }
+              ],
+              "duration": "7 ngày",
+              "notes": "Ngưng tác nhân Gram âm thứ 2 và thuốc phủ MRSA ngay khi vi sinh loại trừ. [ATS/IDSA 2016]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Việt Nam có tỷ lệ đề kháng macrolid của S. pneumoniae rất cao nên hạn chế đơn trị macrolid ở CAP ngoại trú; ưu tiên beta-lactam (amoxicillin hoặc amoxicillin/clavulanat) [BYT QĐ 2147/2026]. Quốc tế (ATS/IDSA 2019) chỉ cho phép đơn trị macrolid ở vùng đề kháng < 25%.",
+      "sources": [
+        {
+          "society": "BYT-BHYT",
+          "year": 2026,
+          "doc": "Quyết định 2147/QĐ-BYT ngày 15/07/2026 — Hướng dẫn chẩn đoán và điều trị VPMPCĐ ở người lớn"
+        },
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Hướng dẫn thực hiện quản lý sử dụng kháng sinh tại bệnh viện"
+        },
+        {
+          "society": "ATS-IDSA",
+          "year": 2019,
+          "doc": "Diagnosis and Treatment of Adults with Community-acquired Pneumonia"
+        },
+        {
+          "society": "ATS-IDSA",
+          "year": 2016,
+          "doc": "Management of Adults with Hospital-acquired and Ventilator-associated Pneumonia"
+        }
+      ]
+    },
+    {
+      "site_id": "urinary_tract",
+      "label": "Đường tiết niệu (UTI / Viêm bể thận)",
+      "icd10_codes": [
+        "N39.0",
+        "N10",
+        "N30.0"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc nhiễm khuẩn huyết từ đường niệu (urosepsis)"
+        },
+        {
+          "tool_id": "sofa",
+          "label": "SOFA (Sepsis-3)",
+          "purpose": "Đánh giá rối loạn chức năng cơ quan khi nghi urosepsis"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "uti_mdr_abx_90d",
+          "label": "Dùng kháng sinh phổ rộng (fluoroquinolon / cephalosporin thế hệ 3) trong 3 tháng qua",
+          "target": "ESBL_CRE"
+        },
+        {
+          "id": "uti_mdr_catheter",
+          "label": "Đặt sonde tiểu lưu / thủ thuật tiết niệu gần đây",
+          "target": "Pseudomonas/ESBL"
+        },
+        {
+          "id": "uti_mdr_hosp",
+          "label": "Nằm viện / cơ sở chăm sóc dài hạn trong 90 ngày qua",
+          "target": "ESBL_CRE"
+        },
+        {
+          "id": "uti_mdr_prev_esbl",
+          "label": "Tiền sử cấy nước tiểu dương tính ESBL / CRE / P. aeruginosa",
+          "target": "ESBL_CRE"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "uti_pyelo_mild_mod",
+          "label": "Viêm bể thận / UTI có biến chứng nhẹ–trung bình",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_uti_mod",
+              "label": "Không nguy cơ ESBL / sốc",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Ciprofloxacin",
+                  "dose": "400 mg (IV) / 500 mg (PO)",
+                  "route": "IV/PO",
+                  "frequency": "mỗi 12 giờ"
+                }
+              ],
+              "duration": "7–14 ngày (tùy thuốc & đáp ứng lâm sàng)",
+              "notes": "Luôn cấy nước tiểu trước khi cho kháng sinh đầu tiên; kiểm tra tắc nghẽn đường niệu (siêu âm). [BYT / DTQGVN]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_uti_mod",
+              "label": "EAU / IDSA — Viêm bể thận nhập viện không nguy cơ MDR",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Cefepime",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 12 giờ"
+                }
+              ],
+              "duration": "5–7 ngày (fluoroquinolon) hoặc 7–10 ngày (beta-lactam)",
+              "notes": "Tránh kinh nghiệm đơn trị fluoroquinolon nếu tỷ lệ E. coli kháng tại địa phương > 10%. [IDSA / EAU]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "uti_severe_esbl",
+          "label": "Urosepsis / UTI nặng / Nguy cơ ESBL cao",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_uti_sev",
+              "label": "Nghi ESBL / sốc nhiễm khuẩn từ đường niệu",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ertapenem (nếu không nghi Pseudomonas)",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Hoặc Meropenem (nếu sốc / nghi Pseudomonas)",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Piperacillin/tazobactam (tùy KSĐ BV)",
+                  "dose": "4.5 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6–8 giờ"
+                }
+              ],
+              "duration": "7–14 ngày (xuống thang theo kết quả cấy nước tiểu)",
+              "notes": "Giải phóng tắc nghẽn cấp (sonde JJ / mở thận ra da) nếu có ứ nước nhiễm trùng. [BYT QĐ 5631/2020]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_uti_sev",
+              "label": "IDSA AMR / EAU — UTI có biến chứng nặng / nguy cơ ESBL",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Ertapenem (không sốc, không nguy cơ Pseudomonas)",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "7 ngày (nếu kiểm soát tốt nguồn nhiễm)",
+              "notes": "Ưu tiên carbapenem hơn piperacillin/tazobactam trong nhiễm khuẩn huyết do ESBL nặng. [IDSA AMR Guidance]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Tại Việt Nam, tỷ lệ E. coli kháng fluoroquinolon và sản sinh ESBL tương đối cao ở bệnh nhân lớn tuổi nhập viện/đặt sonde → hạn chế dùng ciprofloxacin đơn trị kinh nghiệm ở ca trung bình–nặng chưa có KSĐ.",
+      "sources": [
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Quản lý sử dụng kháng sinh tại bệnh viện"
+        },
+        {
+          "society": "EAU/IDSA",
+          "year": 2024,
+          "doc": "Guidelines on Urological Infections & IDSA AMR Treatment Guidance"
+        }
+      ]
+    },
+    {
+      "site_id": "intra_abdominal",
+      "label": "Ổ bụng / Tiêu hóa – Đường mật",
+      "icd10_codes": [
+        "K65.9",
+        "K83.0",
+        "K81.0",
+        "K35.2"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc nhiễm khuẩn huyết từ ổ bụng/đường mật"
+        },
+        {
+          "tool_id": "sofa",
+          "label": "SOFA (Sepsis-3)",
+          "purpose": "Đánh giá suy tạng (đặc biệt Tokyo Guidelines cho viêm đường mật)"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "iai_mdr_hc",
+          "label": "Nhiễm trùng ổ bụng liên quan chăm sóc y tế / hậu phẫu / nằm viện ≥ 5 ngày",
+          "target": "ESBL_CRE/Pseudomonas"
+        },
+        {
+          "id": "iai_mdr_abx",
+          "label": "Dùng kháng sinh phổ rộng trong 90 ngày qua",
+          "target": "ESBL_CRE"
+        },
+        {
+          "id": "iai_mdr_shock",
+          "label": "Sốc nhiễm khuẩn / điểm APACHE II ≥ 15",
+          "target": "General_MDR"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "iai_community_mild_mod",
+          "label": "Nhiễm trùng ổ bụng cộng đồng nhẹ–trung bình (gồm viêm đường mật độ I–II)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_iai_std",
+              "label": "Beta-lactam + phủ kỵ khí",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Kèm Metronidazole",
+                  "dose": "500 mg",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc đơn trị Cefoperazone/sulbactam (tùy phác đồ BV)",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 12 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau khi kiểm soát ổ nhiễm",
+              "notes": "Nếu viêm đường mật cấp độ II–III cần hội chẩn giải áp đường mật (ERCP/PTBD). [BYT / Tokyo Guidelines]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_iai_std",
+              "label": "SIS / WSES / Tokyo Guidelines — Cộng đồng nhẹ–trung bình",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Kèm Metronidazole",
+                  "dose": "500 mg",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                }
+              ],
+              "duration": "4 ngày sau kiểm soát tốt nguồn nhiễm (WSES/SIS)",
+              "notes": "Không cần phủ Enterococcus thường quy ở nhiễm trùng cộng đồng nhẹ–trung bình. [SIS / WSES]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "iai_severe_hc",
+          "label": "Nhiễm trùng ổ bụng nặng / Liên quan chăm sóc y tế / Nguy cơ MDR",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_iai_sev",
+              "label": "Phổ rộng phủ Gram âm đa kháng + kỵ khí",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Piperacillin/tazobactam (đã phủ kỵ khí)",
+                  "dose": "4.5 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ"
+                },
+                {
+                  "name": "Hoặc Meropenem (nếu sốc / nghi ESBL)",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Nếu nguy cơ MRSA / Enterococcus kháng ampicillin: thêm Vancomycin",
+                  "dose": "15–20 mg/kg",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau kiểm soát nguồn nhiễm",
+              "notes": "Không phối hợp thêm metronidazole nếu đã dùng piperacillin/tazobactam hoặc carbapenem. [BYT QĐ 5631/2020]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_iai_sev",
+              "label": "SIS / WSES / Tokyo Guidelines độ III",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Piperacillin/tazobactam",
+                  "dose": "4.5 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau kiểm soát nguồn nhiễm",
+              "notes": "Cân nhắc thêm vancomycin nếu liên quan y tế hoặc sốc nhiễm khuẩn; đánh giá nấm nếu thủng đường tiêu hóa trên nặng/suy giảm miễn dịch. [SIS / WSES]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Kiểm soát nguồn nhiễm (dẫn lưu/phẫu thuật/ERCP) quyết định tiên lượng và cho phép rút ngắn kháng sinh xuống 4 ngày sau kiểm soát thành công [SIS / WSES].",
+      "sources": [
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Quản lý sử dụng kháng sinh tại bệnh viện"
+        },
+        {
+          "society": "SIS/WSES",
+          "year": 2024,
+          "doc": "Intra-abdominal Infections & Tokyo Guidelines 2018 (Cholangitis)"
+        }
+      ]
+    },
+    {
+      "site_id": "biliary_cholangitis",
+      "label": "Đường mật (Viêm đường mật cấp / Viêm túi mật cấp)",
+      "icd10_codes": [
+        "K83.0",
+        "K81.0",
+        "K80.3"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc sốc / nhiễm khuẩn huyết đường mật"
+        },
+        {
+          "tool_id": "sofa",
+          "label": "SOFA (Sepsis-3)",
+          "purpose": "Đánh giá rối loạn chức năng cơ quan (phân độ TG18 Grade III)"
+        },
+        {
+          "tool_id": "gi_child_pugh_score",
+          "label": "Child-Pugh",
+          "purpose": "Đánh giá nền chức năng gan nếu kèm xơ gan"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "bil_mdr_hc",
+          "label": "Viêm đường mật liên quan chăm sóc y tế / sau ERCP / có stent đường mật",
+          "target": "Pseudomonas/ESBL"
+        },
+        {
+          "id": "bil_mdr_abx_90d",
+          "label": "Dùng kháng sinh phổ rộng trong 90 ngày qua",
+          "target": "ESBL_CRE"
+        },
+        {
+          "id": "bil_mdr_anastomosis",
+          "label": "Tiền sử nối mật–ruột (bilioenteric anastomosis)",
+          "target": "Enterococcus/ESBL"
+        },
+        {
+          "id": "bil_mdr_shock",
+          "label": "Viêm đường mật độ III (có rối loạn tạng / sốc nhiễm khuẩn)",
+          "target": "General_MDR"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "cholangitis_grade_1",
+          "label": "Viêm đường mật / túi mật cấp Độ I (Nhẹ — Cộng đồng, TG18)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_bil_g1",
+              "label": "Phác đồ cộng đồng nhẹ không nguy cơ MDR",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                },
+                {
+                  "name": "Kèm Metronidazole",
+                  "dose": "500 mg",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc đơn trị Cefoperazone/sulbactam (tùy phác đồ BV)",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 12 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau khi dẫn lưu / kiểm soát nguồn nhiễm",
+              "notes": "Cấy máu trước KS; theo dõi sát đáp ứng trong 24 giờ đầu (nếu không cải thiện → cân nhắc dẫn lưu đường mật sớm). [BYT / TG18]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_bil_g1",
+              "label": "Tokyo Guidelines 2018 (TG18) — Grade I",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone 1–2 g IV q24h (hoặc Cefotaxime 1–2 g IV q8h)",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "q24h (q8h)"
+                },
+                {
+                  "name": "Kèm Metronidazole (khi nghi kỵ khí / nối mật–ruột)",
+                  "dose": "500 mg",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau kiểm soát ổ nhiễm",
+              "notes": "Không cần phủ Enterococcus thường quy ở Grade I cộng đồng. [TG18]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "cholangitis_grade_2",
+          "label": "Viêm đường mật cấp Độ II (Trung bình — TG18)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_bil_g2",
+              "label": "Kháng sinh tĩnh mạch + chuẩn bị giải áp đường mật sớm",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone 2 g IV q24h + Metronidazole 500 mg IV q8h",
+                  "dose": "phối hợp chuẩn",
+                  "route": "IV",
+                  "frequency": "q24h / q8h"
+                },
+                {
+                  "name": "Hoặc Piperacillin/tazobactam (nếu nghi Pseudomonas / nguy cơ ESBL trung bình)",
+                  "dose": "4.5 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6–8 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau dẫn lưu đường mật hiệu quả",
+              "notes": "Độ II (≥ 2 tiêu chí: WBC > 12 hoặc < 4 G/L; sốt ≥ 39°C; tuổi ≥ 75; Bilirubin toàn phần ≥ 5 mg/dL [~85.5 µmol/L]; hạ albumin máu) → Chỉ định dẫn lưu đường mật SỚM (ERCP/PTBD). [TG18 / BYT]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_bil_g2",
+              "label": "Tokyo Guidelines 2018 (TG18) — Grade II",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Piperacillin/tazobactam",
+                  "dose": "4.5 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ"
+                },
+                {
+                  "name": "Hoặc Ceftriaxone 2 g IV q24h + Metronidazole 500 mg IV q8h",
+                  "dose": "phối hợp chuẩn",
+                  "route": "IV",
+                  "frequency": "q24h / q8h"
+                }
+              ],
+              "duration": "4–7 ngày sau giải áp đường mật",
+              "notes": "Cấy máu và cấy dịch mật khi làm ERCP để xuống thang kháng sinh. [TG18]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "cholangitis_grade_3_hc",
+          "label": "Viêm đường mật cấp Độ III (Nặng / Suy tạng) hoặc Liên quan y tế / MDR",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_bil_g3",
+              "label": "Phổ rộng phủ Gram âm đa kháng + giải áp đường mật KHẨN",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem (hoặc Imipenem/cilastatin / Piperacillin/tazobactam)",
+                  "dose": "1 g (500 mg / 4.5 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ (mỗi 6 giờ)"
+                },
+                {
+                  "name": "Nếu nghi Enterococcus kháng ampicillin / MRSA / có stent đường mật: thêm Vancomycin",
+                  "dose": "15–20 mg/kg",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau dẫn lưu đường mật hiệu quả (kéo dài hơn nếu còn nhiễm khuẩn huyết / áp xe gan)",
+              "notes": "Độ III: có ≥ 1 rối loạn tạng (tụt HA cần vận mạch, rối loạn tri giác, PaO₂/FiO₂ < 300, Cr > 2 mg/dL [~177 µmol/L], INR > 1.5, PLT < 100 G/L) → Hồi sức + dẫn lưu đường mật KHẨN CẤP. [TG18 / BYT QĐ 5631/2020]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_bil_g3",
+              "label": "Tokyo Guidelines 2018 (TG18) — Grade III / Healthcare-associated",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem",
+                  "dose": "1 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Cefepime 2 g IV q8h + Metronidazole 500 mg IV q8h",
+                  "dose": "phối hợp chuẩn",
+                  "route": "IV",
+                  "frequency": "q8h"
+                },
+                {
+                  "name": "Kèm Vancomycin (khuyến cáo TG18 cho Grade III / liên quan y tế)",
+                  "dose": "15–20 mg/kg",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                }
+              ],
+              "duration": "4–7 ngày sau giải áp (10–14 ngày nếu có nhiễm khuẩn huyết cầu khuẩn Gram dương)",
+              "notes": "Không thêm metronidazole khi đã dùng meropenem hoặc piperacillin/tazobactam. [TG18]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Mốc chẩn đoán/phân độ lâm sàng theo **Tokyo Guidelines 2018 (TG18)** là chuẩn chung tại Việt Nam và quốc tế: Bilirubin toàn phần ≥ 5 mg/dL (~85.5 µmol/L) xếp Grade II; bất kỳ rối loạn tạng nào (vận mạch, tri giác, Cr > 2 mg/dL, INR > 1.5, PLT < 100 G/L, P/F < 300) xếp Grade III và bắt buộc giải áp đường mật khẩn.",
+      "sources": [
+        {
+          "society": "TG18",
+          "year": 2018,
+          "doc": "Tokyo Guidelines 2018: Antimicrobial Therapy & Severity Grading for Acute Cholangitis/Cholecystitis"
+        },
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Quản lý sử dụng kháng sinh tại bệnh viện"
+        }
+      ]
+    },
+    {
+      "site_id": "sbp_ascites",
+      "label": "Dịch báng (Viêm phúc mạc nhiễm khuẩn nguyên phát — SBP)",
+      "icd10_codes": [
+        "K65.2",
+        "K65.9"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "gi_child_pugh_score",
+          "label": "Child-Pugh (Xơ gan)",
+          "purpose": "Đánh giá mức độ suy gan nền & nguy cơ tử vong"
+        },
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc nhiễm khuẩn huyết / sốc nhiễm khuẩn"
+        },
+        {
+          "tool_id": "sofa",
+          "label": "SOFA (Sepsis-3)",
+          "purpose": "Đánh giá suy tạng kèm theo"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "sbp_mdr_nosocomial",
+          "label": "SBP khởi phát bệnh viện (≥ 48–72 giờ sau nhập viện)",
+          "target": "ESBL_CRE/Pseudomonas"
+        },
+        {
+          "id": "sbp_mdr_hc",
+          "label": "Liên quan chăm sóc y tế (nhập viện trong 90 ngày, lọc máu, sống nhà chăm sóc)",
+          "target": "ESBL_CRE"
+        },
+        {
+          "id": "sbp_mdr_abx",
+          "label": "Đã dùng beta-lactam / kháng sinh phổ rộng trong 3 tháng qua hoặc đang dự phòng quinolon dài hạn",
+          "target": "ESBL_CRE"
+        },
+        {
+          "id": "sbp_mdr_shock",
+          "label": "Sốc nhiễm khuẩn / xuất huyết tiêu hóa / suy thận cấp nặng kèm theo",
+          "target": "General_MDR"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "sbp_community",
+          "label": "SBP cộng đồng (Không yếu tố nguy cơ MDR — PMN dịch báng ≥ 250/mm³)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_sbp_ca",
+              "label": "Cephalosporin thế hệ 3 tĩnh mạch + Albumin dự phòng HRS",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Cefotaxime (lựa chọn kinh điển)",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày (mỗi 24 giờ)"
+                },
+                {
+                  "name": "Kèm Albumin 20% (truyền tĩnh mạch chậm)",
+                  "dose": "1.5 g/kg ngày 1, sau đó 1.0 g/kg ngày 3",
+                  "route": "IV",
+                  "frequency": "ngày 1 & ngày 3"
+                }
+              ],
+              "duration": "5 ngày (chọc dò kiểm tra dịch báng sau 48 giờ nếu không cải thiện hoặc đánh giá đáp ứng: PMN giảm ≥ 25%)",
+              "notes": "Ưu tiên Albumin khi Cr > 1.0 mg/dL (~88.4 µmol/L), BUN > 30 mg/dL (Ure > 10.7 mmol/L) hoặc Bilirubin toàn phần > 4 mg/dL (~68.4 µmol/L). TRÁNH aminoglycosid vì độc thận. [BYT / EASL / AASLD]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_sbp_ca",
+              "label": "AASLD 2021 / EASL 2018 — Community-acquired SBP",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Cefotaxime",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 24 giờ"
+                },
+                {
+                  "name": "Kèm Albumin người",
+                  "dose": "1.5 g/kg trong 6 giờ đầu, 1.0 g/kg ngày 3",
+                  "route": "IV",
+                  "frequency": "ngày 1 & ngày 3"
+                }
+              ],
+              "duration": "5 ngày (tương đương 10 ngày về hiệu quả)",
+              "notes": "Cấy dịch báng trực tiếp vào chai cấy máu tại giường trước liều kháng sinh đầu tiên. [AASLD 2021; EASL 2018]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "sbp_nosocomial_mdr",
+          "label": "SBP bệnh viện / Liên quan chăm sóc y tế / Nguy cơ MDR cao",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_sbp_mdr",
+              "label": "Carbapenem / Piperacillin-tazobactam + Albumin",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem (hoặc Piperacillin/tazobactam)",
+                  "dose": "1 g (4.5 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ (mỗi 6–8 giờ)"
+                },
+                {
+                  "name": "Nếu nghi MRSA / Enterococcus kháng ampicillin: thêm Vancomycin (hoặc Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                },
+                {
+                  "name": "Kèm Albumin 20%",
+                  "dose": "1.5 g/kg ngày 1, sau đó 1.0 g/kg ngày 3",
+                  "route": "IV",
+                  "frequency": "ngày 1 & ngày 3"
+                }
+              ],
+              "duration": "5–7 ngày (bắt buộc đánh giá lại PMN dịch báng sau 48 giờ)",
+              "notes": "Xuống thang ngay khi có kháng sinh đồ dịch báng / máu; cân nhắc dự phòng SBP thứ phát sau khi khỏi (Norfloxacin 400 mg/ngày hoặc Ciprofloxacin 500 mg/ngày hoặc Trimethoprim-sulfamethoxazole). [BYT / EASL 2018]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_sbp_mdr",
+              "label": "AASLD 2021 / EASL 2018 — Nosocomial / MDR-risk SBP",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem (hoặc Piperacillin/tazobactam tùy kháng sinh đồ BV)",
+                  "dose": "1 g (4.5 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ (mỗi 6 giờ)"
+                },
+                {
+                  "name": "Nếu tỷ lệ MRSA/VRE cao hoặc sốc: thêm Vancomycin (hoặc Daptomycin/Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                },
+                {
+                  "name": "Kèm Albumin người",
+                  "dose": "1.5 g/kg ngày 1, 1.0 g/kg ngày 3",
+                  "route": "IV",
+                  "frequency": "ngày 1 & ngày 3"
+                }
+              ],
+              "duration": "5–7 ngày (theo dõi lâm sàng & PMN dịch báng sau 48 giờ)",
+              "notes": "Chọc dò dịch báng lại sau 48 giờ: nếu PMN giảm < 25% → nghi thất bại điều trị, MDR hoặc viêm phúc mạc THỨ PHÁT (cần CT bụng loại trừ thủng tạng). [AASLD 2021; EASL 2018]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Ngưỡng chẩn đoán SBP: **PMN (bạch cầu đa nhân trung tính) dịch báng ≥ 250 tế bào/mm³** (nếu chọc máu: trừ 1 PMN cho mỗi 250 hồng cầu). Luôn nhớ 3 điểm vàng: **(1) Cấy dịch báng vào chai cấy máu tại giường**, **(2) Truyền Albumin 1.5 g/kg → 1.0 g/kg để ngừa HRS**, **(3) Tránh aminoglycosid/NSAID**.",
+      "sources": [
+        {
+          "society": "AASLD",
+          "year": 2021,
+          "doc": "Diagnosis, Evaluation, and Management of Ascites, Spontaneous Bacterial Peritonitis and Hepatorenal Syndrome"
+        },
+        {
+          "society": "EASL",
+          "year": 2018,
+          "doc": "Clinical Practice Guidelines for the Management of Patients with Decompensated Cirrhosis"
+        },
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Quản lý sử dụng kháng sinh tại bệnh viện"
+        }
+      ]
+    },
+    {
+      "site_id": "skin_soft_tissue",
+      "label": "Da & Mô mềm (Viêm mô tế bào / Áp xe)",
+      "icd10_codes": [
+        "L03.9",
+        "L02.9",
+        "M72.6"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc nhiễm khuẩn huyết / nghi viêm cân mạc hoại tử"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "ssti_mrsa_purulent",
+          "label": "Có mủ / áp xe / tiền sử MRSA hoặc nằm viện gần đây",
+          "target": "MRSA"
+        },
+        {
+          "id": "ssti_dm_foot",
+          "label": "Loét bàn chân đái tháo đường mạn tính / thiếu máu chi",
+          "target": "MRSA/Pseudomonas"
+        },
+        {
+          "id": "ssti_necrotizing",
+          "label": "Đau vượt quá tổn thương da, tím/bọng nước/lép bép dưới da (nghi hoại tử)",
+          "target": "General_MDR"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "ssti_nonpurulent_mod",
+          "label": "Viêm mô tế bào không sinh mủ (nội trú vừa)",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_ssti_np",
+              "label": "Ưu tiên phủ liên cầu & tụ cầu nhạy methicillin (MSSA)",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Cefazolin",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Ampicillin/sulbactam",
+                  "dose": "1.5–3 g",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ"
+                }
+              ],
+              "duration": "5–7 ngày",
+              "notes": "Nếu dị ứng penicillin nặng: Clindamycin 600 mg IV mỗi 8 giờ. [BYT / IDSA]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_ssti_np",
+              "label": "IDSA SSTI — Không sinh mủ mức trung bình",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Cefazolin",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                },
+                {
+                  "name": "Hoặc Ceftriaxone",
+                  "dose": "1–2 g",
+                  "route": "IV",
+                  "frequency": "1 lần/ngày"
+                }
+              ],
+              "duration": "5 ngày (kéo dài nếu chưa cải thiện)",
+              "notes": "Thêm phủ MRSA nếu có vết thương xuyên thấu, tiền sử MRSA, sốc hoặc không đáp ứng. [IDSA SSTI]"
+            }
+          ]
+        },
+        {
+          "subtype_id": "ssti_severe_mrsa",
+          "label": "Nghi MRSA / Bàn chân ĐTĐ nặng / Nghi viêm cân mạc hoại tử",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_ssti_sev",
+              "label": "Phủ MRSA + Gram âm ± kỵ khí",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Vancomycin (hoặc Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                },
+                {
+                  "name": "Kèm Piperacillin/tazobactam (hoặc Meropenem nếu sốc)",
+                  "dose": "4.5 g (1 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ (mỗi 8 giờ)"
+                }
+              ],
+              "duration": "7–14 ngày tùy đáp ứng & dẫn lưu",
+              "notes": "Nếu nghi viêm cân mạc hoại tử: hội chẩn ngoại khoa cắt lọc khẩn cấp & cân nhắc thêm clindamycin 600–900 mg IV mỗi 8 giờ để ức chế độc tố. [BYT / IDSA]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_ssti_sev",
+              "label": "IDSA SSTI — Nghi hoại tử / nặng toàn thân",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Vancomycin (hoặc Linezolid)",
+                  "dose": "15–20 mg/kg (600 mg)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ (mỗi 12 giờ)"
+                },
+                {
+                  "name": "Kèm Piperacillin/tazobactam (hoặc Meropenem)",
+                  "dose": "4.5 g (1 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 6 giờ (mỗi 8 giờ)"
+                },
+                {
+                  "name": "Thêm Clindamycin nếu nghi sốc độc tố / hoại tử",
+                  "dose": "600–900 mg",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ"
+                }
+              ],
+              "duration": "Theo kiểm soát phẫu thuật & lâm sàng",
+              "notes": "Phẫu thuật cắt lọc là then chốt, kháng sinh đơn thuần không đủ với hoại tử mô mềm. [IDSA SSTI]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Với áp xe da đơn thuần có thể rạch dẫn lưu tại chỗ; ở bệnh nhân bàn chân ĐTĐ/tì đè sâu cần đánh giá cả vi khuẩn kỵ khí và xương (viêm tủy xương).",
+      "sources": [
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Quản lý sử dụng kháng sinh tại bệnh viện"
+        },
+        {
+          "society": "IDSA",
+          "year": 2014,
+          "doc": "Practice Guidelines for Skin and Soft Tissue Infections"
+        }
+      ]
+    },
+    {
+      "site_id": "sepsis_unknown",
+      "label": "Nhiễm khuẩn huyết / Sốc nhiễm khuẩn (Chưa rõ ổ)",
+      "icd10_codes": [
+        "A41.9",
+        "R65.21"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc nhanh nguy cơ nhiễm khuẩn huyết"
+        },
+        {
+          "tool_id": "sofa",
+          "label": "SOFA (Sepsis-3)",
+          "purpose": "Chẩn đoán rối loạn chức năng cơ quan (ΔSOFA ≥ 2)"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "sep_mdr_shock",
+          "label": "Sốc nhiễm khuẩn cần vận mạch",
+          "target": "General_MDR"
+        },
+        {
+          "id": "sep_mdr_abx",
+          "label": "Dùng kháng sinh tĩnh mạch trong 90 ngày qua",
+          "target": "General_MDR"
+        },
+        {
+          "id": "sep_mdr_line",
+          "label": "Có catheter tĩnh mạch trung tâm / lọc máu / thiết bị xâm lấn",
+          "target": "MRSA/Pseudomonas"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "sepsis_shock_icu",
+          "label": "Sốc nhiễm khuẩn / Nghi nhiễm khuẩn huyết nặng chưa rõ ổ",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_sepsis_shock",
+              "label": "Kháng sinh phổ rộng giờ đầu (≤ 1 giờ)",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Meropenem (hoặc Piperacillin/tazobactam / Cefepime)",
+                  "dose": "1 g (4.5 g / 2 g)",
+                  "route": "IV",
+                  "frequency": "mỗi 8 giờ (mỗi 6 giờ / mỗi 8 giờ)"
+                },
+                {
+                  "name": "Kèm Vancomycin (nếu có catheter / nguy cơ MRSA)",
+                  "dose": "15–20 mg/kg (nạp 25–30 mg/kg nếu sốc)",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                }
+              ],
+              "duration": "7–10 ngày (xuống thang hằng ngày theo vi sinh)",
+              "notes": "Cấy 2 bộ máu trước kháng sinh (không trì hoãn KS > 45 phút); đo lactat, hồi sức dịch tinh thể & vận mạch sớm. [BYT / Surviving Sepsis 2021]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_sepsis_shock",
+              "label": "Surviving Sepsis Campaign 2021 — Sốc nhiễm khuẩn (≤ 1 giờ)",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Beta-lactam phổ rộng chống Pseudomonas: Meropenem 1 g q8h HOẶC Piperacillin/tazobactam 4.5 g q6h HOẶC Cefepime 2 g q8h",
+                  "dose": "theo thuốc chọn",
+                  "route": "IV",
+                  "frequency": "q6h–q8h"
+                },
+                {
+                  "name": "Thêm Vancomycin nếu nguy cơ MRSA",
+                  "dose": "nạp 25–30 mg/kg, duy trì 15–20 mg/kg",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                }
+              ],
+              "duration": "Đánh giá xuống thang mỗi ngày; thường 5–10 ngày tùy ổ nhiễm",
+              "notes": "Nếu nhiễm khuẩn huyết nghi do Gram âm đa kháng và sốc nặng, cân nhắc thêm tác nhân Gram âm thứ 2 (amikacin) cho đến khi có KSĐ. [SSC 2021]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Mục tiêu quan trọng nhất là thời gian dùng kháng sinh tĩnh mạch (≤ 1 giờ ở sốc nhiễm khuẩn; trong 3 giờ nếu khả năng nhiễm khuẩn huyết không sốc) và đánh giá lại để xuống thang hằng ngày.",
+      "sources": [
+        {
+          "society": "SSC",
+          "year": 2021,
+          "doc": "Surviving Sepsis Campaign: International Guidelines for Management of Sepsis and Septic Shock"
+        },
+        {
+          "society": "BYT-BHYT",
+          "year": 2020,
+          "doc": "Quyết định 5631/QĐ-BYT — Quản lý sử dụng kháng sinh tại bệnh viện"
+        }
+      ]
+    },
+    {
+      "site_id": "cns_meningitis",
+      "label": "Thần kinh trung ương (Viêm màng não mủ)",
+      "icd10_codes": [
+        "G00.9",
+        "G03.9"
+      ],
+      "recommended_scores": [
+        {
+          "tool_id": "neuro_gcs_score",
+          "label": "Glasgow (GCS)",
+          "purpose": "Đánh giá tri giác & chỉ định bảo vệ đường thở"
+        },
+        {
+          "tool_id": "icu_qsofa_sepsis",
+          "label": "qSOFA / Sepsis-3",
+          "purpose": "Sàng lọc sốc nhiễm khuẩn đi kèm"
+        }
+      ],
+      "mdr_risk_factors_byt": [
+        {
+          "id": "cns_age_50",
+          "label": "Tuổi ≥ 50 hoặc suy giảm miễn dịch / nghiện rượu / thai kỳ (nguy cơ Listeria)",
+          "target": "Listeria"
+        },
+        {
+          "id": "cns_post_surg",
+          "label": "Sau phẫu thuật thần kinh / dẫn lưu não thất / chấn thương sọ não hở",
+          "target": "MRSA/Pseudomonas"
+        }
+      ],
+      "subtypes": [
+        {
+          "subtype_id": "cns_meningitis_adult",
+          "label": "Viêm màng não mủ cộng đồng ở người lớn",
+          "empiric_antibiotics_byt": [
+            {
+              "regimen_id": "byt_meningitis",
+              "label": "Liều màng não tiêu chuẩn",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 12 giờ"
+                },
+                {
+                  "name": "Kèm Vancomycin (liều màng não)",
+                  "dose": "15–20 mg/kg",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                },
+                {
+                  "name": "Nếu ≥ 50T / suy giảm miễn dịch: thêm Ampicillin (phủ Listeria)",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 4 giờ"
+                }
+              ],
+              "duration": "10–14 ngày (21 ngày nếu Listeria)",
+              "notes": "Cân nhắc Dexamethasone 0.15 mg/kg IV mỗi 6 giờ (dùng trước hoặc cùng liều KS đầu tiên) khi nghi phế cầu. [BYT / IDSA]"
+            }
+          ],
+          "empiric_antibiotics_international": [
+            {
+              "regimen_id": "intl_meningitis",
+              "label": "IDSA / ESCMID — Viêm màng não vi khuẩn cộng đồng",
+              "preferred": true,
+              "drugs": [
+                {
+                  "name": "Ceftriaxone",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 12 giờ"
+                },
+                {
+                  "name": "Kèm Vancomycin",
+                  "dose": "15–20 mg/kg",
+                  "route": "IV",
+                  "frequency": "mỗi 8–12 giờ"
+                },
+                {
+                  "name": "Nếu > 50T / suy giảm miễn dịch: thêm Ampicillin",
+                  "dose": "2 g",
+                  "route": "IV",
+                  "frequency": "mỗi 4 giờ"
+                }
+              ],
+              "duration": "7 ngày (não mô cầu), 10–14 ngày (phế cầu), 21 ngày (Listeria)",
+              "notes": "Chọc dò dịch não tủy trước KS nếu an toàn; không trì hoãn KS nếu phải chờ CT sọ. [IDSA / ESCMID]"
+            }
+          ]
+        }
+      ],
+      "key_differences_note": "Lưu ý bắt buộc dùng **liều màng não** (Ceftriaxone 2 g **mỗi 12 giờ**, KHÔNG dùng 1–2 g/ngày như viêm phổi/UTI).",
+      "sources": [
+        {
+          "society": "IDSA/ESCMID",
+          "year": 2016,
+          "doc": "Acute Bacterial Meningitis Guideline"
+        }
+      ]
+    }
+  ]
+};

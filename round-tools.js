@@ -80,11 +80,25 @@ function renderChecklistToolsSubTab(pt) {
   const box = document.getElementById("toolSubTabContent");
   if (!box) return;
 
+  const organVal = uiState.toolOrganFilter || "all";
   box.innerHTML = `
-    <div style="margin-bottom:10px;">
-      <input type="text" id="toolSearchInput" value="${(uiState.toolSearchQuery || "").replace(/"/g, "&quot;")}"
-        placeholder="Tìm nhanh thang điểm, công thức (VD: GRACE, Wells, MELD, SOFA, Na+, Ca2+, QTc, BMI, eGFR)..."
-        oninput="uiState.toolSearchQuery = this.value; renderChecklistToolsListOnly(uiState.isStandaloneToolsMode ? null : getCurrentPatient());" />
+    <div class="inline-filter-row">
+      <div class="search-box-wrap">
+        <input type="text" id="toolSearchInput" class="search-highlight-input" value="${(uiState.toolSearchQuery || "").replace(/"/g, "&quot;")}"
+          placeholder="Tìm thang điểm, công thức..."
+          oninput="uiState.toolSearchQuery = this.value; renderChecklistToolsListOnly(uiState.isStandaloneToolsMode ? null : getCurrentPatient());" />
+      </div>
+      <select id="toolOrganFilter" class="filter-select" onchange="uiState.toolOrganFilter = this.value; renderChecklistToolsListOnly(uiState.isStandaloneToolsMode ? null : getCurrentPatient());">
+        <option value="all" ${organVal === "all" ? "selected" : ""}>Tất cả cơ quan</option>
+        <option value="cardio" ${organVal === "cardio" ? "selected" : ""}>Tim mạch / Huyết khối</option>
+        <option value="resp" ${organVal === "resp" ? "selected" : ""}>Hô hấp / Viêm phổi</option>
+        <option value="gi" ${organVal === "gi" ? "selected" : ""}>Tiêu hóa / Gan mật</option>
+        <option value="renal" ${organVal === "renal" ? "selected" : ""}>Thận / Điện giải</option>
+        <option value="neuro" ${organVal === "neuro" ? "selected" : ""}>Thần kinh</option>
+        <option value="ger" ${organVal === "ger" ? "selected" : ""}>Lão khoa / Dinh dưỡng</option>
+        <option value="icu" ${organVal === "icu" ? "selected" : ""}>Hồi sức / Nhiễm trùng</option>
+        <option value="onco" ${organVal === "onco" ? "selected" : ""}>Ung bướu / Giảm nhẹ</option>
+      </select>
     </div>
     <div id="toolChecklistListBody"></div>
   `;
@@ -113,7 +127,23 @@ function renderChecklistToolsListOnly(pt) {
     const raw = String(txt || "").toLowerCase();
     return raw.includes(qRaw) || normalizeSearchVi(raw).includes(q);
   };
+  const organFilter = uiState.toolOrganFilter || "all";
+  const matchesOrgan = (tagStr, nameStr) => {
+    if (organFilter === "all") return true;
+    const h = `${tagStr || ""} ${nameStr || ""}`.toLowerCase();
+    if (organFilter === "cardio") return /tim mạch|rung nhĩ|đau ngực|nhồi máu|suy tim|huyết khối|vte|dvt|pe|mạch vành|chống đông/.test(h);
+    if (organFilter === "resp") return /hô hấp|viêm phổi|copd|khó thở|phổi|cap|hap|vap/.test(h);
+    if (organFilter === "gi") return /tiêu hóa|gan mật|xơ gan|tụy|xhth|dịch báng|dịch màng bụng|đường mật|loét dạ dày|bclc/.test(h);
+    if (organFilter === "renal") return /thận|aki|ckd|điện giải|natri|canxi|egfr/.test(h);
+    if (organFilter === "neuro") return /thần kinh|đột quỵ|tia|glasgow|gcs|mrs|tri giác/.test(h);
+    if (organFilter === "ger") return /lão khoa|dinh dưỡng|mna|té ngã|adl|iadl|suy yếu|cfs|loét tì đè|braden|nội trú/.test(h);
+    if (organFilter === "icu") return /hồi sức|nhiễm trùng|nhiễm khuẩn|sepsis|sofa|qsofa|icu|tì đè/.test(h);
+    if (organFilter === "onco") return /ung bướu|giảm nhẹ|tiên lượng|pps|ppi|ecog|đau/.test(h);
+    return true;
+  };
   const tools = (rulePack.clinicalTools || []).filter(t => {
+    if (t.type === "interactive_modal") return false;
+    if (!matchesOrgan(t.diseaseTag, t.name)) return false;
     if (!q) return true;
     return matchText(t.name)
       || matchText(t.diseaseTag)
@@ -579,6 +609,78 @@ function getChildPughClassInfo(score) {
   };
 }
 
+function getPsiPortClassInfo(totalScore, ageVal, hasAnyFactor) {
+  const age = Number(ageVal || 0);
+  if (age > 0 && age <= 50 && !hasAnyFactor) {
+    return {
+      cls: "I",
+      title: "PSI Class I — Nguy cơ rất thấp (Tử vong 30 ngày: 0.1–0.4%)",
+      detail: "Tuổi ≤ 50, không bệnh đồng mắc & không có dấu hiệu bất thường → Phù hợp điều trị ngoại trú nếu SpO₂ ổn, ăn uống được & có người theo dõi. [Fine 1997; ATS/IDSA 2019]",
+      badgeClass: "badge-ok",
+      isAbnormal: false
+    };
+  }
+  if (totalScore <= 70) {
+    return {
+      cls: "II",
+      title: "PSI Class II — Nguy cơ thấp (≤ 70 điểm; Tử vong 30 ngày: 0.6–0.7%)",
+      detail: "Tổng điểm ≤ 70 → Phù hợp điều trị ngoại trú (kháng sinh uống) nếu lâm sàng & hoàn cảnh xã hội an toàn; tái khám sau 48–72 giờ. [Fine 1997; ATS/IDSA 2019]",
+      badgeClass: "badge-ok",
+      isAbnormal: false
+    };
+  }
+  if (totalScore <= 90) {
+    return {
+      cls: "III",
+      title: "PSI Class III — Nguy cơ trung bình thấp (71–90 điểm; Tử vong 30 ngày: 0.9–2.8%)",
+      detail: "Cân nhắc theo dõi ngắn hạn tại viện hoặc điều trị ngoại trú giám sát chặt tùy lâm sàng & SpO₂. [Fine 1997; ATS/IDSA 2019]",
+      badgeClass: "badge-warn",
+      isAbnormal: true
+    };
+  }
+  if (totalScore <= 130) {
+    return {
+      cls: "IV",
+      title: "PSI Class IV — Nguy cơ trung bình cao (91–130 điểm; Tử vong 30 ngày: 8.2–9.3%)",
+      detail: "Khuyến cáo nhập viện điều trị nội trú bằng kháng sinh tĩnh mạch & theo dõi sát. [Fine 1997; ATS/IDSA 2019; BYT QĐ 2147/2026]",
+      badgeClass: "badge-danger",
+      isAbnormal: true
+    };
+  }
+  return {
+    cls: "V",
+    title: "PSI Class V — Nguy cơ cao (> 130 điểm; Tử vong 30 ngày: 27–31%)",
+    detail: "Nhập viện điều trị nội trú tích cực; rà soát tiêu chuẩn nhập ICU (ATS/IDSA / SMART-COP). [Fine 1997; ATS/IDSA 2019; BYT QĐ 2147/2026]",
+    badgeClass: "badge-danger",
+    isAbnormal: true
+  };
+}
+
+function autoDetectPsiPortIndices(pt, tool) {
+  const f = buildPatientClinicalFacts(pt);
+  if (!f || !tool) return { indices: [], reasons: [] };
+  const items = normalizeChecklistItems(tool.checklistItems, tool.fields);
+  const autoIdx = new Set();
+  const reasons = [];
+  items.forEach((it, idx) => {
+    const lbl = String(it.label || "").toLowerCase();
+    const match = (cond, msg) => { if (cond && !autoIdx.has(idx)) { autoIdx.add(idx); reasons.push(msg); } };
+    match(lbl.includes("ung thư") && f.hasCancer, "Bệnh lý ung thư");
+    match(lbl.includes("bệnh gan") && f.hasCirrhosis, "Bệnh gan / xơ gan");
+    match(lbl.includes("suy tim") && f.hasHF, "Suy tim");
+    match(lbl.includes("mạch máu não") && f.hasStroke, "Bệnh mạch máu não / đột quỵ");
+    match(lbl.includes("bệnh thận") && f.hasCKD, "Bệnh thận mạn");
+    match((lbl.includes("tri giác") || lbl.includes("lú lẫn")) && f.hasDelirium, "Rối loạn tri giác / lú lẫn");
+    match(lbl.includes("nhịp thở") && f.rr >= 30, `Nhịp thở ${f.rr} l/p`);
+    match(lbl.includes("tâm thu") && f.sbp > 0 && f.sbp < 90, `HATT ${f.sbp} mmHg`);
+    match(lbl.includes("mạch") && f.hr >= 125, `Mạch ${f.hr} l/p`);
+    match(lbl.includes("ure") && f.ure >= 11, `Ure ${f.ure} mmol/L`);
+    match((lbl.includes("spo₂") || lbl.includes("spo2")) && f.spo2 > 0 && f.spo2 < 90, `SpO₂ ${f.spo2}%`);
+    match(lbl.includes("tràn dịch màng phổi") && f.hasPleuralEffusion, "Tràn dịch màng phổi");
+  });
+  return { indices: Array.from(autoIdx), reasons };
+}
+
 function openToolEvaluatorModal(toolId) {
   const isScratchpad = !!uiState.isStandaloneToolsMode;
   const pt = isScratchpad ? null : getCurrentPatient();
@@ -586,6 +688,7 @@ function openToolEvaluatorModal(toolId) {
   if (!t) return;
 
   const isChildPugh = t.type === "cirrhosis_child_pugh" && Array.isArray(t.childPughDomains);
+  const isPsiPort = t.type === "psi_port";
   const isDomainSelect = t.type === "domain_select" && Array.isArray(t.domains);
   const isStageClass = t.type === "stage_classification" && Array.isArray(t.stageOptions);
   const prevAsm = pt ? getLatestAssessmentForTool(pt, t.id) : null;
@@ -614,6 +717,41 @@ function openToolEvaluatorModal(toolId) {
             </div>
           `;
         }).join("")}
+      </div>
+    `;
+  } else if (isPsiPort) {
+    const psiAuto = pt ? autoDetectPsiPortIndices(pt, t) : { indices: [], reasons: [] };
+    autoDetected = psiAuto;
+    const savedSet = new Set(Array.isArray(prevAsm?.checkedIndices) ? prevAsm.checkedIndices : psiAuto.indices);
+    const items = normalizeChecklistItems(t.checklistItems, t.fields);
+    const defAge = prevAsm?.psiAge !== undefined ? prevAsm.psiAge : (pt?.age ? Number(pt.age) : "");
+    const defSex = prevAsm?.psiSex || ((pt?.sex || "").toLowerCase().includes("nữ") ? "Nữ" : "Nam");
+    bodyHtml = `
+      <div id="toolEvalPsiBox" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="prob-item" style="background:#f8fafc; margin:0; padding:10px; border:1px solid #cbd5e1;">
+          <div style="font-weight:700; color:#0b2545; margin-bottom:6px;">Thông số nhân khẩu học (Tự cộng vào tổng điểm PSI)</div>
+          <div class="grid-2">
+            <div>
+              <label>Tuổi (năm)</label>
+              <input type="number" id="psiAgeInput" min="0" max="130" value="${defAge}" placeholder="VD: 68" oninput="recalcToolModalPreview('${t.id}')" />
+            </div>
+            <div>
+              <label>Giới tính (Nam: +tuổi | Nữ: +tuổi − 10)</label>
+              <select id="psiSexInput" onchange="recalcToolModalPreview('${t.id}')">
+                <option value="Nam" ${defSex === "Nam" ? "selected" : ""}>Nam (+tuổi)</option>
+                <option value="Nữ" ${defSex === "Nữ" ? "selected" : ""}>Nữ (+tuổi − 10)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="toolEvalChecklistBox" style="display:flex; flex-direction:column; gap:6px;">
+          ${items.map((it, idx) => `
+            <label style="display:flex; align-items:flex-start; gap:8px; padding:7px 9px; border:1px solid var(--border); border-radius:8px; cursor:pointer; background:var(--surface-2); font-size:13px; margin:0;">
+              <input type="checkbox" class="eval-chk" data-idx="${idx}" data-pts="${Number(it.points || 0)}" ${savedSet.has(idx) ? "checked" : ""} onchange="recalcToolModalPreview('${t.id}')" style="width:auto; min-height:auto; margin-top:2px;" />
+              <span style="flex:1;">${escapeHtmlBasic(it.label)}</span>
+            </label>
+          `).join("")}
+        </div>
       </div>
     `;
   } else if (isDomainSelect) {
@@ -739,6 +877,73 @@ function reapplyAutoDetectToToolModal(toolId) {
       : "Chưa phát hiện dữ liệu Bilirubin/Albumin/INR trong hồ sơ");
     return;
   }
+  if (t.type === "psi_port") {
+    const ageRaw = document.getElementById("psiAgeInput")?.value;
+    const ageVal = ageRaw === "" || ageRaw === undefined ? 0 : Math.max(0, Number(ageRaw));
+    const sexVal = document.getElementById("psiSexInput")?.value || "Nam";
+    const agePts = ageVal > 0 ? Math.max(0, sexVal === "Nữ" ? ageVal - 10 : ageVal) : 0;
+    if (t.type === "psi_port") {
+    const ageRaw = document.getElementById("psiAgeInput")?.value;
+    const psiAge = ageRaw === "" || ageRaw === undefined ? "" : Math.max(0, Number(ageRaw));
+    const ageVal = psiAge === "" ? 0 : Number(psiAge);
+    const psiSex = document.getElementById("psiSexInput")?.value || "Nam";
+    const agePts = ageVal > 0 ? Math.max(0, psiSex === "Nữ" ? ageVal - 10 : ageVal) : 0;
+    const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
+    const checkedIndices = chks.filter(c => c.checked).map(c => Number(c.dataset.idx));
+    const critPts = chks.filter(c => c.checked).reduce((sum, c) => sum + Number(c.dataset.pts || 0), 0);
+    const score = agePts + critPts;
+    const info = getPsiPortClassInfo(score, ageVal, checkedIndices.length > 0);
+    const isAbnormal = forceAbnormal ? true : info.isAbnormal;
+
+    pushUndoSnapshot();
+    pt.assessments = (pt.assessments || []).filter(a => a.toolId !== t.id);
+    pt.assessments.unshift({
+      id: "ASM-" + Date.now(),
+      toolId: t.id,
+      toolName: t.name,
+      score,
+      scoreText: `PSI Class ${info.cls} (${score}đ)`,
+      psiAge,
+      psiSex,
+      checkedIndices,
+      isAbnormal,
+      summary: `${info.title} — Tuổi/giới: ${agePts}đ + Yếu tố: ${critPts}đ = ${score}đ`,
+      timestamp: ts
+    });
+
+    saveDb(pt.id);
+    closeModal();
+    renderToolsSection(pt);
+    if (uiState.activeSection === "overview") renderOverviewSection(pt);
+    return;
+  }
+
+  const chks = Array.from(document.querySelectorAll("#toolEvalChecklistBox .eval-chk"));
+    const checkedChks = chks.filter(c => c.checked);
+    const critPts = checkedChks.reduce((s, c) => s + Number(c.dataset.pts || 0), 0);
+    const total = agePts + critPts;
+    const hasAnyFactor = checkedChks.length > 0;
+    const info = getPsiPortClassInfo(total, ageVal, hasAnyFactor);
+    const clsStyle = (c, border, bg, color) =>
+      `padding:6px 5px; border-radius:8px; text-align:center; font-size:11.5px; border:1px solid ${info.cls === c ? border : "var(--border)"}; background:${info.cls === c ? bg : "#fff"}; ${info.cls === c ? `color:${color}; font-weight:700;` : ""}`;
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong style="font-size:15px;">Tổng điểm PSI: ${total} điểm${ageVal > 0 ? ` (Tuổi/giới: ${agePts} + Yếu tố: ${critPts})` : ` (Chưa nhập tuổi — Yếu tố: ${critPts})`}</strong>
+        <span class="badge ${info.badgeClass}">PSI Class ${info.cls}</span>
+      </div>
+      <div style="margin-top:6px; font-weight:600;">${info.title}</div>
+      <div class="muted" style="margin-top:2px;">${info.detail}</div>
+      <div style="margin-top:10px; display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px;">
+        <div style="${clsStyle("I", "#16a34a", "#f0fdf4", "#15803d")}"><strong>Class I</strong><br/>≤50T, 0 yếu tố<br/><span class="muted">0.1–0.4%</span></div>
+        <div style="${clsStyle("II", "#16a34a", "#f0fdf4", "#15803d")}"><strong>Class II</strong><br/>≤70đ<br/><span class="muted">0.6–0.7%</span></div>
+        <div style="${clsStyle("III", "#d97706", "#fffbeb", "#b45309")}"><strong>Class III</strong><br/>71–90đ<br/><span class="muted">0.9–2.8%</span></div>
+        <div style="${clsStyle("IV", "#dc2626", "#fef2f2", "#b91c1c")}"><strong>Class IV</strong><br/>91–130đ<br/><span class="muted">8.2–9.3%</span></div>
+        <div style="${clsStyle("V", "#991b1b", "#fee2e2", "#7f1d1d")}"><strong>Class V</strong><br/>&gt;130đ<br/><span class="muted">27–31%</span></div>
+      </div>
+    `;
+    return;
+  }
+
   if (t.type === "domain_select" && Array.isArray(t.domains)) {
     const domAuto = autoDetectDomainChoices(pt, t);
     Object.entries(domAuto.choices).forEach(([domKey, pts]) => {
@@ -749,6 +954,20 @@ function reapplyAutoDetectToToolModal(toolId) {
     showToast(domAuto.reasons.length
       ? `Đã tự động điền ${domAuto.reasons.length} thông số từ hồ sơ`
       : "Không phát hiện thêm dữ liệu tự động phù hợp trong hồ sơ");
+    return;
+  }
+  if (t.type === "psi_port") {
+    const ageEl = document.getElementById("psiAgeInput");
+    const sexEl = document.getElementById("psiSexInput");
+    if (ageEl && pt.age) ageEl.value = Number(pt.age);
+    if (sexEl && pt.sex) sexEl.value = (pt.sex || "").toLowerCase().includes("nữ") ? "Nữ" : "Nam";
+    const psiAuto = autoDetectPsiPortIndices(pt, t);
+    const autoSet = new Set(psiAuto.indices);
+    document.querySelectorAll("#toolEvalChecklistBox .eval-chk").forEach(chk => {
+      chk.checked = autoSet.has(Number(chk.dataset.idx));
+    });
+    recalcToolModalPreview(toolId);
+    showToast(`Đã tự động điền tuổi/giới${psiAuto.reasons.length ? ` & ${psiAuto.reasons.length} tiêu chí PSI` : ""} từ hồ sơ`);
     return;
   }
   if (t.type === "stage_classification") {
@@ -4088,38 +4307,19 @@ function ensureRoundState(pt) {
   );
 
   if (!hasAnyRound) {
-    const intakeSyms = getInitialSymptomsFromIntake(pt).filter(
-      s => !removedIntakeSet.has(String(s || "").trim().toLowerCase())
-    );
-    const existingAdm = Array.isArray(pt.round_state.admissionSymptoms) ? pt.round_state.admissionSymptoms : [];
-    const detailByBase = new Map();
-    existingAdm.forEach(item => {
-      const str = String(item || "").trim();
-      const ci = str.indexOf(":");
-      if (ci > 0) detailByBase.set(str.slice(0, ci).trim().toLowerCase(), str.slice(ci + 1).trim());
-    });
-    const mergedIntake = intakeSyms.map(base => {
-      const det = detailByBase.get(base.toLowerCase());
-      return det ? `${base}: ${det}` : base;
-    });
-    const intakeLowerSet = new Set(intakeSyms.map(s => s.toLowerCase()));
-    const extraManual = existingAdm.filter(item => {
-      const str = String(item || "").trim();
-      const ci = str.indexOf(":");
-      const base = (ci > 0 ? str.slice(0, ci).trim() : str).toLowerCase();
-      return base && !intakeLowerSet.has(base);
-    });
-    pt.round_state.admissionSymptoms = [...mergedIntake, ...extraManual];
+    // Mục B (Diễn tiến triệu chứng & sinh hoạt): chỉ lấy từ phiếu đi buồng trước, KHÔNG kéo từ bệnh án nhập viện
+    if (!Array.isArray(pt.round_state.admissionSymptoms)) {
+      pt.round_state.admissionSymptoms = [];
+    }
     if (!Array.isArray(pt.round_state.newSymptoms)) {
       pt.round_state.newSymptoms = [];
     }
-    if (!pt.round_state.functionalEditedInRound) {
-      const curFn = pt.round_state.functional || {};
+    if (!pt.round_state.functional) {
       pt.round_state.functional = {
-        appetiteText: curFn.appetiteText || fb.appetiteText || "",
-        stoolText: curFn.stoolText || fb.stoolText || "",
-        urineText: curFn.urineText || fb.urineText || "",
-        sleepText: curFn.sleepText || fb.sleepText || ""
+        appetiteText: "",
+        stoolText: "",
+        urineText: "",
+        sleepText: ""
       };
     }
     if (!pt.round_state.organEditedInRound) {
@@ -4136,7 +4336,7 @@ function ensureRoundState(pt) {
   } else {
     const latestR = pt.rounds[0] || {};
     if (!Array.isArray(pt.round_state.admissionSymptoms)) {
-      pt.round_state.admissionSymptoms = [...(latestR.admissionSymptomsSnapshot || latestR.symptomsSnapshot || getInitialSymptomsFromIntake(pt))];
+      pt.round_state.admissionSymptoms = [...(latestR.admissionSymptomsSnapshot || latestR.symptomsSnapshot || [])];
     }
     if (!Array.isArray(pt.round_state.newSymptoms)) {
       pt.round_state.newSymptoms = [...(latestR.newSymptomsSnapshot || [])];
@@ -4375,6 +4575,7 @@ function renderRoundSection(pt) {
 
   document.getElementById("rndHandoverInput").value = pt.handover_note || "";
   renderRoundTodayLabsPreview(pt);
+  if (typeof renderRoundInpatientRiskPanel === "function") renderRoundInpatientRiskPanel(pt);
   renderRoundPressureUlcerEditor(pt);
 
   const editingIdx = (typeof uiState.editingRoundIdx === "number" && pt.rounds && pt.rounds[uiState.editingRoundIdx])
@@ -4792,21 +4993,22 @@ function renderRepositoryIntoTarget(container) {
         </div>
       </div>
 
-      <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:10px;">
-        <button type="button" class="chip ${sub === "diagnoses" ? "active" : ""}" onclick="switchRepoSubTab('diagnoses')">Chẩn đoán</button>
-        <button type="button" class="chip ${sub === "history" ? "active" : ""}" onclick="switchRepoSubTab('history')">Tiền sử</button>
-        <button type="button" class="chip ${sub === "cc" ? "active" : ""}" onclick="switchRepoSubTab('cc')">Lý do vào viện</button>
-        <button type="button" class="chip ${sub === "functional" ? "active" : ""}" onclick="switchRepoSubTab('functional')">Sinh hoạt</button>
-        <button type="button" class="chip ${sub === "drugs" ? "active" : ""}" onclick="switchRepoSubTab('drugs')">Thuốc &amp; Liều</button>
-        <button type="button" class="chip ${sub === "organs" ? "active" : ""}" onclick="switchRepoSubTab('organs')">Khám cơ quan</button>
-        <button type="button" class="chip ${sub === "next_labs" ? "active" : ""}" onclick="switchRepoSubTab('next_labs')">CLS</button>
-        <button type="button" class="chip ${sub === "tools" ? "active" : ""}" onclick="switchRepoSubTab('tools')">Thang điểm</button>
-      </div>
-
-      <div style="margin-bottom:10px;">
-        <input type="text" id="repoSearchInput" value="${(uiState.repoSearchQuery || "").replace(/"/g, "&quot;")}"
-          placeholder="Tìm thuốc, mã/tên CLS, nhóm hoặc chẩn đoán trong kho..."
-          oninput="uiState.repoSearchQuery = this.value; renderRepositoryBodyOnly();" />
+      <div class="inline-filter-row">
+        <div class="search-box-wrap">
+          <input type="text" id="repoSearchInput" class="search-highlight-input" value="${(uiState.repoSearchQuery || "").replace(/"/g, "&quot;")}"
+            placeholder="Tìm trong kho..."
+            oninput="uiState.repoSearchQuery = this.value; renderRepositoryBodyOnly();" />
+        </div>
+        <select id="repoCategorySelect" class="filter-select" onchange="switchRepoSubTab(this.value)">
+          <option value="diagnoses" ${sub === "diagnoses" ? "selected" : ""}>Chẩn đoán</option>
+          <option value="history" ${sub === "history" ? "selected" : ""}>Tiền sử</option>
+          <option value="cc" ${sub === "cc" ? "selected" : ""}>Lý do vào viện</option>
+          <option value="functional" ${sub === "functional" ? "selected" : ""}>Sinh hoạt</option>
+          <option value="drugs" ${sub === "drugs" ? "selected" : ""}>Thuốc &amp; Liều</option>
+          <option value="organs" ${sub === "organs" ? "selected" : ""}>Khám cơ quan</option>
+          <option value="next_labs" ${sub === "next_labs" ? "selected" : ""}>CLS</option>
+          <option value="tools" ${sub === "tools" ? "selected" : ""}>Thang điểm</option>
+        </select>
       </div>
 
       <div id="repoTabBody"></div>
@@ -5914,6 +6116,8 @@ function renderRepoToolsTab(body, q) {
   );
   const typeLabel = (t) => {
     if (t.type === "stage_classification") return "Phân loại / Phân độ";
+    if (t.type === "interactive_modal") return "Công cụ tính tương tác";
+    if (t.type === "psi_port") return "Tính điểm & Phân tầng tự động";
     if (t.type === "domain_select" || t.type === "cirrhosis_child_pugh") return "Nhóm lựa chọn";
     return "Checklist điểm";
   };
@@ -6987,3 +7191,248 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   } catch (_) {}
 });
+
+/* =====================================================================
+ * NGUY CƠ NỘI VIỆN TRONG PHIẾU ĐI BUỒNG (6 MỤC + MODULE NHIỄM TRÙNG)
+ * ===================================================================== */
+function getToolScoreBadgeHtml(pt, toolId, fallbackLabel = "Chưa chấm") {
+  if (!pt) return `<span class="badge">${fallbackLabel}</span>`;
+  const asm = getLatestAssessmentForTool(pt, toolId);
+  if (!asm) return `<span class="badge">${fallbackLabel}</span>`;
+  const txt = escapeHtmlBasic(asm.scoreText || `${asm.score ?? ""}đ`);
+  return `<span class="badge ${asm.isAbnormal ? "badge-danger" : "badge-ok"}">${txt}</span>`;
+}
+
+function renderRoundInpatientRiskPanel(pt) {
+  const box = document.getElementById("roundInpatientRiskBox");
+  if (!box) return;
+  const infSaved = pt && pt.last_infection_summary ? `<span class="badge badge-warn">${escapeHtmlBasic(pt.last_infection_summary)}</span>` : `<span class="badge">Chưa đánh giá</span>`;
+  const puCount = pt && Array.isArray(pt.pressure_ulcers) ? pt.pressure_ulcers.length : 0;
+  const puBadge = puCount > 0 ? `<span class="badge badge-danger">${puCount} vị trí</span>` : "";
+
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong style="font-size:14px; color:#0b2545;">Đánh giá Nguy cơ nội viện</strong>
+      <span class="muted" style="font-size:11.5px;">Bấm từng nút để chấm &amp; lưu vào hồ sơ</span>
+    </div>
+    <div class="inpatient-risk-list">
+      <div class="risk-row-card">
+        <div class="risk-row-head">
+          <span class="risk-row-title">1. Tổn thương tì đè</span>
+          <div style="display:flex; gap:4px; align-items:center;">${getToolScoreBadgeHtml(pt, "ger_braden_scale", "Chưa Braden")}${puBadge}</div>
+        </div>
+        <div class="risk-row-actions">
+          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('ger_braden_scale')">BRADEN</button>
+          <button type="button" class="btn-xs" onclick="openPressureUlcerModal()">Mô tả tổn thương</button>
+        </div>
+      </div>
+
+      <div class="risk-row-card">
+        <div class="risk-row-head">
+          <span class="risk-row-title">2. Nhiễm trùng</span>
+          ${infSaved}
+        </div>
+        <div class="risk-row-actions">
+          <button type="button" class="btn-xs btn-primary" onclick="openInfectionProtocolModal()">Đánh giá nhiễm trùng &amp; KS</button>
+        </div>
+      </div>
+
+      <div class="risk-row-card">
+        <div class="risk-row-head">
+          <span class="risk-row-title">3. Suy dinh dưỡng</span>
+          ${getToolScoreBadgeHtml(pt, "ger_mna_sf", "Chưa chấm")}
+        </div>
+        <div class="risk-row-actions">
+          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('ger_mna_sf')">MNA-SF</button>
+        </div>
+      </div>
+
+      <div class="risk-row-card">
+        <div class="risk-row-head">
+          <span class="risk-row-title">4. Té ngã</span>
+          ${getToolScoreBadgeHtml(pt, "ger_jh_fall_risk_tug", "Chưa chấm")}
+        </div>
+        <div class="risk-row-actions">
+          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('ger_jh_fall_risk_tug')">Johns Hopkins</button>
+        </div>
+      </div>
+
+      <div class="risk-row-card">
+        <div class="risk-row-head">
+          <span class="risk-row-title">5. Thuyên tắc &amp; Xuất huyết</span>
+          <div style="display:flex; gap:4px;">${getToolScoreBadgeHtml(pt, "vte_padua_score", "P:–")}${getToolScoreBadgeHtml(pt, "vte_improve_bleed_score", "I:–")}</div>
+        </div>
+        <div class="risk-row-actions">
+          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('vte_padua_score')">PADUA</button>
+          <button type="button" class="btn-xs" onclick="openToolEvaluatorModal('vte_improve_bleed_score')">IMPROVE</button>
+        </div>
+      </div>
+
+      <div class="risk-row-card">
+        <div class="risk-row-head">
+          <span class="risk-row-title">6. Tiên lượng sống</span>
+          ${getToolScoreBadgeHtml(pt, "onco_pps_scale", "Chưa chấm")}
+        </div>
+        <div class="risk-row-actions">
+          <button type="button" class="btn-xs btn-primary" onclick="openToolEvaluatorModal('onco_pps_scale')">PPS</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openPressureUlcerModal() {
+  const pt = getCurrentPatient();
+  if (!pt) return alert("Vui lòng chọn bệnh nhân trước.");
+  if (!Array.isArray(pt.pressure_ulcers)) pt.pressure_ulcers = [];
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Mô tả tổn thương tì đè (${pt.pressure_ulcers.length} vị trí)</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+      <span class="muted" style="font-size:12px;">Đồng bộ trực tiếp với Bệnh án &amp; Phiếu đi buồng.</span>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn-xs" onclick="ptAddPuAndRefreshModal()">+ Thêm vị trí</button>
+        <button type="button" class="btn-xs btn-primary" onclick="savePressureUlcerAssessment(false); closeModal(); renderRoundPressureUlcerEditor(getCurrentPatient()); renderRoundInpatientRiskPanel(getCurrentPatient());">Lưu &amp; Đóng</button>
+      </div>
+    </div>
+    <div id="modalPuListWrap">
+      ${pt.pressure_ulcers.length ? renderPressureUlcerCardsHtml(pt.pressure_ulcers, "rnd_pu") : `<div class="muted">Chưa có tổn thương tì đè. Bấm <b>+ Thêm vị trí</b> để bắt đầu mô tả.</div>`}
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function ptAddPuAndRefreshModal() {
+  const pt = getCurrentPatient();
+  if (!pt) return;
+  pt.has_pressure_ulcer = true;
+  if (typeof addPressureUlcerSite === "function") addPressureUlcerSite();
+  openPressureUlcerModal();
+}
+
+function openInfectionProtocolModal(siteIdArg, subtypeIdArg) {
+  const pack = (typeof DEFAULT_INFECTION_PROTOCOLS !== "undefined" && DEFAULT_INFECTION_PROTOCOLS?.infection_sites)
+    ? DEFAULT_INFECTION_PROTOCOLS
+    : { infection_sites: [] };
+  const sites = pack.infection_sites || [];
+  if (!sites.length) return alert("Chưa có dữ liệu phác đồ nhiễm trùng.");
+
+  const curSiteId = siteIdArg || uiState.activeInfectionSiteId || sites[0].site_id;
+  uiState.activeInfectionSiteId = curSiteId;
+  const site = sites.find(s => s.site_id === curSiteId) || sites[0];
+
+  const subtypes = site.subtypes || [];
+  const curSubId = (subtypeIdArg && subtypes.some(st => st.subtype_id === subtypeIdArg))
+    ? subtypeIdArg
+    : (subtypes[0]?.subtype_id || "");
+  const subtype = subtypes.find(st => st.subtype_id === curSubId) || subtypes[0];
+
+  const renderRegimens = (list, title, bg) => `
+    <div style="background:${bg}; border:1px solid var(--border); border-radius:9px; padding:8px;">
+      <div style="font-weight:700; font-size:12.5px; color:#0b2545; margin-bottom:6px;">${title}</div>
+      ${(list || []).map(r => `
+        <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:7px; margin-bottom:6px;">
+          <div style="font-weight:700; font-size:12.5px; color:#0f172a;">
+            ${r.preferred ? `<span class="badge badge-ok" style="margin-right:4px;">Ưu tiên</span>` : ""}${escapeHtmlBasic(r.label)}
+          </div>
+          <ul style="margin:4px 0 4px 16px; padding:0; font-size:12px;">
+            ${(r.drugs || []).map(d => `<li><strong>${escapeHtmlBasic(d.name)}</strong>: ${escapeHtmlBasic(d.dose)} (${escapeHtmlBasic(d.route)}, ${escapeHtmlBasic(d.frequency)})</li>`).join("")}
+          </ul>
+          <div class="muted" style="font-size:11.5px;"><strong>Thời gian:</strong> ${escapeHtmlBasic(r.duration || "Theo lâm sàng")}</div>
+          ${r.notes ? `<div class="muted" style="font-size:11.5px; margin-top:2px;">${escapeHtmlBasic(r.notes)}</div>` : ""}
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  const scoreBtns = (site.recommended_scores || []).map(sc => {
+    const toolObj = (rulePack.clinicalTools || []).find(x => x.id === sc.tool_id);
+    const clickJs = toolObj && toolObj.type === "interactive_modal" && toolObj.modalFn
+      ? toolObj.modalFn
+      : `openToolEvaluatorModal('${escapeHtmlBasic(sc.tool_id)}')`;
+    return `<button type="button" class="btn-xs" onclick="${clickJs}" title="${escapeHtmlBasic(sc.purpose || "")}">${escapeHtmlBasic(sc.label)}</button>`;
+  }).join("");
+
+  const modal = document.getElementById("modalContent");
+  modal.innerHTML = `
+    <div class="modal-header">
+      <strong>Đánh giá Nhiễm trùng &amp; Kháng sinh kinh nghiệm (BYT &amp; Quốc tế)</strong>
+      <button type="button" class="btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div>
+        <label>1. Chọn vị trí nhiễm trùng</label>
+        <select id="infSiteSelect" onchange="openInfectionProtocolModal(this.value, '')">
+          ${sites.map(s => `<option value="${escapeHtmlBasic(s.site_id)}" ${s.site_id === site.site_id ? "selected" : ""}>${escapeHtmlBasic(s.label)}</option>`).join("")}
+        </select>
+      </div>
+      <div>
+        <label>2. Chọn bệnh cảnh / phân độ</label>
+        <select id="infSubtypeSelect" onchange="openInfectionProtocolModal('${escapeHtmlBasic(site.site_id)}', this.value)">
+          ${subtypes.map(st => `<option value="${escapeHtmlBasic(st.subtype_id)}" ${st.subtype_id === subtype?.subtype_id ? "selected" : ""}>${escapeHtmlBasic(st.label)}</option>`).join("")}
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-bottom:8px; padding:8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:9px;">
+      <div style="font-weight:700; font-size:12.5px; color:#1e40af; margin-bottom:5px;">3. Thang điểm gợi ý (bấm để mở chấm trực tiếp)</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">${scoreBtns}</div>
+    </div>
+
+    <div style="margin-bottom:8px; padding:8px; background:#fffbeb; border:1px solid #fde68a; border-radius:9px;">
+      <div style="font-weight:700; font-size:12.5px; color:#92400e; margin-bottom:5px;">4. Yếu tố nguy cơ vi khuẩn đa kháng (MDR) theo Bộ Y tế</div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        ${(site.mdr_risk_factors_byt || []).map((f, i) => `
+          <label style="display:flex; gap:6px; align-items:flex-start; font-size:12px; margin:0; cursor:pointer;">
+            <input type="checkbox" class="inf-mdr-chk" data-target="${escapeHtmlBasic(f.target || "")}" style="width:auto; min-height:auto; margin-top:2px;" />
+            <span>${escapeHtmlBasic(f.label)} <span class="badge" style="font-size:10px;">${escapeHtmlBasic(f.target || "MDR")}</span></span>
+          </label>
+        `).join("")}
+      </div>
+    </div>
+
+    ${subtype ? `
+      <div class="inf-grid-2" style="margin-bottom:8px;">
+        ${renderRegimens(subtype.empiric_antibiotics_byt, "5A. Kháng sinh theo phác đồ Bộ Y tế (liều chuẩn người lớn)", "#f0fdf4")}
+        ${renderRegimens(subtype.empiric_antibiotics_international, "5B. Kháng sinh theo phác đồ Quốc tế (liều chuẩn người lớn)", "#f8fafc")}
+      </div>
+    ` : ""}
+
+    ${site.key_differences_note ? `<div class="muted" style="font-size:11.5px; padding:6px 8px; background:#f1f5f9; border-radius:8px; margin-bottom:8px;"><strong>Lưu ý lâm sàng:</strong> ${escapeHtmlBasic(site.key_differences_note)}</div>` : ""}
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <span class="muted" style="font-size:11px;">Liều chuẩn người lớn, chưa chỉnh liều suy thận/suy gan.</span>
+      <button type="button" class="btn-sm btn-primary" onclick="insertInfectionSummaryToRound('${escapeHtmlBasic(site.site_id)}', '${escapeHtmlBasic(subtype?.subtype_id || "")}')">+ Lưu &amp; Chèn vào Kế hoạch bàn giao</button>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function insertInfectionSummaryToRound(siteId, subtypeId) {
+  const pt = getCurrentPatient();
+  const pack = (typeof DEFAULT_INFECTION_PROTOCOLS !== "undefined" && DEFAULT_INFECTION_PROTOCOLS?.infection_sites)
+    ? DEFAULT_INFECTION_PROTOCOLS
+    : { infection_sites: [] };
+  const site = (pack.infection_sites || []).find(s => s.site_id === siteId);
+  const subtype = site ? (site.subtypes || []).find(st => st.subtype_id === subtypeId) : null;
+  if (!site) return;
+
+  const mdrChecked = Array.from(document.querySelectorAll(".inf-mdr-chk:checked")).length;
+  const line = `[Nhiễm trùng] ${site.label}${subtype ? " — " + subtype.label : ""} | Nguy cơ MDR: ${mdrChecked > 0 ? mdrChecked + " yếu tố" : "Chưa ghi nhận"}`;
+  if (pt) {
+    pt.last_infection_summary = `${site.label.split("(")[0].trim()}${mdrChecked > 0 ? ` (MDR: ${mdrChecked})` : ""}`;
+    const handoverEl = document.getElementById("rndHandoverInput");
+    if (handoverEl) {
+      handoverEl.value = handoverEl.value.trim() ? `${handoverEl.value.trim()}
+${line}` : line;
+    }
+    saveDb(pt.id);
+    renderRoundInpatientRiskPanel(pt);
+  }
+  closeModal();
+  showToast("Đã lưu đánh giá nhiễm trùng & chèn vào bàn giao");
+}
